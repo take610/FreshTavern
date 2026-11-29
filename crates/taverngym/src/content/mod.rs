@@ -956,7 +956,7 @@ pub fn after_discover(
             let prev = c.card_data(side, source);
             let Some(p) = c.player(side) else { return };
             if prev > 0 {
-                let old = CardId((prev - 1) as u16);
+                let old = CardId((prev - 1) as u32);
                 if let Some(i) = p.rewards.iter().position(|r| *r == old) {
                     p.rewards.remove(i);
                 }

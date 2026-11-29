@@ -58,27 +58,33 @@ macro_rules! cardid {
 }
 
 /// Dense index into the card database.
+///
+/// The low 16 bits are the card's position in the table (up to 65,536 definitions); bits
+/// 16-19 mark an owned instance. Before the 37.2 update this was a `u16` with a 12-bit
+/// index and the marks in bits 12-15; the table outgrew 4,096 definitions.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
-pub struct CardId(pub u16);
+pub struct CardId(pub u32);
 
 impl CardId {
+    /// Bit position of the instance mark.
+    pub const INSTANCE_SHIFT: u32 = 16;
     /// Marks a second instance of a card that keeps its own state: Souvenir Stand's copy of
     /// a trinket the player already owns. It has the same card data and script (`db().get`
     /// and `script` ignore the mark) but is a different key for per-card counters.
-    pub const COPY: u16 = 0x8000;
-    /// The table has fewer than 4096 definitions. Four high bits distinguish up to
-    /// sixteen owned instances (Eclipse, Souvenir Stand, Cubes), without changing
-    /// the historic first-copy bit or any unmarked card index.
-    pub const INSTANCE_MASK: u16 = 0xf000;
-    pub const BASE_MASK: u16 = !Self::INSTANCE_MASK;
-    pub const INSTANCES: u16 = 16;
-    pub fn instance(self, ordinal: u16) -> CardId {
+    pub const COPY: u32 = 0x8 << Self::INSTANCE_SHIFT;
+    /// Four bits above the index distinguish up to sixteen owned instances (Eclipse,
+    /// Souvenir Stand, Cubes). Marked ids stay below 2^20, so they still fit the `i32`
+    /// card-data and counter fields that store a card as `id + 1`.
+    pub const INSTANCE_MASK: u32 = 0xf << Self::INSTANCE_SHIFT;
+    pub const BASE_MASK: u32 = (1 << Self::INSTANCE_SHIFT) - 1;
+    pub const INSTANCES: u32 = 16;
+    pub fn instance(self, ordinal: u32) -> CardId {
         assert!(ordinal < Self::INSTANCES);
         let mark = (ordinal >> 1) | ((ordinal & 1) << 3);
-        CardId(self.base().0 | (mark << 12))
+        CardId(self.base().0 | (mark << Self::INSTANCE_SHIFT))
     }
-    pub fn instance_ordinal(self) -> u16 {
-        let mark = self.0 >> 12;
+    pub fn instance_ordinal(self) -> u32 {
+        let mark = (self.0 & Self::INSTANCE_MASK) >> Self::INSTANCE_SHIFT;
         ((mark & 7) << 1) | (mark >> 3)
     }
     pub fn copy(self) -> CardId {
@@ -290,6 +296,9 @@ pub struct CardDb {
     by_id: FxMap<String, CardId>,
 }
 
+/// Layout tag hashed into `CardDb::fingerprint` (see `CardId`).
+const CARD_ID_LAYOUT: &str = "cardid-u32-i16";
+
 const CARDS_JSON: &str = include_str!("../data/cards.json");
 
 static DB: OnceLock<CardDb> = OnceLock::new();
@@ -308,7 +317,7 @@ impl CardDb {
         );
         let mut by_id = FxMap::with_capacity_and_hasher(raw.cards.len(), Default::default());
         for (i, c) in raw.cards.iter().enumerate() {
-            by_id.insert(c.id.clone(), CardId(i as u16));
+            by_id.insert(c.id.clone(), CardId(i as u32));
         }
         let lookup = |s: &str| {
             if s.is_empty() {
@@ -340,7 +349,7 @@ impl CardDb {
                     assoc = assoc.union(Races::from_name(r));
                 }
                 CardDef {
-                    cid: CardId(i as u16),
+                    cid: CardId(i as u32),
                     id: c.id.clone(),
                     dbf: c.dbf,
                     kind: CardKind::parse(&c.kind),
@@ -390,8 +399,13 @@ impl CardDb {
                 }
             })
             .collect();
-        // FNV-1a over the ids, each followed by a separator.
+        // FNV-1a over the CardId layout tag and the ids, each followed by a separator. The
+        // tag makes saves written with the old u16 layout (marks in bits 12-15) fail
+        // `Game::check_loaded` even when the table itself is unchanged.
         let mut fingerprint = 0xcbf2_9ce4_8422_2325u64;
+        for b in CARD_ID_LAYOUT.bytes().chain(std::iter::once(0)) {
+            fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
         for c in &raw.cards {
             for b in c.id.bytes().chain(std::iter::once(0)) {
                 fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
@@ -478,5 +492,23 @@ mod tests {
     fn all_races_sentinel() {
         let paradox = db().get(db().id("BG36_360t3"));
         assert_eq!(paradox.races, Races::ALL);
+    }
+
+    #[test]
+    fn card_ids_past_4096_keep_their_instance_marks() {
+        // Indices from 4,096 up used to collide with the instance marks (bits 12-15).
+        for idx in [0u32, 4095, 4096, 5000, CardId::BASE_MASK] {
+            let c = CardId(idx);
+            assert_eq!(c.copy(), c.instance(1));
+            for ordinal in 0..CardId::INSTANCES {
+                let m = c.instance(ordinal);
+                assert_eq!(m.base(), c);
+                assert_eq!(m.idx(), idx as usize);
+                assert_eq!(m.instance_ordinal(), ordinal);
+                // Stored as `id + 1` in i32 card data and counters.
+                assert!(i32::try_from(m.0 + 1).is_ok());
+            }
+        }
+        assert_eq!(CardId(5000).instance(0), CardId(5000));
     }
 }

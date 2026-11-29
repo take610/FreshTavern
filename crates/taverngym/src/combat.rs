@@ -572,7 +572,7 @@ pub fn attack_now(ctx: &mut Ctx, side: Side, attacker: EntityId) {
     else {
         return;
     };
-    ctx.guard(crate::guard::Site::AttackNow, u32::from(card.0));
+    ctx.guard(crate::guard::Site::AttackNow, card.0);
     if let Some(target) = pick_target(ctx, 1 - side) {
         do_attack(ctx, side, attacker, target);
         ctx.resolve_deaths();
@@ -582,9 +582,7 @@ pub fn attack_now(ctx: &mut Ctx, side: Side, attacker: EntityId) {
 /// Resolve one attack: Stealth drops, Rally and "whenever attacks" triggers fire, then both
 /// minions deal damage simultaneously (Cleave also hits the defender's neighbours).
 pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: EntityId) {
-    let card = ctx
-        .minion(attacker)
-        .map_or(u32::MAX, |m| u32::from(m.card.0));
+    let card = ctx.minion(attacker).map_or(u32::MAX, |m| m.card.0);
     ctx.guard(crate::guard::Site::Attack, card);
     ctx.cs[side].attacks_made += 1;
     if let Some(m) = ctx.minion_mut(attacker) {

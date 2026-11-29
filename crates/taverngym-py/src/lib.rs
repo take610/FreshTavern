@@ -389,7 +389,7 @@ fn card_info(index: usize) -> PyResult<(String, String, String, u8)> {
     if index == 0 || index > db().len() {
         return Err(PyValueError::new_err("bad card index"));
     }
-    let c = db().get(taverngym::cards::CardId((index - 1) as u16));
+    let c = db().get(taverngym::cards::CardId((index - 1) as u32));
     Ok((c.id.clone(), c.name.clone(), c.name_zh.clone(), c.tier))
 }
 

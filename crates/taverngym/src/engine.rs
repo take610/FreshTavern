@@ -867,7 +867,7 @@ impl<'g> Ctx<'g> {
 
     /// Summon a minion at `pos` (clamped). Returns its eid, or None if the board is full.
     pub fn summon(&mut self, side: Side, pos: usize, mut m: Minion) -> Option<EntityId> {
-        self.guard(crate::guard::Site::Summon, u32::from(m.card.0));
+        self.guard(crate::guard::Site::Summon, m.card.0);
         if self.board_full(side) {
             // The minion is dropped: a pool copy it holds goes back (found by the fuzzer:
             // a copy summoned onto a full board leaked its pool copy).
@@ -1903,7 +1903,7 @@ impl<'g> Ctx<'g> {
 
     /// Run all deathrattles of a (dead or "triggered") minion.
     pub fn run_deathrattles(&mut self, side: Side, m: &Minion, pos: usize) {
-        self.guard(crate::guard::Site::Deathrattles, u32::from(m.card.0));
+        self.guard(crate::guard::Site::Deathrattles, m.card.0);
         self.with_deferred_triples(|ctx| ctx.run_deathrattles_inner(side, m, pos));
     }
 
@@ -2439,7 +2439,7 @@ impl<'g> Ctx<'g> {
         let Some(card) = self.minion(eid).map(|m| m.card) else {
             return;
         };
-        self.guard(crate::guard::Site::TriggeredBattlecry, u32::from(card.0));
+        self.guard(crate::guard::Site::TriggeredBattlecry, card.0);
         // Attached Battlecries only when the card has no script.
         let target = match script(card) {
             None => 0,
@@ -3090,7 +3090,7 @@ impl<'g> Ctx<'g> {
     }
 
     fn add_to_hand_impl(&mut self, side: Side, mut item: Item, expand: bool) -> Option<EntityId> {
-        self.guard(crate::guard::Site::AddToHand, u32::from(item.card().0));
+        self.guard(crate::guard::Site::AddToHand, item.card().0);
         self.queued = None;
         if let Item::Minion(m) = &mut item {
             m.keep_tavern_buffs();
@@ -3290,7 +3290,7 @@ impl<'g> Ctx<'g> {
 
     /// Add a fresh copy of `card` (minion or spell) to hand.
     pub fn give_card(&mut self, side: Side, card: CardId) -> Option<EntityId> {
-        self.guard(crate::guard::Site::GiveCard, u32::from(card.0));
+        self.guard(crate::guard::Site::GiveCard, card.0);
         let item = if db().get(card).kind == CardKind::Minion {
             let mut m = self.new_minion(side, card);
             self.take_pool_copy(&mut m);
@@ -3809,7 +3809,7 @@ impl<'g> Ctx<'g> {
 
     /// Cast a spell for `side` (not paying; callers handle cost and hand removal).
     pub fn cast_spell(&mut self, side: Side, card: CardId, data: i32, target: EntityId, opt: u8) {
-        self.guard(crate::guard::Site::Cast, u32::from(card.0));
+        self.guard(crate::guard::Site::Cast, card.0);
         // A Boon of Beetles cast while its effect is pending doesn't happen, the effect's cast
         // included (the two a Magicfin Apprentice cast with Brann stayed set aside, 2 Beetles left
         // before and after) - as a hand play is refused (`Game::apply`).
@@ -4199,7 +4199,7 @@ impl<'g> Ctx<'g> {
 
     /// Present a Discover choice (auto-picked at random in combat).
     pub fn offer_discover(&mut self, side: Side, source: CardId, options: Vec<Item>) {
-        self.guard(crate::guard::Site::Discover, u32::from(source.0));
+        self.guard(crate::guard::Site::Discover, source.0);
         if options.is_empty() {
             return;
         }
@@ -4399,7 +4399,7 @@ impl<'g> Ctx<'g> {
         let card = m.card;
         let dragon = m.is(Races::DRAGON);
         let attached = m.attached.clone();
-        self.guard(crate::guard::Site::Battlecry, u32::from(card.0));
+        self.guard(crate::guard::Site::Battlecry, card.0);
         let mut mult = self.battlecry_mult(side);
         let has_bc = std::iter::once(card)
             .chain(attached.iter().copied())

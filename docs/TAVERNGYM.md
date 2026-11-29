@@ -125,3 +125,8 @@ compiled from the 36.6.1 client data (253216), with the 36.6.3 changes in
 `tools/overlays/36.6.3.json`. The content pack itself is not distributed; [the content report](CONTENT.md)
 lists the implemented cards.
 
+Patches after 37.0.2 do not need the content pack: `python tools/gen_carddb.py --base
+crates/taverngym/data/cards.json --overlay tools/overlays/<patch>.json` applies an overlay to the
+committed table. New cards go under the overlay's `new_cards` and are appended at the end, so the
+card index of every existing card is unchanged.
+
