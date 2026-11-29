@@ -65,6 +65,13 @@ pub struct Minion {
     pub triple_reward: bool,
     /// Generic per-instance script counter ("improve this", countdowns).
     pub counter: i32,
+    /// Mission progress toward the goal in its script (`Script::mission`, 37.2), capped
+    /// at the goal; `Ctx::mission_progress` advances it.
+    #[serde(default)]
+    pub mission: i32,
+    /// The Mission is complete and its one-time reward was given.
+    #[serde(default)]
+    pub mission_done: bool,
     /// State of this minion's Dark Gift (Steady Growth stage, Affinity / Replication turns).
     #[serde(default)]
     pub gift_data: i32,
@@ -151,6 +158,8 @@ impl Minion {
             pool_parts: Vec::new(),
             triple_reward: d.is_golden(),
             counter: 0,
+            mission: 0,
+            mission_done: false,
             gift_data: 0,
             first_play_reward_used: false,
             pbonus_atk: 0,
@@ -180,6 +189,13 @@ impl Minion {
             gained_dr: Vec::new(),
             mods: Vec::new(),
         }
+    }
+
+    /// Mission progress (37.2): (progress, goal), or None for a card without a Mission.
+    pub fn mission_state(&self) -> Option<(i32, i32)> {
+        crate::script::script(self.card)
+            .and_then(|s| s.mission)
+            .map(|(goal, _)| (self.mission, goal))
     }
 
     pub fn attachment_data_at(&self, index: usize) -> i32 {

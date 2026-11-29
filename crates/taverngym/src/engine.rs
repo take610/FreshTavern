@@ -3681,6 +3681,13 @@ impl<'g> Ctx<'g> {
         if crate::content::starcraft::is_zerg(gcard) && parts.iter().any(|m| m.counter < 0) {
             g.counter = -1;
         }
+        // Mission: the Golden keeps the furthest progress of its parts, and a Mission any
+        // part completed stays complete (its reward is not given again). A simulator
+        // convention until the server's rule is known.
+        if script(gcard).is_some_and(|s| s.mission.is_some()) {
+            g.mission = parts.iter().map(|m| m.mission).max().unwrap_or(0);
+            g.mission_done = parts.iter().any(|m| m.mission_done);
+        }
         if let Some(f) = script(gcard).and_then(|s| s.on_merge) {
             f(&mut g, parts);
         }
@@ -3793,6 +3800,53 @@ impl<'g> Ctx<'g> {
             m.counter = v;
         }
         v
+    }
+
+    /// Advance a board minion's Mission (37.2) by `n`. In combat the warband copy keeps the
+    /// progress too, like `counter_perm`. When the progress reaches the goal the Mission is
+    /// complete and its reward runs once, with the minion as `me` (a reward given in combat
+    /// must use the persistent primitives, `buff_perm` and the like, to outlast the fight).
+    /// Returns whether this call completed it.
+    pub fn mission_progress(&mut self, side: Side, eid: EntityId, n: i32) -> bool {
+        let Some(m) = self.minion(eid) else {
+            return false;
+        };
+        if m.mission_done || n <= 0 {
+            return false;
+        }
+        let (card, golden) = (m.card, m.golden);
+        let Some((goal, reward)) = script(card).and_then(|s| s.mission) else {
+            return false;
+        };
+        let v = m.mission.saturating_add(n).min(goal);
+        let done = v >= goal;
+        if let Some(m) = self.minion_mut(eid) {
+            m.mission = v;
+            m.mission_done = done;
+        }
+        if let Some(m) = self.warband_minion_mut(side, eid) {
+            m.mission = v;
+            m.mission_done = done;
+        }
+        if done {
+            let who = self.who(side);
+            let name = db().get(card).name.clone();
+            self.g
+                .log(|| format!("{who}'s {name} completes its Mission"));
+            let me = Me {
+                side,
+                eid,
+                card,
+                golden,
+                opt: 0,
+                pos: 0,
+                data: 0,
+            };
+            let prev_src = self.src.replace(card);
+            reward(self, me);
+            self.src = prev_src;
+        }
+        done
     }
 
     /// Cast a spell a card's text has YOU cast ("Cast Shiny Ring twice", "cast it again": no "this

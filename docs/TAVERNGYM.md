@@ -68,11 +68,13 @@ while True:
 - `env.save(i)` / `env.load(i, s)` save and restore game `i` exactly; `env.game(i)` returns an
   independent copy to inspect or search from.
 
-**Observation.** A player view with only what the real client shows: `features` (3,227 floats:
+**Observation.** A player view with only what the real client shows: `features` (3,497 floats; 3,227 before the 37.2 work:
 global state, warband, hand, Tavern, pending choice, quests, opponents' last seen warbands)
 and `cards` (124 card-embedding indices into the `N_CARDS` card vocabulary, 0 = empty;
 `taverngym.card_info(i)` describes index `i`). `taverngym.layout()` lists the sizes of every
-block, so a model can slice the vector without hard-coding offsets.
+block, so a model can slice the vector without hard-coding offsets. Each minion block (34 floats)
+ends with one value per keyword (Resilient added in 37.2), the minion types, and two Mission values
+(an open Mission, its progress as a fraction of the goal).
 
 **Actions.** 245 discrete actions with an exact legal mask (`taverngym.action_name(a)` names
 one):

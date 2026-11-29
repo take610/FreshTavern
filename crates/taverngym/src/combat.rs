@@ -611,6 +611,12 @@ pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
     }
     let atk_a = a.atk;
     let atk_d = d.atk;
+    // Resilient: the attacked minion takes half of the attacker's hit, rounded up.
+    let hit_d = if d.has(Kw::RESILIENT) {
+        resilient_damage(atk_a)
+    } else {
+        atk_a
+    };
     // Wildfire Elemental: excess damage when it kills the defender (golden: both neighbours).
     static WILDFIRE: std::sync::OnceLock<crate::cards::CardId> = std::sync::OnceLock::new();
     let wf = *WILDFIRE.get_or_init(|| crate::cards::db().id("BGS_126"));
@@ -618,7 +624,7 @@ pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
         let shielded = d.has(Kw::DIVINE_SHIELD) && d.shield_hits > 0;
         (
             a.golden,
-            if shielded { 0 } else { atk_a - d.hp },
+            if shielded { 0 } else { hit_d - d.hp },
             ctx.neighbors(defender),
         )
     });
@@ -634,7 +640,7 @@ pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
     ctx.defer_hits = true;
     let venom = ctx.minion(attacker).is_some_and(|m| m.has(Kw::VENOMOUS));
     ctx.keep_venom = cleave && venom;
-    let mut dealt = ctx.damage(attacker, defender, atk_a);
+    let mut dealt = ctx.damage(attacker, defender, hit_d);
     for n in splash {
         dealt = dealt.saturating_add(ctx.damage(attacker, n, atk_a));
     }
@@ -679,6 +685,16 @@ pub fn do_attack(ctx: &mut Ctx, side: Side, attacker: EntityId, defender: Entity
         for n in adj {
             ctx.damage(attacker, n, excess);
         }
+    }
+}
+
+/// Damage a Resilient minion takes from a hit of `amount` when it is attacked: half,
+/// rounded up (37.2).
+pub fn resilient_damage(amount: i32) -> i32 {
+    if amount <= 0 {
+        amount
+    } else {
+        amount / 2 + amount % 2
     }
 }
 
