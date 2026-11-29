@@ -8,8 +8,10 @@ for 37.2 is not in the table yet; this page lists the engine changes made so far
 ## Card table
 
 - `CardId` is a `u32`: the low 16 bits are the table index (up to 65,536 cards), bits 16-19
-  mark owned instances. Every existing card keeps its index. Saves written before this change
-  are refused by `Game::check_loaded` (the layout is part of `CardDb::fingerprint`).
+  mark owned instances. Every existing card keeps its index. The layout is part of
+  `CardDb::fingerprint`; a save written with this card table in the old `u16` layout (such as
+  the released TavernBench states) still loads through `Game::from_json`, which moves its card
+  ids to the new layout. Saves from any other table are refused.
 - `tools/gen_carddb.py --base crates/taverngym/data/cards.json --overlay tools/overlays/<patch>.json`
   applies a patch overlay without the resource bundle. An overlay's `new_cards` are appended
   after every existing card.

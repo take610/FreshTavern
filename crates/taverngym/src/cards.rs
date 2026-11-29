@@ -62,8 +62,42 @@ macro_rules! cardid {
 /// The low 16 bits are the card's position in the table (up to 65,536 definitions); bits
 /// 16-19 mark an owned instance. Before the 37.2 update this was a `u16` with a 12-bit
 /// index and the marks in bits 12-15; the table outgrew 4,096 definitions.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Default)]
 pub struct CardId(pub u32);
+
+thread_local! {
+    /// Set while a state saved with the old `u16` layout is read (`with_legacy_ids`).
+    static LEGACY_IDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` (a deserialization) reading card ids in the old `u16` layout when `legacy` is
+/// set: index in bits 0-11, instance mark in bits 12-15. They are moved to this layout.
+/// Card ids kept as plain integers (`id + 1` in counters and card data) are not rewritten;
+/// they never hold a marked id in practice (spells and plain cards).
+pub fn with_legacy_ids<R>(legacy: bool, f: impl FnOnce() -> R) -> R {
+    let prev = LEGACY_IDS.with(|c| c.replace(legacy));
+    let r = f();
+    LEGACY_IDS.with(|c| c.set(prev));
+    r
+}
+
+impl CardId {
+    /// The id in this layout of `v` written with the old `u16` layout.
+    pub fn from_legacy(v: u32) -> CardId {
+        CardId((v & 0x0fff) | ((v >> 12 & 0xf) << Self::INSTANCE_SHIFT))
+    }
+}
+
+impl<'de> Deserialize<'de> for CardId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = u32::deserialize(d)?;
+        Ok(if LEGACY_IDS.with(|c| c.get()) {
+            CardId::from_legacy(v)
+        } else {
+            CardId(v)
+        })
+    }
+}
 
 impl CardId {
     /// Bit position of the instance mark.
@@ -292,6 +326,10 @@ pub struct CardDb {
     /// A hash of the card ids in table order. A `CardId` is a position in this table, so a
     /// saved game is only good for the table it was written with (`Game::check_loaded`).
     pub fingerprint: u64,
+    /// The fingerprint this table had with the old `u16` CardId layout, when the table still
+    /// fits that layout (4,096 cards or fewer): saves written then load with their ids moved
+    /// (`Game::from_json`).
+    pub legacy_fingerprint: Option<u64>,
     cards: Vec<CardDef>,
     by_id: FxMap<String, CardId>,
 }
@@ -402,19 +440,23 @@ impl CardDb {
         // FNV-1a over the CardId layout tag and the ids, each followed by a separator. The
         // tag makes saves written with the old u16 layout (marks in bits 12-15) fail
         // `Game::check_loaded` even when the table itself is unchanged.
-        let mut fingerprint = 0xcbf2_9ce4_8422_2325u64;
-        for b in CARD_ID_LAYOUT.bytes().chain(std::iter::once(0)) {
-            fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
-        }
-        for c in &raw.cards {
-            for b in c.id.bytes().chain(std::iter::once(0)) {
-                fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        let fnv = |tag: Option<&str>| {
+            let mut h = 0xcbf2_9ce4_8422_2325u64;
+            let ids = raw.cards.iter().map(|c| c.id.as_str());
+            for s in tag.into_iter().chain(ids) {
+                for b in s.bytes().chain(std::iter::once(0)) {
+                    h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+                }
             }
-        }
+            h
+        };
+        let fingerprint = fnv(Some(CARD_ID_LAYOUT));
+        let legacy_fingerprint = (raw.cards.len() <= 0x1000).then(|| fnv(None));
         CardDb {
             client_version: raw.meta.client_version,
             server_patch: raw.meta.server_patch,
             fingerprint,
+            legacy_fingerprint,
             cards,
             by_id,
         }
@@ -422,6 +464,12 @@ impl CardDb {
 
     pub fn len(&self) -> usize {
         self.cards.len()
+    }
+
+    /// Whether a save's `card_table` is this table in the old `u16` CardId layout (0: a
+    /// state from before the field, also written with that layout).
+    pub fn is_legacy_table(&self, card_table: u64) -> bool {
+        card_table == 0 || self.legacy_fingerprint == Some(card_table)
     }
     pub fn is_empty(&self) -> bool {
         self.cards.is_empty()

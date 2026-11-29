@@ -87,3 +87,35 @@ fn the_minion_features_carry_resilient_and_a_mission_slot() {
     let o = taverngym::obs::observe(&g, 0);
     assert_eq!(o.floats.len(), taverngym::obs::OBS_FLOATS);
 }
+
+#[test]
+fn a_state_saved_before_the_u32_card_ids_still_loads() {
+    let d = db();
+    let legacy = d
+        .legacy_fingerprint
+        .expect("the 37.0.2 table fits the old layout");
+    assert_ne!(legacy, d.fingerprint);
+    assert!(d.is_legacy_table(legacy) && d.is_legacy_table(0));
+    assert!(!d.is_legacy_table(d.fingerprint));
+    // Old layout: index in bits 0-11, instance mark in bits 12-15.
+    let rider = cid("BG25_001");
+    assert_eq!(CardId::from_legacy(rider.0), rider);
+    assert_eq!(CardId::from_legacy(rider.0 | 0x8000), rider.copy());
+    assert_eq!(CardId::from_legacy(rider.0 | 0x1000), rider.instance(2));
+
+    let mut g = game(7);
+    set_board(&mut g, 0, &[GOLEM, "BG25_001"]);
+    let current = serde_json::to_string(&g).unwrap();
+    let back = Game::from_json(&current).unwrap();
+    assert_eq!(back.players[0].board[1].card, rider);
+    // The same state as an old save: its table field holds the old fingerprint.
+    let mut v: serde_json::Value = serde_json::from_str(&current).unwrap();
+    v["card_table"] = serde_json::json!(legacy);
+    v["players"][0]["board"][1]["card"] = serde_json::json!(rider.0 | 0x8000);
+    let old = Game::from_json(&v.to_string()).unwrap();
+    assert_eq!(old.card_table, d.fingerprint);
+    assert_eq!(old.players[0].board[1].card, rider.copy());
+    // Any other table is still refused.
+    v["card_table"] = serde_json::json!(legacy ^ 1);
+    assert!(Game::from_json(&v.to_string()).is_err());
+}

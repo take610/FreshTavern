@@ -141,6 +141,26 @@ impl Game {
     /// Whether this build can play a game that was just read from a saved state: its
     /// configuration is valid and it was written with this card table. A state from another
     /// table would be read as other cards, or panic at the first pool access.
+    /// Read a saved state (`serde_json` of a `Game`) and check it (`check_loaded`). A state
+    /// saved with this card table in the old `u16` CardId layout (before the 37.2 work) is
+    /// read with its card ids moved to the current layout.
+    pub fn from_json(json: &str) -> Result<Game, String> {
+        #[derive(Deserialize)]
+        struct Head {
+            #[serde(default)]
+            card_table: u64,
+        }
+        let head: Head = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let legacy = db().is_legacy_table(head.card_table);
+        let mut g: Game = crate::cards::with_legacy_ids(legacy, || serde_json::from_str(json))
+            .map_err(|e| e.to_string())?;
+        if legacy && head.card_table != 0 {
+            g.card_table = db().fingerprint;
+        }
+        g.check_loaded()?;
+        Ok(g)
+    }
+
     pub fn check_loaded(&self) -> Result<(), String> {
         self.cfg.validate()?;
         let d = db();
