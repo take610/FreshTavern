@@ -1,0 +1,346 @@
+{
+ "texts": {
+  "BG20_HERO_283p_t1": {
+   "table": "In 1 turn, get a random 1-Cost Tavern spell. (1 turn left!)",
+   "library": "In 1 turn, get a random 1-Cost Tavern spell. ( (turn, turns) left!)"
+  },
+  "BG21_HERO_000p": {
+   "table": "Give 1 random friendly minion +1/+1. Passive: After each combat, choose an improvement.",
+   "library": "Give 1 random friendly (minion, minions) +1/+1. Passive: After each combat, choose an improvement."
+  },
+  "BG23_HERO_201p": {
+   "table": "When you have space in combat, summon a 2/2 Tentacle with Taunt. (Gains +1/+1 after you sell a minion!)",
+   "library": "Once you have space each combat, summon a / Tentacle with Taunt. (Gains +1/+1 after you sell a minion!)"
+  },
+  "BG24_003": {
+   "table": "At the end of your turn, give your Dragons +1 Attack and improve this.",
+   "library": "At the end of your turn, give your Dragons + /+ and improve this."
+  },
+  "BG24_003_G": {
+   "table": "At the end of your turn, give your Dragons +1 Attack and improve this.",
+   "library": "At the end of your turn, give your Dragons + /+ and improve this."
+  },
+  "BG28_503": {
+   "table": "Give a minion +3 Health and Taunt.",
+   "library": "Give a minion + Health and Taunt. Give a minion + /+ and Taunt."
+  },
+  "BG31_148": {
+   "table": "Battlecry: Give your other minions +3/+2. (Improved by each different Bonus Keyword in your warband!)",
+   "library": "Battlecry: Give your other minions + /+ . Repeat for each different Bonus Keyword in your warband."
+  },
+  "BG31_148_G": {
+   "table": "Battlecry: Give your other minions +6/+4. (Improved by each different Bonus Keyword in your warband!)",
+   "library": "Battlecry: Give your other minions + /+ . Repeat for each different Bonus Keyword in your warband."
+  },
+  "BG31_301": {
+   "table": "Battlecry: Trigger a friendly minion's end of turn effects (except Young Murk-Eye).",
+   "library": "Activate ( ): Trigger another friendly minion's end of turn effects."
+  },
+  "BG31_301_G": {
+   "table": "Battlecry: Trigger a friendly minion's end of turn effects twice (except Young Murk-Eye).",
+   "library": "Activate ( ): Trigger another friendly minion's end of turn effects twice."
+  },
+  "BG33_811": {
+   "table": "Give four friendly minions +4 Health.",
+   "library": "Give four friendly minions + Health. Give four friendly minions + /+ ."
+  },
+  "BG33_812": {
+   "table": "Give four friendly minions +4 Attack.",
+   "library": "Give four friendly minions + Attack. Give four friendly minions + /+ ."
+  },
+  "BG33_817": {
+   "table": "Give your minions with Divine Shield +6 Attack.",
+   "library": "Give your minions with Divine Shield + Attack. Give your minions with Divine Shield + /+ ."
+  },
+  "BG34_950": {
+   "table": "After you buy a minion, give it +20/+20 and double its stats. (Once per turn.)",
+   "library": "Activate ( ): Give the next minion you buy this turn +20/+20 and double its stats."
+  },
+  "BG34_Giant_066": {
+   "table": "The Tavern always offers 1 extra Tavern spell. Your Tavern spells give an extra +1/+1.",
+   "library": "The Tavern always offers 1 extra Tavern (spell, spells). Your Tavern spells give an extra +2/+2."
+  },
+  "BG34_Giant_333": {
+   "table": "When you sell this, get 1 random minion from Tier 7. (Improves each turn!)",
+   "library": "When you sell this, get 1 random (minion, minions) from Tier 7. (Improves each turn!)"
+  },
+  "BG34_Giant_583": {
+   "table": "At the start of your turn, consume the Demon to the right to gain its stats and 3 Gold.",
+   "library": "Activate ( ): Consume another friendly minion to gain its stats and 3 Gold."
+  },
+  "BG34_Giant_583_G": {
+   "table": "At the start of your turn, consume the Demon to the right to gain twice its stats and 6 Gold.",
+   "library": "Activate ( ): Consume another friendly minion to gain double its stats and 6 Gold."
+  },
+  "BG34_PreMadeChamp_076": {
+   "table": "At the start of your turn, get 5 Blood Gems. They also count as Tavern spells.",
+   "library": "Activate ( ): Get 5 Blood Gems. They also count as Tavern spells."
+  },
+  "BG34_PreMadeChamp_076_G": {
+   "table": "At the start of your turn, get 10 Blood Gems. They also count as Tavern spells.",
+   "library": "Activate ( ): Get 10 Blood Gems. They also count as Tavern spells."
+  },
+  "BG34_PreMadeChamp_078": {
+   "table": "At the start of your turn, discard a spell for this to play 4 Blood Gems on all your minions.",
+   "library": "Activate ( ): Discard a card for this to play 4 Blood Gems on all your minions."
+  },
+  "BG34_PreMadeChamp_078_G": {
+   "table": "At the start of your turn, discard a spell for this to play 8 Blood Gems on all your minions.",
+   "library": "Activate ( ): Discard a card for this to play 8 Blood Gems on all your minions."
+  },
+  "BG36_520": {
+   "table": "Battlecry: Get a Lockbox. If you already have one, it opens 1 turn sooner instead.",
+   "library": "Battlecry: Get a Lockbox. If you already have one, it opens 1 (turn, turns) sooner instead."
+  },
+  "BG36_521": {
+   "table": "Deathrattle: Get a Lockbox. If you already have one, it opens 1 turn sooner instead.",
+   "library": "Deathrattle: Get a Lockbox. If you already have one, it opens 1 (turn, turns) sooner instead."
+  },
+  "BGDUO_115": {
+   "table": "After the first time this is sold, Pass it.",
+   "library": "After the first time this is sold, Pass it. After the first time this is sold, Pass it. (Has been sold.)"
+  },
+  "BGDUO_115_G": {
+   "table": "After the first time this is sold, Pass it.",
+   "library": "After the first time this is sold, Pass it. After the first time this is sold, Pass it. (Has been sold.)"
+  },
+  "EBG_Spell_014": {
+   "table": "Give a minion +4 Attack.",
+   "library": "Give a minion + Attack. Give a minion + /+ ."
+  }
+ },
+ "held_pool_adds": {
+  "hero": [
+   {
+    "id": "BG22_HERO_007",
+    "name": "Queen Azshara"
+   },
+   {
+    "id": "BG23_HERO_304",
+    "name": "Lady Vashj"
+   }
+  ],
+  "spell": [
+   {
+    "id": "BG28_606",
+    "name": "Spitescale Special"
+   },
+   {
+    "id": "BG28_814",
+    "name": "Echoing Roar"
+   },
+   {
+    "id": "BG32_815",
+    "name": "Shifting Tide"
+   },
+   {
+    "id": "BG33_817",
+    "name": "Sanctify"
+   },
+   {
+    "id": "BG35_149",
+    "name": "Deepwater Clan"
+   },
+   {
+    "id": "BG35_922",
+    "name": "Queen's Command"
+   },
+   {
+    "id": "EBG_Spell_014",
+    "name": "Pointy Arrow"
+   }
+  ],
+  "trinket": [
+   {
+    "id": "BG30_MagicItem_422",
+    "name": "Lorewalker Scroll"
+   },
+   {
+    "id": "BG30_MagicItem_422t",
+    "name": "Lorewalker Scroll"
+   },
+   {
+    "id": "BG30_MagicItem_917",
+    "name": "Rusty Trident"
+   },
+   {
+    "id": "BG30_MagicItem_919",
+    "name": "Nazjatar Postcard"
+   },
+   {
+    "id": "BG30_MagicItem_920",
+    "name": "Spitescale Sushi Roll"
+   },
+   {
+    "id": "BG30_MagicItem_999",
+    "name": "Fancy Spellbook"
+   },
+   {
+    "id": "BG32_MagicItem_300",
+    "name": "Putricide Sticker"
+   },
+   {
+    "id": "BG32_MagicItem_803",
+    "name": "Macaw Portrait"
+   },
+   {
+    "id": "BG32_MagicItem_920",
+    "name": "Thaumaturgist Portrait"
+   },
+   {
+    "id": "BG32_MagicItem_922",
+    "name": "Charming Panpipes"
+   },
+   {
+    "id": "BG32_MagicItem_930",
+    "name": "Archaic Scroll"
+   },
+   {
+    "id": "BG32_MagicItem_931",
+    "name": "Azsharan Statuette"
+   },
+   {
+    "id": "BG35_MagicItem_920",
+    "name": "Bubble Crown"
+   },
+   {
+    "id": "BG35_MagicItem_923",
+    "name": "Bewitched Ribbon"
+   },
+   {
+    "id": "BG35_MagicItem_924",
+    "name": "Groundbreaker Portrait"
+   },
+   {
+    "id": "BG36_MagicItem_305",
+    "name": "Rune of Transmutation"
+   },
+   {
+    "id": "BG36_MagicItem_361",
+    "name": "Myrmidon Sticker"
+   },
+   {
+    "id": "BG36_MagicItem_362",
+    "name": "Cyclist Portrait"
+   }
+  ],
+  "timewarp": [
+   {
+    "id": "BG34_Giant_035",
+    "name": "Timewarped Glowscale"
+   },
+   {
+    "id": "BG34_Giant_035_G",
+    "name": "Timewarped Glowscale"
+   },
+   {
+    "id": "BG34_Giant_210",
+    "name": "Timewarped Commander"
+   },
+   {
+    "id": "BG34_Giant_210_G",
+    "name": "Timewarped Commander"
+   },
+   {
+    "id": "BG34_Giant_211",
+    "name": "Timewarped Pashmar"
+   },
+   {
+    "id": "BG34_Giant_211_G",
+    "name": "Timewarped Pashmar"
+   },
+   {
+    "id": "BG34_Giant_212",
+    "name": "Timewarped Archer"
+   },
+   {
+    "id": "BG34_Giant_212_G",
+    "name": "Timewarped Archer"
+   },
+   {
+    "id": "BG34_Giant_304",
+    "name": "Timewarped Sapper"
+   },
+   {
+    "id": "BG34_Giant_304_G",
+    "name": "Timewarped Sapper"
+   },
+   {
+    "id": "BG34_Giant_322",
+    "name": "Timewarped Pioneer"
+   },
+   {
+    "id": "BG34_Giant_322_G",
+    "name": "Timewarped Pioneer"
+   },
+   {
+    "id": "BG34_Giant_323",
+    "name": "Timewarped Secretary"
+   },
+   {
+    "id": "BG34_Giant_323_G",
+    "name": "Timewarped Secretary"
+   },
+   {
+    "id": "BG34_Giant_324",
+    "name": "Timewarped Summoner"
+   },
+   {
+    "id": "BG34_Giant_324_G",
+    "name": "Timewarped Summoner"
+   },
+   {
+    "id": "BG34_Giant_325",
+    "name": "Timewarped Riplash"
+   },
+   {
+    "id": "BG34_Giant_325_G",
+    "name": "Timewarped Riplash"
+   },
+   {
+    "id": "BG34_Giant_362",
+    "name": "Timewarped Goldrinn"
+   },
+   {
+    "id": "BG34_Giant_362_G",
+    "name": "Timewarped Goldrinn"
+   },
+   {
+    "id": "BG34_Giant_585",
+    "name": "Timewarped Vaelastrasz"
+   },
+   {
+    "id": "BG34_Giant_585_G",
+    "name": "Timewarped Vaelastrasz"
+   },
+   {
+    "id": "BG34_Giant_678",
+    "name": "Timewarped Lava Lurker"
+   },
+   {
+    "id": "BG34_Giant_678_G",
+    "name": "Timewarped Lava Lurker"
+   },
+   {
+    "id": "BG34_PreMadeChamp_058",
+    "name": "Timewarped Siren"
+   },
+   {
+    "id": "BG34_PreMadeChamp_058_G",
+    "name": "Timewarped Siren"
+   },
+   {
+    "id": "BG34_Treasure_610",
+    "name": "Timewarped Scroll"
+   },
+   {
+    "id": "BG34_Treasure_950",
+    "name": "Timewarped Special"
+   },
+   {
+    "id": "BG34_Treasure_966",
+    "name": "Timewarped Thief"
+   }
+  ]
+ }
+}

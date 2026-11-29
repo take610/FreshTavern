@@ -15,6 +15,23 @@ for 37.2 is not in the table yet; this page lists the engine changes made so far
 - `tools/gen_carddb.py --base crates/taverngym/data/cards.json --overlay tools/overlays/<patch>.json`
   applies a patch overlay without the resource bundle. An overlay's `new_cards` are appended
   after every existing card.
+- `tools/blizzard_cards.py fetch` saves the official Battlegrounds card library
+  (hearthstone.blizzard.com, en-us and zh-cn) to `tools/snapshots/blizzard.json`;
+  `tools/blizzard_cards.py overlay` turns that snapshot into `tools/overlays/37.2.json`. Cards are
+  matched by `dbf`. A card the table lacks becomes a new card with the provisional id
+  `DBF_<dbf>` until the client data with its real id is out. Known cards get their
+  Attack, Health, Tier, Cost, text and new keywords (Resilient, Mission).
+- The library leaves out numbers it fills in at runtime ("Give a minion + /+ ."). A text
+  that differs from the table's only there is not a change; a changed text with such gaps is not
+  applied and is listed in `tools/overlays/37.2.review.json`.
+- Only the minion pools are taken from the library as they are. The hero, spell, trinket and
+  timewarp lists there ignore the Naga rotation and bans (they show Queen Azshara while no Naga
+  minion is in the pool), so a known card they list that our pool leaves out is held in the
+  review file instead of added. Removals and new cards are applied.
+- The snapshot of 2026-11-29 gives 300 new cards and 126 changed ones; minion pool +41/-114
+  plus 67 new. The overlay is not yet applied to `cards.json`: applied, 39 Rust tests that pin
+  37.0.2 numbers or the scripts of changed cards fail, so the table moves to 37.2 together with
+  those script updates.
 
 ## Keywords and mechanics
 
