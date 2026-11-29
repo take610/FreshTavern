@@ -2123,7 +2123,7 @@ fn a_lone_magicfin_apprentice_has_no_target_for_its_taught_spell() {
     g.players[0].shop.clear();
     set_board(&mut g, 0, &[]);
     let mut a = minion(&mut g, 0, "BG33_890t");
-    a.counter = i32::from(cid("BG28_897").0) + 1; // taught Banana (CardId + 1)
+    a.counter = cid("BG28_897").0 as i32 + 1; // taught Banana (CardId + 1)
     g.with_recruit(0, |c| c.add_to_hand(0, Item::Minion(a)));
     play_last(&mut g, 0);
     assert!(
@@ -12705,7 +12705,7 @@ fn a_runaway_recursion_panics_with_its_trail_instead_of_overflowing_the_stack() 
     // guard panics first, naming the entry points of the loop, and writes the game to a file.
     fn dive(ctx: &mut taverngym::engine::Ctx, n: u32) -> u32 {
         let pad = std::hint::black_box([n as u8; 4096]);
-        ctx.guard(taverngym::guard::Site::Summon, u32::from(cid("BG25_001").0));
+        ctx.guard(taverngym::guard::Site::Summon, cid("BG25_001").0);
         if n > 1_000_000 {
             return n;
         }
@@ -12775,7 +12775,7 @@ fn a_boon_of_beetles_cast_while_one_is_pending_does_not_happen() {
     };
     let teach = |g: &mut Game| {
         let mut apprentice = minion(g, 0, "BG33_890t");
-        apprentice.counter = i32::from(boon.0) + 1; // the taught spell (CardId + 1)
+        apprentice.counter = boon.0 as i32 + 1; // the taught spell (CardId + 1)
         g.with_recruit(0, |c| c.add_to_hand(0, Item::Minion(apprentice)));
         play_last(g, 0);
     };
@@ -13891,8 +13891,7 @@ fn poison_murlocs_come_from_hand_with_their_keywords_and_go_back() {
         .find(|m| m.card == cid("BG34_142"))
         .expect("the strongest hand Murloc came in");
     assert!(enthusiast.has(Kw::VENOMOUS) && enthusiast.has(Kw::DIVINE_SHIELD));
-    let distinct: std::collections::BTreeSet<u32> =
-        summoned.iter().map(|m| m.card.0 as u32).collect();
+    let distinct: std::collections::BTreeSet<u32> = summoned.iter().map(|m| m.card.0).collect();
     assert!(
         distinct.len() >= 2,
         "Forager and the Rallies bring more than one: {distinct:?}"

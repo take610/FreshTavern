@@ -141,6 +141,26 @@ impl Game {
     /// Whether this build can play a game that was just read from a saved state: its
     /// configuration is valid and it was written with this card table. A state from another
     /// table would be read as other cards, or panic at the first pool access.
+    /// Read a saved state (`serde_json` of a `Game`) and check it (`check_loaded`). A state
+    /// saved with this card table in the old `u16` CardId layout (before the 37.2 work) is
+    /// read with its card ids moved to the current layout.
+    pub fn from_json(json: &str) -> Result<Game, String> {
+        #[derive(Deserialize)]
+        struct Head {
+            #[serde(default)]
+            card_table: u64,
+        }
+        let head: Head = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let legacy = db().is_legacy_table(head.card_table);
+        let mut g: Game = crate::cards::with_legacy_ids(legacy, || serde_json::from_str(json))
+            .map_err(|e| e.to_string())?;
+        if legacy && head.card_table != 0 {
+            g.card_table = db().fingerprint;
+        }
+        g.check_loaded()?;
+        Ok(g)
+    }
+
     pub fn check_loaded(&self) -> Result<(), String> {
         self.cfg.validate()?;
         let d = db();
@@ -867,7 +887,7 @@ impl<'g> Ctx<'g> {
 
     /// Summon a minion at `pos` (clamped). Returns its eid, or None if the board is full.
     pub fn summon(&mut self, side: Side, pos: usize, mut m: Minion) -> Option<EntityId> {
-        self.guard(crate::guard::Site::Summon, u32::from(m.card.0));
+        self.guard(crate::guard::Site::Summon, m.card.0);
         if self.board_full(side) {
             // The minion is dropped: a pool copy it holds goes back (found by the fuzzer:
             // a copy summoned onto a full board leaked its pool copy).
@@ -1903,7 +1923,7 @@ impl<'g> Ctx<'g> {
 
     /// Run all deathrattles of a (dead or "triggered") minion.
     pub fn run_deathrattles(&mut self, side: Side, m: &Minion, pos: usize) {
-        self.guard(crate::guard::Site::Deathrattles, u32::from(m.card.0));
+        self.guard(crate::guard::Site::Deathrattles, m.card.0);
         self.with_deferred_triples(|ctx| ctx.run_deathrattles_inner(side, m, pos));
     }
 
@@ -2439,7 +2459,7 @@ impl<'g> Ctx<'g> {
         let Some(card) = self.minion(eid).map(|m| m.card) else {
             return;
         };
-        self.guard(crate::guard::Site::TriggeredBattlecry, u32::from(card.0));
+        self.guard(crate::guard::Site::TriggeredBattlecry, card.0);
         // Attached Battlecries only when the card has no script.
         let target = match script(card) {
             None => 0,
@@ -3090,7 +3110,7 @@ impl<'g> Ctx<'g> {
     }
 
     fn add_to_hand_impl(&mut self, side: Side, mut item: Item, expand: bool) -> Option<EntityId> {
-        self.guard(crate::guard::Site::AddToHand, u32::from(item.card().0));
+        self.guard(crate::guard::Site::AddToHand, item.card().0);
         self.queued = None;
         if let Item::Minion(m) = &mut item {
             m.keep_tavern_buffs();
@@ -3290,7 +3310,7 @@ impl<'g> Ctx<'g> {
 
     /// Add a fresh copy of `card` (minion or spell) to hand.
     pub fn give_card(&mut self, side: Side, card: CardId) -> Option<EntityId> {
-        self.guard(crate::guard::Site::GiveCard, u32::from(card.0));
+        self.guard(crate::guard::Site::GiveCard, card.0);
         let item = if db().get(card).kind == CardKind::Minion {
             let mut m = self.new_minion(side, card);
             self.take_pool_copy(&mut m);
@@ -3681,6 +3701,13 @@ impl<'g> Ctx<'g> {
         if crate::content::starcraft::is_zerg(gcard) && parts.iter().any(|m| m.counter < 0) {
             g.counter = -1;
         }
+        // Mission: the Golden keeps the furthest progress of its parts, and a Mission any
+        // part completed stays complete (its reward is not given again). A simulator
+        // convention until the server's rule is known.
+        if script(gcard).is_some_and(|s| s.mission.is_some()) {
+            g.mission = parts.iter().map(|m| m.mission).max().unwrap_or(0);
+            g.mission_done = parts.iter().any(|m| m.mission_done);
+        }
         if let Some(f) = script(gcard).and_then(|s| s.on_merge) {
             f(&mut g, parts);
         }
@@ -3795,6 +3822,53 @@ impl<'g> Ctx<'g> {
         v
     }
 
+    /// Advance a board minion's Mission (37.2) by `n`. In combat the warband copy keeps the
+    /// progress too, like `counter_perm`. When the progress reaches the goal the Mission is
+    /// complete and its reward runs once, with the minion as `me` (a reward given in combat
+    /// must use the persistent primitives, `buff_perm` and the like, to outlast the fight).
+    /// Returns whether this call completed it.
+    pub fn mission_progress(&mut self, side: Side, eid: EntityId, n: i32) -> bool {
+        let Some(m) = self.minion(eid) else {
+            return false;
+        };
+        if m.mission_done || n <= 0 {
+            return false;
+        }
+        let (card, golden) = (m.card, m.golden);
+        let Some((goal, reward)) = script(card).and_then(|s| s.mission) else {
+            return false;
+        };
+        let v = m.mission.saturating_add(n).min(goal);
+        let done = v >= goal;
+        if let Some(m) = self.minion_mut(eid) {
+            m.mission = v;
+            m.mission_done = done;
+        }
+        if let Some(m) = self.warband_minion_mut(side, eid) {
+            m.mission = v;
+            m.mission_done = done;
+        }
+        if done {
+            let who = self.who(side);
+            let name = db().get(card).name.clone();
+            self.g
+                .log(|| format!("{who}'s {name} completes its Mission"));
+            let me = Me {
+                side,
+                eid,
+                card,
+                golden,
+                opt: 0,
+                pos: 0,
+                data: 0,
+            };
+            let prev_src = self.src.replace(card);
+            reward(self, me);
+            self.src = prev_src;
+        }
+        done
+    }
+
     /// Cast a spell a card's text has YOU cast ("Cast Shiny Ring twice", "cast it again": no "this
     /// casts"). It is your spell -- it counts toward your spell counters, triggers "after you cast"
     /// and is multiplied by "your spells cast an extra time" effects -- but it is not played from
@@ -3809,7 +3883,7 @@ impl<'g> Ctx<'g> {
 
     /// Cast a spell for `side` (not paying; callers handle cost and hand removal).
     pub fn cast_spell(&mut self, side: Side, card: CardId, data: i32, target: EntityId, opt: u8) {
-        self.guard(crate::guard::Site::Cast, u32::from(card.0));
+        self.guard(crate::guard::Site::Cast, card.0);
         // A Boon of Beetles cast while its effect is pending doesn't happen, the effect's cast
         // included (the two a Magicfin Apprentice cast with Brann stayed set aside, 2 Beetles left
         // before and after) - as a hand play is refused (`Game::apply`).
@@ -4199,7 +4273,7 @@ impl<'g> Ctx<'g> {
 
     /// Present a Discover choice (auto-picked at random in combat).
     pub fn offer_discover(&mut self, side: Side, source: CardId, options: Vec<Item>) {
-        self.guard(crate::guard::Site::Discover, u32::from(source.0));
+        self.guard(crate::guard::Site::Discover, source.0);
         if options.is_empty() {
             return;
         }
@@ -4399,7 +4473,7 @@ impl<'g> Ctx<'g> {
         let card = m.card;
         let dragon = m.is(Races::DRAGON);
         let attached = m.attached.clone();
-        self.guard(crate::guard::Site::Battlecry, u32::from(card.0));
+        self.guard(crate::guard::Site::Battlecry, card.0);
         let mut mult = self.battlecry_mult(side);
         let has_bc = std::iter::once(card)
             .chain(attached.iter().copied())

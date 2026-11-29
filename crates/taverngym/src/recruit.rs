@@ -76,7 +76,7 @@ impl Ctx<'_> {
         let nzoth = crate::cardid!("TB_BaconShop_HERO_93_Buddy");
         match self.minion(eid) {
             Some(m) if db().normal_of(m.card) == apprentice && m.counter > 0 => {
-                script(CardId((m.counter - 1) as u16)).map_or(TargetSpec::None, |x| x.spell_target)
+                script(CardId((m.counter - 1) as u32)).map_or(TargetSpec::None, |x| x.spell_target)
             }
             Some(m) if m.golden && db().normal_of(m.card) == nzoth => TargetSpec::None,
             _ => s.battlecry_target,
@@ -755,7 +755,7 @@ impl Ctx<'_> {
     }
 
     fn play_info(&self, side: Side, m: &Minion) -> crate::event::PlayInfo {
-        let key = CardId(db().normal_of(m.card).0 | 0x8000);
+        let key = CardId(db().normal_of(m.card).0 | CardId::COPY);
         crate::event::PlayInfo {
             source: m.eid,
             card: m.card,
@@ -769,7 +769,7 @@ impl Ctx<'_> {
     }
 
     fn remember_play(&mut self, side: Side, card: CardId) {
-        let key = CardId(db().normal_of(card).0 | 0x8000);
+        let key = CardId(db().normal_of(card).0 | CardId::COPY);
         self.set_card_data(side, key, self.g.turn as i32);
     }
 
@@ -2612,7 +2612,7 @@ const GIFT_SELL_OR_HAND: [&str; 31] = [
 
 /// Merge a Magnetic minion into `host`: stats, keywords and scripts transfer.
 pub fn magnetize_onto(ctx: &mut Ctx, side: Side, host: EntityId, m: Minion) {
-    ctx.guard(crate::guard::Site::Magnetize, u32::from(m.card.0));
+    ctx.guard(crate::guard::Site::Magnetize, m.card.0);
     // What the magnet only has "this turn" / "until next turn" stays temporary on the host (a
     // triple inherits it the same way).
     let mut kw = Kw(m.kw.0 & !m.temp_kw.0);

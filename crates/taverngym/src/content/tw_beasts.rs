@@ -19,7 +19,7 @@ fn crew(counter: i32) -> Vec<CardId> {
         .into_iter()
         .map(|s| (counter >> s) & CREW_MASK)
         .filter(|v| *v != 0)
-        .map(|v| CardId((v - 1) as u16))
+        .map(|v| CardId((v - 1) as u32))
         .collect()
 }
 

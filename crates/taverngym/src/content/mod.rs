@@ -16,6 +16,8 @@ mod beasts;
 mod buddies_a;
 mod buddies_b;
 mod buddies_c;
+#[cfg(test)]
+mod mission_test;
 pub use buddies_c::{makeshift_marked, makeshift_resynced, on_stat_gain, on_temp_stat_gain};
 mod darkmoon;
 mod demons;
@@ -203,6 +205,8 @@ pub fn all_scripts() -> Vec<(&'static str, Script)> {
     v.extend(tw_murlocs_mechs::scripts());
     v.extend(tw_quilboar_neutral::scripts());
     v.extend(tw_spells::scripts());
+    #[cfg(test)]
+    v.extend(mission_test::scripts());
     v
 }
 
@@ -956,7 +960,7 @@ pub fn after_discover(
             let prev = c.card_data(side, source);
             let Some(p) = c.player(side) else { return };
             if prev > 0 {
-                let old = CardId((prev - 1) as u16);
+                let old = CardId((prev - 1) as u32);
                 if let Some(i) = p.rewards.iter().position(|r| *r == old) {
                     p.rewards.remove(i);
                 }
@@ -1637,14 +1641,14 @@ pub fn buddy_power(c: &Ctx, side: Side, id: &str) -> i32 {
         .sum()
 }
 
-/// The Bonus Keywords.
+/// The Bonus Keywords (37.2: Resilient instead of Stealth).
 pub const BONUS_KWS: [Kw; 6] = [
     Kw::TAUNT,
     Kw::DIVINE_SHIELD,
     Kw::WINDFURY,
     Kw::REBORN,
     Kw::VENOMOUS,
-    Kw::STEALTH,
+    Kw::RESILIENT,
 ];
 
 /// Number of different Bonus Keywords in `side`'s warband.
