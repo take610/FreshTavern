@@ -552,6 +552,11 @@ pub struct PlayerStats {
     /// (the bonus's Health part).
     #[serde(default)]
     pub undead_hp: i32,
+    /// Stats your Beasts have this game (Goldrinn, 37.2).
+    #[serde(default)]
+    pub beast_atk: i32,
+    #[serde(default)]
+    pub beast_hp: i32,
     pub beetle_atk: i32,
     pub beetle_hp: i32,
     pub eternal_knight_deaths: i32,

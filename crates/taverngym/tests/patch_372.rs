@@ -91,12 +91,15 @@ fn the_minion_features_carry_resilient_and_a_mission_slot() {
 #[test]
 fn a_state_saved_before_the_u32_card_ids_still_loads() {
     let d = db();
+    // The 37.0.2 table (3,983 cards, the released TavernBench states) is a prefix of this one:
+    // 37.2 only appended cards.
     let legacy = d
-        .legacy_fingerprint
+        .legacy_prefix_fingerprint(3983)
         .expect("the 37.0.2 table fits the old layout");
     assert_ne!(legacy, d.fingerprint);
     assert!(d.is_legacy_table(legacy) && d.is_legacy_table(0));
     assert!(!d.is_legacy_table(d.fingerprint));
+    assert!(d.legacy_prefix_fingerprint(4097).is_none());
     // Old layout: index in bits 0-11, instance mark in bits 12-15.
     let rider = cid("BG25_001");
     assert_eq!(CardId::from_legacy(rider.0), rider);
@@ -115,6 +118,15 @@ fn a_state_saved_before_the_u32_card_ids_still_loads() {
     let old = Game::from_json(&v.to_string()).unwrap();
     assert_eq!(old.card_table, d.fingerprint);
     assert_eq!(old.players[0].board[1].card, rider.copy());
+    // An old save's pool has one entry per card of its (shorter) table.
+    let n = v["pool"]["counts"].as_array().unwrap().len();
+    v["pool"]["counts"] = serde_json::json!(vec![0u16; 3983]);
+    let old = Game::from_json(&v.to_string()).unwrap();
+    assert_eq!(old.pool.counts.len(), n);
+    // A pool of another length does not match the table it claims.
+    v["pool"]["counts"] = serde_json::json!(vec![0u16; 3000]);
+    assert!(Game::from_json(&v.to_string()).is_err());
+    v["pool"]["counts"] = serde_json::json!(vec![0u16; n]);
     // Any other table is still refused.
     v["card_table"] = serde_json::json!(legacy ^ 1);
     assert!(Game::from_json(&v.to_string()).is_err());

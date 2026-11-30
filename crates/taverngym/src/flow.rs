@@ -145,6 +145,12 @@ impl Game {
             variants.retain(|v| !matches!(form_tier(v), 5 | 6));
         }
         let paradox = d.id(variants[rng.below(variants.len())]);
+        // 37.2 removed Dark Paradox: a table whose pool has no form has no lobby form (the
+        // draw above still happens, so the other lobby draws stay where they were).
+        let paradox = PARADOX_VARIANTS
+            .iter()
+            .any(|v| d.get(d.id(v)).pools.minion)
+            .then_some(paradox);
 
         let content_ok = |c: CardId| cfg.content == ContentMode::AllVanilla || implemented(c);
         let universe: Vec<CardId> = d
@@ -157,7 +163,7 @@ impl Game {
             .filter(|c| c.tier >= 1 && (c.tier <= cfg.max_regular_tier || c.pools.tier7))
             .filter(|c| {
                 if c.id.starts_with("BG36_360t") {
-                    return c.cid == paradox;
+                    return Some(c.cid) == paradox;
                 }
                 c.races.is_none() || c.races == Races::ALL || c.races.intersects(lobby)
             })
@@ -294,7 +300,7 @@ impl Game {
             next_eid: 0,
             lobby_races: lobby,
             deity: Some(deity),
-            paradox: Some(paradox),
+            paradox,
             universe,
             uidx: Default::default(),
             spell_universe,
@@ -318,7 +324,7 @@ impl Game {
             format!(
                 "lobby types {lobby:?}, deity {}, paradox {}",
                 d.get(deity).name,
-                d.get(paradox).id
+                paradox.map_or("none", |p| d.get(p).id.as_str())
             )
         });
         g

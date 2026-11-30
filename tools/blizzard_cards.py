@@ -21,6 +21,8 @@ until the client data with their real ids is available.
 
 import argparse
 import collections
+import copy
+import gzip
 import json
 import re
 import sys
@@ -32,11 +34,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "crates" / "taverngym" / "data" / "cards.json"
+# The 37.0.2 table the 37.2 overlay is built against (cards.json itself already has 37.2).
+BASE = ROOT / "tools" / "snapshots" / "cards_37.0.2.json.gz"
 SNAPSHOT = ROOT / "tools" / "snapshots" / "blizzard.json"
 OVERLAY = ROOT / "tools" / "overlays" / "37.2.json"
 # Pools whose library list applies the rotation and bans: their adds are taken as they are.
 TRUSTED_ADDS = {"minion", "tier7"}
 REVIEW = ROOT / "tools" / "overlays" / "37.2.review.json"
+# The 37.2 patch notes of hsbg.cards: full card texts with the numbers the library leaves out.
+NOTES_URL = "https://hsbg.cards/patch-notes/37.2"
+NOTES = ROOT / "tools" / "snapshots" / "hsbg_37.2.json"
 HOST = "https://hearthstone.blizzard.com"
 # Locale of the table's `name` / `text`, and of `name_zh` / `text_zh`.
 LOCALES = {"en": ("en-us", "en_US"), "zh": ("zh-cn", "zh_CN")}
@@ -124,12 +131,64 @@ def fetch():
           + ", ".join(f"{k} {len(v)}" for k, v in lists.items()))
 
 
+def parse_notes(page):
+    """The cards of an hsbg.cards patch-notes page: name -> {section, tier, types, atk, hp,
+    text} (`text` is the new text; changed cards list theirs as "old -> new")."""
+    import html as h
+    page = page.replace("<!-- -->", "")
+    page = page[page.find("<h2>"):]
+    plain = lambda x: h.unescape(TAG_RE.sub("", x)).strip()
+    out = {}
+    for head, body in re.findall(r"<section><h2>(.*?)</h2>(.*?)</section>", page, re.DOTALL):
+        section = re.sub(r"\s*\(\d+\)$", "", plain(head))
+        for li in re.findall(r"<li><strong>(.*?)(?=<li><strong>|$)", body, re.DOTALL):
+            name = plain(re.match(r"(.*?)</strong>", li, re.DOTALL).group(1))
+            head_line = plain(re.split(r"<(?:p|ul)>", li)[0].split("</strong>", 1)[-1])
+            m = re.search(r"Tier (\d+)", head_line)
+            stats = re.search(r"(\d+)/(\d+)\s*$", head_line)
+            types = re.search(r"\(([^)]*)\)", head_line)
+            card = {"section": section, "tier": int(m.group(1)) if m else None,
+                    "types": types.group(1) if types else "",
+                    "atk": int(stats.group(1)) if stats else None,
+                    "hp": int(stats.group(2)) if stats else None}
+            p = re.search(r"<p>(.*?)</p>", li, re.DOTALL)
+            t = re.search(r"<em>Text</em>:(.*?)</li>", li, re.DOTALL)
+            if p:
+                card["text"] = plain(p.group(1))
+            elif t and " → " in plain(t.group(1)):
+                card["text"] = plain(t.group(1)).split(" → ", 1)[1]
+            out.setdefault(name, card)
+    return out
+
+
+def notes():
+    req = urllib.request.Request(NOTES_URL, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        cards = parse_notes(r.read().decode("utf-8"))
+    NOTES.write_text(json.dumps({"meta": {"source": NOTES_URL,
+                                          "fetched": datetime.now(timezone.utc).date().isoformat()},
+                                 "cards": cards}, ensure_ascii=False, indent=1) + "\n",
+                     encoding="utf-8")
+    print(f"wrote {NOTES}: {len(cards)} cards, {sum('text' in c for c in cards.values())} texts")
+
+
 # ---------------------------------------------------------------------------------- overlay
 
 def clean(text):
     t = TAG_RE.sub("", text or "").replace("[x]", "").replace("\xa0", " ")
     t = t.replace("-\n", "- ").replace("\n", " ")
-    return re.sub(r" {2,}", " ", t).strip()
+    return plurals(re.sub(r" {2,}", " ", t).strip())
+
+
+def plurals(text):
+    """"1 extra Tavern (spell, spells)" -> "1 extra Tavern spell": the library writes both forms
+    where the client picks one by a number; a number a few words before decides."""
+    def pick(m):
+        n = re.findall(r"\d+", m.group(1))
+        if not n:
+            return m.group(0)
+        return m.group(1) + (m.group(2) if n[-1] == "1" else m.group(3))
+    return re.sub(r"(\d+(?: [\w'-]+){0,3} )\((\w+), ?(\w+)\)", pick, text)
 
 
 def keywords_of(c, kind, text):
@@ -147,13 +206,36 @@ def races_of(c):
 
 
 class Overlay:
-    def __init__(self, snap, table):
+    def __init__(self, snap, table, notes_snap=None):
         self.snap = snap
         self.cards = table["cards"]
         self.by_dbf = {c["dbf"]: c for c in self.cards}
         self.by_id = {c["id"]: c for c in self.cards}
         self.lib = {int(k): v for k, v in snap["cards"].items()}
+        # A pool minion whose Golden form the library does not publish yet gets one made up:
+        # double stats, the normal text (Scaled Sovereign).
+        self.made_up_goldens = {}
+        for dbf in snap["lists"]["minion"]:
+            card = self.lib[dbf]
+            up = card["en"]["bg"].get("upgradeId")
+            if up and up not in self.lib:
+                gold = copy.deepcopy(card)
+                for loc in gold.values():
+                    if loc:
+                        loc["id"] = up
+                        loc["attack"], loc["health"] = 2 * loc["attack"], 2 * loc["health"]
+                        loc["bg"].pop("upgradeId", None)
+                self.lib[up] = gold
+                self.made_up_goldens[up] = dbf
         self.kind_of_type = self.learn_kinds()
+        # Patch-note texts by card name (normal forms only), for library texts with gaps.
+        self.notes = {n: c["text"] for n, c in (notes_snap or {}).get("cards", {}).items()
+                      if c.get("text")}
+        self.goldens = set(self.golden_pairs().values())
+        # Texts taken from the patch notes, by card id.
+        self.filled = {}
+        self.renumbered_zh = {}
+        self.dropped_zh = {}
         # Texts with numbers left out, by card id: not applied (see changes()).
         self.review = {}
         # Pool adds of known cards not applied, by pool (see build()).
@@ -203,7 +285,12 @@ class Overlay:
         kind = self.kind_of_type.get(self.key(c))
         if kind is None:
             raise SystemExit(f"{dbf} {c['name']}: no table kind for library type {self.key(c)}")
-        text = clean(c.get("text"))
+        text = self.text_of(dbf, self.cid(dbf))
+        # A Chinese text with left-out numbers is left empty, as is one beside an English
+        # text taken from the patch notes.
+        zh_text = clean(zh.get("text"))
+        if has_holes(zh_text) or self.cid(dbf) in self.filled:
+            zh_text = ""
         e = {
             "id": self.cid(dbf), "dbf": dbf, "kind": kind, "name": c["name"],
             "name_zh": zh.get("name", ""), "tier": c["bg"].get("tier", 0),
@@ -213,7 +300,7 @@ class Overlay:
             "golden": self.cid(gold[dbf]) if dbf in gold else "",
             "normal": self.cid(normal_of[dbf]) if dbf in normal_of else "",
             "pools": [p for p, ids in pools.items() if dbf in ids],
-            "text": text, "text_zh": clean(zh.get("text")), "reachable": True,
+            "text": text, "text_zh": zh_text, "reachable": True,
         }
         if kind == "hero":
             hp = c["bg"].get("heroPowerId")
@@ -221,6 +308,18 @@ class Overlay:
             buddy = c["bg"].get("companionId")
             e["buddy"] = self.cid(buddy) if buddy else ""
         return e
+
+    def text_of(self, dbf, card_id):
+        """A card's English text: the library's, or the patch notes' when the library left
+        numbers out and the notes list the card (normal forms; the notes have no Golden text)."""
+        c = self.lib[dbf]["en"]
+        text = clean(c.get("text"))
+        if has_holes(text) and dbf not in self.goldens and c["name"] in self.notes:
+            note = self.notes[c["name"]]
+            if not has_holes(note):
+                self.filled[card_id] = note
+                return note
+        return text
 
     def changes(self, known, dbf):
         """Field changes of a card the table already has."""
@@ -236,21 +335,48 @@ class Overlay:
         if known["kind"] in ("tavern_spell", "trinket_lesser", "trinket_greater") \
                 and "manaCost" in c and known["cost"] != c["manaCost"]:
             out["cost"] = c["manaCost"]
-        text, text_zh = clean(c.get("text")), clean(zh.get("text"))
-        if text and skeleton(text) != skeleton(known["text"]):
-            if has_holes(text):
-                # The library leaves out the numbers it fills in at runtime ("Give a minion
-                # + /+ ."): such a text would overwrite the table's complete one, so it is only
-                # listed for review.
+        text, text_zh = self.text_of(dbf, known["id"]), clean(zh.get("text"))
+        if not text:
+            pass
+        elif has_holes(text):
+            # The library leaves out the numbers it fills in at runtime ("Give a minion + /+ ."):
+            # such a text would overwrite the table's complete one. If it differs in more than
+            # those numbers, it is listed for review.
+            if skeleton(text) != skeleton(known["text"]):
                 self.review[known["id"]] = text
+        elif skeleton(text) == skeleton(known["text"]) \
+                and len(DIGITS_RE.findall(text)) < len(DIGITS_RE.findall(known["text"])):
+            # Fewer numbers in the same words: the library left some out ("feed Banana").
+            pass
+        elif norm(text) != norm(known["text"]):
+            out["text"] = text
+            if text_zh and not has_holes(text_zh) and norm(text_zh) != norm(known["text_zh"]):
+                out["text_zh"] = text_zh
             else:
-                out["text"] = text
-                if text_zh and skeleton(text_zh) != skeleton(known["text_zh"]):
-                    out["text_zh"] = text_zh
-        new_kw = sorted(set(keywords_of(c, known["kind"], text)) & NEW_KEYWORDS
-                        - set(known["keywords"]))
-        if new_kw:
-            out["keywords_add"] = new_kw
+                zh_new = renumber(known["text_zh"], known["text"], text)
+                if zh_new:
+                    out["text_zh"] = zh_new
+                    self.renumbered_zh[known["id"]] = zh_new
+                elif known["text_zh"] and (
+                        skeleton(text) != skeleton(known["text"])
+                        or DIGITS_RE.findall(known["text_zh"]) != DIGITS_RE.findall(text)):
+                    # The table's Chinese text says what the card did before: left empty
+                    # rather than wrong until the library has the new one.
+                    out["text_zh"] = ""
+                    self.dropped_zh[known["id"]] = known["text_zh"]
+        ours = set(known["keywords"])
+        add = set(keywords_of(c, known["kind"], text)) & NEW_KEYWORDS - ours
+        remove = set()
+        if "text" in out and known["kind"] == "minion":
+            # The library's keyword list also names keywords a card only gives ("give a minion
+            # Divine Shield"), so a minion's own keywords come from its new text instead.
+            own = own_keywords(out["text"])
+            add |= own - ours
+            remove = (ours & OWN_KEYWORDS) - own
+        if add:
+            out["keywords_add"] = sorted(add)
+        if remove:
+            out["keywords_remove"] = sorted(remove)
         return out
 
     def build(self):
@@ -292,12 +418,63 @@ class Overlay:
 
 # A number the library fills in at runtime and leaves out of its text: "+ /+", "( left!)",
 # "(turn, turns)", or a word run of two spaces.
-HOLE_RE = re.compile(r"\+(?![\d])|/\+(?!\d)|/ |\( |\(\w+, ?\w+\)|\s[.,)]|\b(?:of|gain|Gain|get|Get) Gold")
+HOLE_RE = re.compile(r"\+(?![\d])|/\+(?!\d)|/ |\( |\(\w+, ?\w+\)|\s[.,)]|\b(?:of|gain|Gain|get|Get) Gold"
+                     # Chinese: "发动（ ）", "花掉 枚" (Chinese text has no spaces).
+                     r"|（\s*）|[一-鿿]\s+[一-鿿]")
+
+
+# Keywords a minion has when its text names them: evergreen ones in the leading list ("Taunt,
+# Reborn", "Divine Shield, Windfury"), triggers by their label ("Battlecry and Deathrattle:").
+EVERGREEN = {"Taunt": "TAUNT", "Divine Shield": "DIVINE_SHIELD", "Windfury": "WINDFURY",
+             "Reborn": "REBORN", "Venomous": "VENOMOUS", "Stealth": "STEALTH",
+             "Resilient": "RESILIENT", "Magnetic": "MAGNETIC"}
+TRIGGERS = {"Battlecry": "BATTLECRY", "Deathrattle": "DEATHRATTLE", "Avenge": "AVENGE",
+            "Rally": "BACON_RALLY", "Mission": "MISSION"}
+OWN_KEYWORDS = set(EVERGREEN.values()) | set(TRIGGERS.values())
+_TRIGGER_NAMES = "|".join(TRIGGERS)
+LABEL_RE = re.compile(rf"\b({_TRIGGER_NAMES})(?= *(?:\(\d*\))? *:| and (?:{_TRIGGER_NAMES})\b)")
+
+
+def own_keywords(text):
+    kws = {TRIGGERS[m.group(1)] for m in LABEL_RE.finditer(text)}
+    rest = text
+    while True:
+        rest = rest.lstrip(" ,.")
+        word = next((w for w in EVERGREEN if rest.startswith(w)), None)
+        if word is None:
+            break
+        kws.add(EVERGREEN[word])
+        rest = rest[len(word):]
+    return kws
+
+
+DIGITS_RE = re.compile(r"\d+")
+# Words a number belongs between that the library printed without it.
+GAP_RE = re.compile(r"\b(?:[Ss]pend|have|gains?|[Dd]eal|feed|extra) (?:Gold|damage|Bananas?|whenever)\b"
+                    r"|\b(?:a|two) Tier (?=[a-z])|\bnext you\b")
 
 
 def has_holes(text):
     """Numbers left out, or a text the library repeats ("Pass it. After the first time ...")."""
-    return bool(HOLE_RE.search(text) or re.match(r"^(.{20,}?)\s*\1", text))
+    return bool(HOLE_RE.search(text) or GAP_RE.search(text)
+                or re.match(r"^(.{20,}?)\s*\1", text))
+
+
+def renumber(zh, old_en, new_en):
+    """The table's Chinese text with the new English numbers, when only numbers changed and
+    the Chinese text has the old English numbers in the same order; None otherwise."""
+    old_n, new_n = DIGITS_RE.findall(old_en), DIGITS_RE.findall(new_en)
+    if not zh or skeleton(old_en) != skeleton(new_en) or len(old_n) != len(new_n) \
+            or DIGITS_RE.findall(zh) != old_n or old_n == new_n:
+        return None
+    it = iter(new_n)
+    return DIGITS_RE.sub(lambda _: next(it), zh)
+
+
+def norm(text):
+    """A text without spacing and punctuation differences between the client data and the
+    card library."""
+    return re.sub(r"[\s.,:;!()\-*@]+", "", text or "").lower()
 
 
 def skeleton(text):
@@ -308,15 +485,28 @@ def skeleton(text):
     return re.sub(r"[\s.,:;!()\-*@+/0-9]+", "", t).lower()
 
 
-def overlay():
+def base_table():
+    return json.loads(gzip.decompress(BASE.read_bytes()).decode("utf-8"))
+
+
+def built():
+    """The overlay builder for the committed snapshots, and what it builds."""
     snap = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    table = json.loads(TABLE.read_text(encoding="utf-8"))
-    ov = Overlay(snap, table)
-    o = ov.build()
+    notes_snap = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.exists() else None
+    ov = Overlay(snap, base_table(), notes_snap)
+    return ov, ov.build()
+
+
+def overlay():
+    ov, o = built()
     OVERLAY.write_text(json.dumps(o, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     review = {
         "texts": {i: {"table": ov.by_id[i]["text"], "library": t}
                   for i, t in sorted(ov.review.items())},
+        "from_patch_notes": dict(sorted(ov.filled.items())),
+        "renumbered_zh": dict(sorted(ov.renumbered_zh.items())),
+        "dropped_zh": dict(sorted(ov.dropped_zh.items())),
+        "made_up_goldens": [ov.cid(d) for d in sorted(ov.made_up_goldens)],
         "held_pool_adds": {p: [{"id": i, "name": ov.by_id[i]["name"]} for i in ids]
                            for p, ids in ov.held_adds.items() if ids},
     }
@@ -328,9 +518,9 @@ def overlay():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=["fetch", "overlay"])
+    ap.add_argument("command", choices=["fetch", "notes", "overlay"])
     args = ap.parse_args()
-    fetch() if args.command == "fetch" else overlay()
+    {"fetch": fetch, "notes": notes, "overlay": overlay}[args.command]()
 
 
 if __name__ == "__main__":

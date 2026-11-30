@@ -156,6 +156,12 @@ impl Game {
             .map_err(|e| e.to_string())?;
         if legacy && head.card_table != 0 {
             g.card_table = db().fingerprint;
+            // The save's table is the first cards of this one (its pool has one entry per
+            // card there): the cards appended since have no copies in that game's pool.
+            let n = g.pool.counts.len();
+            if n < db().len() && db().legacy_prefix_fingerprint(n) == Some(head.card_table) {
+                g.pool.counts.resize(db().len(), 0);
+            }
         }
         g.check_loaded()?;
         Ok(g)
@@ -3744,9 +3750,10 @@ impl<'g> Ctx<'g> {
             )
         });
         for m in self.boards[side].iter().filter(|m| m.alive()) {
-            // Timewarped Lubber: your Tavern spells give an extra +1/+1 (+2/+2).
+            // Timewarped Lubber: your Tavern spells give an extra +2/+2 (+4/+4) (37.2; +1/+1
+            // (+2/+2) before).
             if db().normal_of(m.card) == lubber {
-                let g = if m.golden { 2 } else { 1 };
+                let g = if m.golden { 4 } else { 2 };
                 a = a.saturating_add(g);
                 h = h.saturating_add(g);
             }
@@ -5085,6 +5092,10 @@ fn bonus_of(
     if m.races.intersects(Races::UNDEAD) {
         atk += st.undead_atk as i64;
         hp += st.undead_hp as i64;
+    }
+    if m.races.intersects(Races::BEAST) {
+        atk += st.beast_atk as i64;
+        hp += st.beast_hp as i64;
     }
     let normal = db().normal_of(m.card);
     let g: i64 = if m.golden { 2 } else { 1 };
