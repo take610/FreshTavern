@@ -314,9 +314,15 @@ class Overlay:
         numbers out and the notes list the card (normal forms; the notes have no Golden text)."""
         c = self.lib[dbf]["en"]
         text = clean(c.get("text"))
-        if has_holes(text) and dbf not in self.goldens and c["name"] in self.notes:
+        if dbf not in self.goldens and c["name"] in self.notes:
             note = self.notes[c["name"]]
-            if not has_holes(note):
+            # Gaps, or the same words with other numbers: the library also drops a count
+            # and shows it where the Activate cost goes ("Activate (2): Give another minion
+            # random Bonus Keywords" for "Activate (0): ... 2 random Bonus Keywords").
+            numbers_moved = (skeleton(note) == skeleton(text)
+                             and DIGITS_RE.findall(note) != DIGITS_RE.findall(text)
+                             and len(DIGITS_RE.findall(note)) > len(DIGITS_RE.findall(text)))
+            if not has_holes(note) and (has_holes(text) or numbers_moved):
                 self.filled[card_id] = note
                 return note
         return text

@@ -3992,7 +3992,7 @@
    "pools": [
     "minion"
    ],
-   "text": "Activate (2): Give another minion random Bonus Keywords until next turn.",
+   "text": "Activate (0): Give another minion 2 random Bonus Keywords until next turn.",
    "text_zh": "",
    "reachable": true
   },
@@ -4266,7 +4266,7 @@
    "pools": [
     "spell"
    ],
-   "text": "Choose a minion. Cast random Tavern spells (targeting it if possible).",
+   "text": "Choose a minion. Cast 2 random Tavern spells (targeting it if possible).",
    "text_zh": "",
    "reachable": true
   },
@@ -5364,7 +5364,7 @@
    "pools": [
     "timewarp"
    ],
-   "text": "Activate (3): Get Tavern Dish Bananas.",
+   "text": "Activate (0): Get 3 Tavern Dish Bananas.",
    "text_zh": "",
    "reachable": true
   },

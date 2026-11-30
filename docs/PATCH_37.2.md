@@ -3,8 +3,8 @@
 [Back to AutoTavern](../README.md)
 
 Work toward Hearthstone Battlegrounds **37.2** (Season 15, released 2026-12-01). The card table
-is on 37.2 and the changed cards' scripts follow it; the cards new in 37.2 are in the table
-but not scripted yet, so no lobby offers them.
+is on 37.2, the changed cards' scripts follow it, and every card in a 37.2 pool (minions, Tavern
+spells, Timewarp cards) has a script (`tests/cards_372.rs` checks this).
 
 ## Card table
 
@@ -17,7 +17,7 @@ but not scripted yet, so no lobby offers them.
 - `tools/gen_carddb.py` applies, by default, `tools/overlays/37.0.2.json`, `37.2.json` and
   `37.2.manual.json`; `--base crates/taverngym/data/cards.json` does so without the resource
   bundle, and reapplying them to the committed table changes nothing. An overlay's `new_cards`
-  are appended after every existing card. The table has 4,284 cards (`meta.server_patch`
+  are appended after every existing card. The table has 4,285 cards (`meta.server_patch`
   37.2; `client_version` stays 37.0.2 until the client data is out).
 - `tools/blizzard_cards.py fetch` saves the official Battlegrounds card library
   (hearthstone.blizzard.com, en-us and zh-cn) to `tools/snapshots/blizzard.json`;
@@ -37,8 +37,9 @@ but not scripted yet, so no lobby offers them.
   empty rather than describing the 37.0.2 card (9 changed cards, and new cards without a
   complete text).
 - `tools/overlays/37.2.manual.json` holds what neither source gives: Golden texts whose
-  numbers both leave out (the normal text with the Golden amounts) and Ozumat's Tentacle (1/1,
-  no Taunt). A new minion the library has no Golden form for (Scaled Sovereign) gets one with
+  numbers both leave out (the normal text with the Golden amounts), Ozumat's Tentacle (1/1,
+  no Taunt) and Growing Ooze (`HSBG_GrowingOoze`, the Aberration token that Timewarped Rot
+  gives, which only the patch notes describe). A new minion the library has no Golden form for (Scaled Sovereign) gets one with
   double stats, listed under `made_up_goldens` in the review file.
 - Only the minion pools are taken from the library as they are. The hero, spell, trinket and
   timewarp lists there ignore the Naga rotation and bans (they show Queen Azshara while no Naga
@@ -63,8 +64,36 @@ client data is out).
 
 - The Minor Timewarp always offers a Hero Power: since 37.2 every "Power of" spell costs 1, so
   offer shapes without a cheap non-minion are skipped there (before, only in experimental mode).
-- Tests that need a type's cards at one Tier use a type whose 37.2 cards there are scripted
-  (Pirates for the Dark Gift slots), until the new cards are.
+
+## New and returning cards
+
+The scripts are in `src/content/new372_a.rs` (neutral, Aberration, Beast, Demon),
+`new372_b.rs` (the other types), `new372_c.rs` (Tavern spells and the spells cards give) and
+`new372_d.rs` (Timewarp cards). Numbers are the patch notes' for normal forms and the library's
+(or `37.2.manual.json`'s) for Golden ones. Engine support they added:
+
+- Events `KeywordGained` (a board minion newly has a Bonus Keyword) and `SummonFailed` (a
+  summon found the board full).
+- `PlayerStats`: `hero_damage_taken` (Pain Promoter), `automatons_summoned` (Ancestral
+  Automaton: each one counts itself once, marked in its `counter`), `tavern_low_atk/hp` (Void
+  Pup Trainer: Tavern minions of Tier 3 or below) and `battlecry_discounts` (Future Fighter).
+- Prices: `Game::slot_base_price` is a slot's price before discounts and trinkets; "reduce the
+  cost of cards in the Tavern" lowers it (Hostile Haggler), a price set on a spell slot now
+  counts (Bounties), Cut-rate Crewman costs (2), Timewarped Future Fighter lowers Battlecry
+  minions and Timewarped Concierge Tavern spells that give stats (their text has a "+n").
+- `Ctx::stat_gain` gives an `on_stats` hook the gain (Timewarped Soldier, Sergeant);
+  `Ctx::selling` the sold minion's stats (Timewarped Recyclebot).
+- Hooks in the engine: a Divine Shield that absorbs a hit (Timewarped Hardlight), a discarded
+  hand card (Timewarped Tumor, Voidpriest), a Discover pick (Timewarped Mycologist, Cunning
+  Chameleon, Clunker Junker), a helpful Refresh (Timewarped Wisdomball) and the Tavern fill
+  (Timewarped Looter turns minions of Tier 2 or below into Bounties).
+- Squirky tags a stat spell in hand through its spell data (bit 20 and up: +3/+3 each).
+
+Simulator choices where the text leaves the rule open: Timewarped Holmes's guess is random
+among its real minion and two others; Timewarped Rite of Atrocity gives the plain copy with one
+fitting Dark Gift instead of a choice; Timewarped Sr. Scout improves only on the board; a Golden
+Timewarped Nightmare passes the Golden form; Cunning Chameleon keeps the copied Deathrattle as
+an attachment until the next turn starts.
 
 ## Keywords and mechanics
 

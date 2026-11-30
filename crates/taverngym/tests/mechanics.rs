@@ -11655,7 +11655,12 @@ fn a_bought_card_is_in_hand_before_the_payment_sets_anything_off() {
     let slot = g.players[0]
         .shop
         .iter()
-        .position(|s| s.item.as_minion().is_some())
+        // Cut-rate Crewman (37.2) costs (2): take a minion at the usual price.
+        .position(|s| {
+            s.item
+                .as_minion()
+                .is_some_and(|m| m.card != cid("DBF_136260"))
+        })
         .unwrap();
     let bought = g.players[0].shop[slot].item.card();
     g.apply(0, Action::Buy(slot)).unwrap();
@@ -13650,9 +13655,16 @@ fn boon_of_light_does_not_target_a_divine_shield() {
         .shop
         .iter()
         .filter(|s| s.item.as_minion().is_some())
-        .map(|s| s.sid)
+        .map(|s| (s.sid, s.item.as_minion().unwrap().has(Kw::DIVINE_SHIELD)))
         .collect();
-    assert!(!tavern.is_empty() && tavern.iter().all(|t| options.contains(t)));
+    assert!(!tavern.is_empty());
+    for (t, shield) in tavern {
+        assert_eq!(
+            options.contains(&t),
+            !shield,
+            "Tavern minions without Divine Shield"
+        );
+    }
 }
 
 #[test]

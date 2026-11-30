@@ -628,6 +628,20 @@ pub struct PlayerStats {
     #[serde(default)]
     pub last_returned_max: i32,
     pub damage_taken_outside_combat: i32,
+    /// Damage your hero has taken this game (37.2 Pain Promoter).
+    #[serde(default)]
+    pub hero_damage_taken: i32,
+    /// "Minions in the Tavern from Tier 3 and below have +a/+h this game" (Void Pup Trainer).
+    #[serde(default)]
+    pub tavern_low_atk: i32,
+    #[serde(default)]
+    pub tavern_low_hp: i32,
+    /// Ancestral Automatons summoned this game.
+    #[serde(default)]
+    pub automatons_summoned: i32,
+    /// Discounts of the next Battlecry minions you buy, the next one first (Future Fighter).
+    #[serde(default)]
+    pub battlecry_discounts: Vec<i32>,
     pub spell_discount_next: i32,
     /// Spells cast this turn (reset at turn start).
     pub spells_cast_turn: i32,
