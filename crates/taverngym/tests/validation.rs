@@ -139,7 +139,8 @@ fn t19_naga_only_minions_are_out_of_the_pool() {
     }
 }
 
-/// A Y'Shaarj lobby bans four heroes and the Tier 5 / 6 Dark Paradox forms.
+/// A Y'Shaarj lobby bans four heroes. (It also banned the Tier 5 / 6 Dark Paradox forms; 37.2
+/// removed Dark Paradox, so no lobby has a form.)
 #[test]
 fn t20_yshaarj_lobby_bans() {
     let cfg = RulesConfig {
@@ -165,47 +166,31 @@ fn t20_yshaarj_lobby_bans() {
             })
             .map(|h| db().get(h).id.clone())
             .collect();
-        // The forms are banned by Tavern Tier, not by id suffix: Tier 5 = BG36_360t4 (3-hit
-        // Divine Shield), Tier 6 = BG36_360t9 (Deathrattle Golem).
-        let paradox = db().get(g.paradox.unwrap());
-        assert!(g.universe.contains(&paradox.cid), "seed {seed}");
+        assert_eq!(g.paradox, None, "seed {seed}");
+        assert!(
+            !g.universe
+                .iter()
+                .any(|c| db().get(*c).id.starts_with("BG36_360")),
+            "seed {seed}"
+        );
         if deity == cid("BGFYM_011") {
             yshaarj += 1;
             assert!(
                 !offered.iter().any(|h| banned.contains(&h.as_str())),
                 "seed {seed}"
             );
-            assert!(paradox.tier < 5, "seed {seed}: {}", paradox.id);
-            assert!(!["BG36_360t4", "BG36_360t9"].contains(&paradox.id.as_str()));
         } else {
             cthun += 1;
         }
-        // The Tier 5 form is also banned in Undead lobbies, whatever the Deity.
-        if g.lobby_races.intersects(Races::UNDEAD) {
-            assert_ne!(paradox.id, "BG36_360t4", "seed {seed}");
-        }
     }
     assert!(yshaarj > 5 && cthun > 5);
-    // Without a ban every form can be the lobby's.
-    let mut seen = std::collections::BTreeSet::new();
-    for seed in 0..200 {
-        let g = Game::new(seed, RulesConfig::default());
-        seen.insert(db().get(g.paradox.unwrap()).id.clone());
-    }
-    for id in taverngym::flow::PARADOX_VARIANTS {
-        assert!(seen.contains(id), "{id} never chosen");
-    }
 }
 
 /// Temporarily banned objects are in no pool.
 #[test]
 fn t21_temporary_bans_are_in_no_pool() {
-    for id in [
-        "BG34_Giant_585",
-        "BG34_Giant_585_G",
-        "BGS_121",
-        "BG32_MagicItem_300",
-    ] {
+    // Gentle Djinni (BGS_121), banned before, is back in 37.2.
+    for id in ["BG34_Giant_585", "BG34_Giant_585_G", "BG32_MagicItem_300"] {
         let p = db().get(cid(id)).pools;
         assert!(!p.minion && !p.tier7 && !p.trinket && !p.timewarp, "{id}");
     }

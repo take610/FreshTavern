@@ -637,6 +637,7 @@ fn futurefin_and_stone_age_slab_saturate_stats_instead_of_wrapping() {
             let mut g = game(13301);
             board(&mut g, 0, &[if golden { "BG34_950_G" } else { "BG34_950" }]);
             stock(&mut g, "BG36_345", Some((a, a)));
+            g.apply(0, Action::Activate(0)).unwrap(); // 37.2: armed by its Activate
             g.apply(0, Action::Buy(0)).unwrap();
             let m = g.players[0].hand[0].item.as_minion().unwrap();
             let expected =

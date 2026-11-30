@@ -504,6 +504,7 @@ fn implemented_uncached(c: CardId) -> bool {
         .replace("Windfury", "")
         .replace("Venomous", "")
         .replace("Stealth", "")
+        .replace("Resilient", "")
         .replace("Magnetic", "")
         .replace([',', '.', ' '], "");
     stripped.is_empty()
