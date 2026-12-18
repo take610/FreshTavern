@@ -76,8 +76,8 @@ fn goldrinns_blessing_gives_beasts_stats_for_the_game() {
     set_board(&mut g, 0, &[ALLEYCAT, GOLEM]);
     give(&mut g, 0, "DBF_136104");
     play_last(&mut g, 0);
-    assert_eq!(g.players[0].stats.beast_atk, 1);
-    assert_eq!(stats(&g, 0), [(2, 2), (5, 5)]);
+    assert_eq!(g.players[0].stats.beast_atk, 2);
+    assert_eq!(stats(&g, 0), [(3, 3), (5, 5)]);
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn ancestral_automaton_counts_the_others_summoned() {
     let base = db().get(cid("BG_TTN_401"));
     // The last one has two others; the first one too.
     for m in &g.players[0].board {
-        assert_eq!((m.atk, m.hp), (base.atk + 6, base.hp + 4));
+        assert_eq!((m.atk, m.hp), (base.atk + 8, base.hp + 4));
     }
 }
 
@@ -122,7 +122,7 @@ fn timewarped_duke_grows_with_discarded_cards() {
     g.with_recruit(0, |c| {
         taverngym::recruit::discard_card(c, 0, h);
     });
-    assert_eq!(stats(&g, 0), [(base.0 + 4, base.1 + 4)]);
+    assert_eq!(stats(&g, 0), [(base.0 + 3, base.1 + 3)]);
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn timewarped_kthir_discards_the_hand_for_stats() {
     give(&mut g, 0, ALLEYCAT);
     activate(&mut g, 0, 0, None);
     assert!(g.players[0].hand.is_empty());
-    assert_eq!(stats(&g, 0)[1], (15, 15));
+    assert_eq!(stats(&g, 0)[1], (11, 11));
 }
 
 #[test]

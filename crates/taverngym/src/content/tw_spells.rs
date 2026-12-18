@@ -290,7 +290,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             }),
         ),
         // Timewarped Evolution: choose a minion. Discover a Tier 6 minion to transform it
-        // into. Set its stats to 30/30. (Data = the chosen minion + 1.)
+        // into. Set its stats to 40/40 (37.2.2; 30/30 before). (Data = the chosen minion + 1.)
         (
             "BG34_Treasure_933",
             Script {
@@ -303,7 +303,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     if let Some(t) = take_transform_target(c, side, source) {
                         trinkets_p8::transform_any(c, side, t, db().normal_of(item.card()));
                         let (a, h) = c.spell_extra(side);
-                        c.set_stats(t, 30i32.saturating_add(a), 30i32.saturating_add(h));
+                        c.set_stats(t, 40i32.saturating_add(a), 40i32.saturating_add(h));
                     }
                     None
                 }),

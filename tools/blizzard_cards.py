@@ -295,7 +295,8 @@ class Overlay:
             "id": self.cid(dbf), "dbf": dbf, "kind": kind, "name": c["name"],
             "name_zh": zh.get("name", ""), "tier": c["bg"].get("tier", 0),
             "atk": c.get("attack", 0), "hp": c.get("health", 0), "armor": c.get("armor", 0),
-            "cost": c.get("manaCost", 0) if kind != "minion" else 3,
+            # A Timewarp minion costs its Chronum; a Tavern minion's cost is the usual 3 Gold.
+            "cost": c.get("manaCost", 0) if kind != "minion" or dbf in pools["timewarp"] else 3,
             "races": races_of(c), "keywords": keywords_of(c, kind, text),
             "golden": self.cid(gold[dbf]) if dbf in gold else "",
             "normal": self.cid(normal_of[dbf]) if dbf in normal_of else "",
@@ -338,6 +339,11 @@ class Overlay:
         tier = c["bg"].get("tier")
         if tier and known["tier"] != tier and known["kind"] in ("minion", "tavern_spell"):
             out["tier"] = tier
+        if known["kind"] == "minion" and dbf in self.pools()["timewarp"] \
+                and "manaCost" in c and known["cost"] != c["manaCost"]:
+            out["cost"] = c["manaCost"]  # the Chronum cost of a Timewarp minion
+        if known["kind"] == "hero" and "armor" in c and known["armor"] != c["armor"]:
+            out["armor"] = c["armor"]
         if known["kind"] in ("tavern_spell", "trinket_lesser", "trinket_greater") \
                 and "manaCost" in c and known["cost"] != c["manaCost"]:
             out["cost"] = c["manaCost"]

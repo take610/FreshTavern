@@ -1,0 +1,321 @@
+{
+ "golden_by_hand": {
+  "BG25_016_G": {
+   "name": "Sin'dorei Straight Shot",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Divine Shield, Windfury Rally: Remove all Bonus Keywords from the target."
+  },
+  "BG26_805_G": {
+   "name": "Humming Bird",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Start of Combat: For the rest of this combat, your Beasts have +2 Attack."
+  },
+  "BG31_300_G": {
+   "name": "Reverber Drake",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Battlecry: Cast Echoing Roar on a friendly Dragon twice."
+  },
+  "BG33_823_G": {
+   "name": "Sky Admiral Rogers",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "After you spend 9 Gold, get two random Bounties. (9 Gold left!)"
+  },
+  "BG34_320_G": {
+   "name": "The Last One Standing",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Rally: Give a friendly minion of each type +10/+10 permanently and improve this, twice."
+  },
+  "BG34_856_G": {
+   "name": "Waveling",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Deathrattle: After the Tavern is Refreshed this game, give a random minion in it +4/+4 twice."
+  },
+  "BG34_950_G": {
+   "name": "Stone Age Slab",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Activate (0): Give the next minion you buy this turn +20/+20 and triple its stats."
+  },
+  "BG34_Giant_110_G": {
+   "name": "Timewarped Sea Glass",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Divine Shield Rally: Triple this minion's stats. (2 times per combat.)"
+  },
+  "BG34_Giant_327_G": {
+   "name": "Timewarped Peggy",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Whenever a card is added to your hand, give your Pirates +1/+1 twice."
+  },
+  "BG34_Giant_605_G": {
+   "name": "Timewarped Traveler",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Avenge (4): Get two random 1-Cost cards from the Minor Timewarp."
+  },
+  "BG34_PreMadeChamp_065_G": {
+   "name": "Timewarped Raider",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "After you play a card from Tier 4 or above, give your Pirates +3/+2 twice."
+  },
+  "BG35_431_G": {
+   "name": "Earthsong Shaman",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Windfury. At the end of your turn, this plays 2 Blood Gems on your minions. Repeat for each Bonus Keyword this has."
+  },
+  "BG36_763_G": {
+   "name": "Treasure Parrot",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Mission: Once this deals 35 damage, get two Golden Touches. (35 left!)"
+  },
+  "BGDUO_700_G": {
+   "name": "Voidpriest Cloner",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "After you discard a card, Pass a plain copy of it. (Twice per turn.)"
+  },
+  "DBF_134540": {
+   "name": "Land Upheaver",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Deathrattle: Give your Elementals +2/+2 twice. (Improved by each Elemental you played this game!)"
+  },
+  "DBF_134578": {
+   "name": "Freedom Fighter",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Whenever you buy a card that costs (2) or less, give your Pirates +4/+4 twice."
+  },
+  "DBF_134580": {
+   "name": "Voidtouched Geopriestess",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Whenever a friendly minion gains a Bonus Keyword, this plays 4 Blood Gems on all your minions."
+  },
+  "DBF_134582": {
+   "name": "Dauntless Adventurer",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Battlecry: This plays 4 Blood Gems on a friendly Quilboar. (Improved by each different Bonus Keyword in your warband!)"
+  },
+  "DBF_135014": {
+   "name": "Surging Sanctifier",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "After you cast a spell on this, cast Sanctify twice."
+  },
+  "DBF_135216": {
+   "name": "Wave Watcher",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "At the end of your turn, give your Elementals +3/+3 twice. Repeat for each different Bonus Keyword in your warband."
+  },
+  "DBF_135474": {
+   "name": "Greymist Infiltrator",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Mission: Once this takes 20 damage, get two Big Brann Plays. (20 left!)"
+  },
+  "DBF_135909": {
+   "name": "Timewarped Clan Trainer",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Activate (2): Triple the stats of your two lowest-Attack minions."
+  },
+  "DBF_136065": {
+   "name": "Timewarped Morchie",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Activate (4): Discover two 2-Cost minions from the Minor Timewarp."
+  },
+  "DBF_136113": {
+   "name": "Loti, Devilsaur Form",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Mission: Once this deals 60 damage, get two random Tier 7 minions. (60 left!)"
+  },
+  "DBF_136239": {
+   "name": "Timewarped Cage Gnawer",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Whenever another friendly Beast attacks, cast Goldrinn's Blessing twice."
+  },
+  "DBF_136267": {
+   "name": "Timewarped Soldier",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Whenever this gains stats, also give double the stats to your Deity."
+  },
+  "DBF_136277": {
+   "name": "Timewarped Recyclebot",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "When you sell this, get 2 Magnetic Satellites with this minion's Bonus Keywords and stats."
+  },
+  "DBF_136291": {
+   "name": "Timewarped Spawn of N'Zoth",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Deathrattle: Give double this minion's maximum stats to your Deity."
+  },
+  "DBF_136343": {
+   "name": "Timewarped Mycologist",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Activate (1): Discover a Tavern spell and get a 1/1 Murloc to teach that spell, twice."
+  },
+  "DBF_136408": {
+   "name": "Timewarped Engineer",
+   "fields": [
+    "Golden text"
+   ],
+   "text": "Activate (3): Trigger all friendly end of turn effects twice."
+  }
+ },
+ "duos_armor": {
+  "BG20_HERO_100": {
+   "name": "Rokara",
+   "armor": 18
+  },
+  "BG20_HERO_282": {
+   "name": "Tamsin Roame",
+   "armor": 13
+  },
+  "BG22_HERO_305": {
+   "name": "Onyxia",
+   "armor": 13
+  },
+  "BG23_HERO_306": {
+   "name": "Sylvanas Windrunner",
+   "armor": 6
+  },
+  "BG27_HERO_801": {
+   "name": "Thorim, Stormlord",
+   "armor": 12
+  },
+  "BG31_HERO_801": {
+   "name": "Jim Raynor",
+   "armor": 18
+  },
+  "BG31_HERO_802": {
+   "name": "Artanis",
+   "armor": 18
+  },
+  "BG31_HERO_811": {
+   "name": "Kerrigan, Queen of Blades",
+   "armor": 16
+  },
+  "BG32_HERO_001": {
+   "name": "Forest Lord Cenarius",
+   "armor": 15
+  },
+  "BG34_HERO_004": {
+   "name": "Morchie",
+   "armor": 5
+  },
+  "BG36_HERO_000": {
+   "name": "Drest'agath",
+   "armor": 8
+  },
+  "DBF_136236": {
+   "name": "Eternus",
+   "armor": 13
+  },
+  "TB_BaconShop_HERO_01": {
+   "name": "Edwin VanCleef",
+   "armor": 16
+  },
+  "TB_BaconShop_HERO_02": {
+   "name": "Galakrond",
+   "armor": 14
+  },
+  "TB_BaconShop_HERO_16": {
+   "name": "A. F. Kay",
+   "armor": 11
+  },
+  "TB_BaconShop_HERO_25": {
+   "name": "Lich Baz'hial",
+   "armor": 18
+  },
+  "TB_BaconShop_HERO_29": {
+   "name": "C'Thun",
+   "armor": 8
+  },
+  "TB_BaconShop_HERO_39": {
+   "name": "Pyramad",
+   "armor": 16
+  },
+  "TB_BaconShop_HERO_41": {
+   "name": "Reno Jackson",
+   "armor": 8
+  },
+  "TB_BaconShop_HERO_56": {
+   "name": "Alexstrasza",
+   "armor": 8
+  },
+  "TB_BaconShop_HERO_59": {
+   "name": "Aranna Starseeker",
+   "armor": 14
+  },
+  "TB_BaconShop_HERO_95": {
+   "name": "Greybough",
+   "armor": 16
+  }
+ },
+ "notes": {
+  "Timewarp Pool Changes": [
+   "Timewarped Voidpriest is now banned in Duos.",
+   "Timewarped Clan Trainer and Timewarped Skipper are now banned if your Hero Power is from Voone, Reno, Zerek, Eternus, Morchie, or Sylvanas.",
+   "Timewarped Future Fighter is now banned if your Hero Power is from Voone, Reno, Zerek, Sylvanas, Gallywix, Millhouse, Flurgl, Kael'thas, or Sindragosa.",
+   "Double Time can no longer be offered if you already have that Hero Power equipped."
+  ],
+  "Bug Fixes": [
+   "Timewarped Engineer: Corrected wording to \"All your minions' end of turn effects.\"",
+   "Demon Fodder: \"Demon\" is now capitalized in the card text.",
+   "Timewarped Amalgam of the Deep now works with Hooktusk, Master Marauder.",
+   "Timewarped Huhuran now works if the minion has both Rally and Deathrattle.",
+   "Timewarped Ghoul-acabra visual effects have been sped up.",
+   "Ruthless Pursuer: Discounts on Bounties no longer disappear after being Frozen.",
+   "Efficient Engineer can now trigger Timewarped Murk-Eye."
+  ]
+ }
+}

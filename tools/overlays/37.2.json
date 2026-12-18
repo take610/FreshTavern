@@ -1540,7 +1540,7 @@
    "atk": 4,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -1567,7 +1567,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -1640,7 +1640,7 @@
    "atk": 7,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -1666,7 +1666,7 @@
    "atk": 14,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -2318,7 +2318,7 @@
    "atk": 12,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL",
     "MURLOC"
@@ -2345,7 +2345,7 @@
    "atk": 24,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL",
     "MURLOC"
@@ -2514,7 +2514,7 @@
    "atk": 5,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ELEMENTAL"
    ],
@@ -2541,7 +2541,7 @@
    "atk": 10,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ELEMENTAL"
    ],
@@ -2568,7 +2568,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON",
     "ELEMENTAL"
@@ -2593,7 +2593,7 @@
    "atk": 16,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON",
     "ELEMENTAL"
@@ -2618,7 +2618,7 @@
    "atk": 5,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -2644,7 +2644,7 @@
    "atk": 10,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -2670,7 +2670,7 @@
    "atk": 9,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -2694,7 +2694,7 @@
    "atk": 18,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -2718,7 +2718,7 @@
    "atk": 8,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "UNDEAD"
    ],
@@ -2744,7 +2744,7 @@
    "atk": 16,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "UNDEAD"
    ],
@@ -2770,7 +2770,7 @@
    "atk": 4,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [],
    "golden": "DBF_135909",
@@ -2792,7 +2792,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [],
    "golden": "",
@@ -2814,7 +2814,7 @@
    "atk": 10,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -2838,7 +2838,7 @@
    "atk": 20,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -2862,7 +2862,7 @@
    "atk": 3,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -2888,7 +2888,7 @@
    "atk": 6,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -3090,7 +3090,7 @@
    "atk": 6,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ELEMENTAL"
    ],
@@ -3114,7 +3114,7 @@
    "atk": 12,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ELEMENTAL"
    ],
@@ -3138,7 +3138,7 @@
    "atk": 4,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ELEMENTAL"
    ],
@@ -3162,7 +3162,7 @@
    "atk": 8,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ELEMENTAL"
    ],
@@ -3186,7 +3186,7 @@
    "atk": 4,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -3212,7 +3212,7 @@
    "atk": 8,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -3238,7 +3238,7 @@
    "atk": 7,
    "hp": 3,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -3267,7 +3267,7 @@
    "atk": 14,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "QUILBOAR"
    ],
@@ -3296,7 +3296,7 @@
    "atk": 7,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -3320,7 +3320,7 @@
    "atk": 14,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -3344,7 +3344,7 @@
    "atk": 7,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [],
    "golden": "DBF_135971",
@@ -3366,7 +3366,7 @@
    "atk": 14,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [],
    "golden": "",
@@ -3388,7 +3388,7 @@
    "atk": 6,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION",
     "DEMON"
@@ -3415,7 +3415,7 @@
    "atk": 12,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION",
     "DEMON"
@@ -3662,7 +3662,7 @@
    "atk": 12,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -3688,7 +3688,7 @@
    "atk": 24,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -3714,7 +3714,7 @@
    "atk": 6,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "PIRATE"
    ],
@@ -3740,7 +3740,7 @@
    "atk": 12,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "PIRATE"
    ],
@@ -3788,7 +3788,7 @@
    "atk": 4,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [
     "DEATHRATTLE"
@@ -3812,7 +3812,7 @@
    "atk": 8,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [
     "DEATHRATTLE"
@@ -3836,7 +3836,7 @@
    "atk": 9,
    "hp": 9,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [],
    "golden": "DBF_136019",
@@ -3858,7 +3858,7 @@
    "atk": 18,
    "hp": 18,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [],
    "keywords": [],
    "golden": "",
@@ -3880,7 +3880,7 @@
    "atk": 8,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "UNDEAD"
    ],
@@ -3906,7 +3906,7 @@
    "atk": 16,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "UNDEAD"
    ],
@@ -3932,7 +3932,7 @@
    "atk": 10,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -3958,7 +3958,7 @@
    "atk": 20,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -4158,7 +4158,7 @@
    "atk": 3,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -4182,7 +4182,7 @@
    "atk": 6,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [],
    "keywords": [
     "DISCOVER"
@@ -4746,7 +4746,7 @@
    "atk": 5,
    "hp": 9,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "QUILBOAR"
    ],
@@ -4772,7 +4772,7 @@
    "atk": 10,
    "hp": 18,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "QUILBOAR"
    ],
@@ -4798,7 +4798,7 @@
    "atk": 6,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "QUILBOAR"
    ],
@@ -4824,7 +4824,7 @@
    "atk": 12,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "QUILBOAR"
    ],
@@ -4850,7 +4850,7 @@
    "atk": 5,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ALL"
    ],
@@ -4876,7 +4876,7 @@
    "atk": 10,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ALL"
    ],
@@ -4902,7 +4902,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -4932,7 +4932,7 @@
    "atk": 16,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -4962,7 +4962,7 @@
    "atk": 10,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -4986,7 +4986,7 @@
    "atk": 20,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -5010,7 +5010,7 @@
    "atk": 6,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ALL"
    ],
@@ -5034,7 +5034,7 @@
    "atk": 12,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ALL"
    ],
@@ -5058,7 +5058,7 @@
    "atk": 4,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MURLOC"
    ],
@@ -5082,7 +5082,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MURLOC"
    ],
@@ -5106,7 +5106,7 @@
    "atk": 5,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -5132,7 +5132,7 @@
    "atk": 10,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ALL"
    ],
@@ -5298,7 +5298,7 @@
    "atk": 6,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -5326,7 +5326,7 @@
    "atk": 12,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -5354,7 +5354,7 @@
    "atk": 6,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -5378,7 +5378,7 @@
    "atk": 12,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST"
    ],
@@ -5402,7 +5402,7 @@
    "atk": 8,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "BEAST"
    ],
@@ -5428,7 +5428,7 @@
    "atk": 16,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "BEAST"
    ],
@@ -5498,7 +5498,7 @@
    "atk": 4,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "BEAST"
    ],
@@ -5522,7 +5522,7 @@
    "atk": 8,
    "hp": 24,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "BEAST"
    ],
@@ -5646,7 +5646,7 @@
    "atk": 4,
    "hp": 2,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5672,7 +5672,7 @@
    "atk": 8,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5698,7 +5698,7 @@
    "atk": 4,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5722,7 +5722,7 @@
    "atk": 8,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5746,7 +5746,7 @@
    "atk": 3,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5770,7 +5770,7 @@
    "atk": 6,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5794,7 +5794,7 @@
    "atk": 4,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5818,7 +5818,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -5842,7 +5842,7 @@
    "atk": 5,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -5866,7 +5866,7 @@
    "atk": 10,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -5890,7 +5890,7 @@
    "atk": 2,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -5914,7 +5914,7 @@
    "atk": 4,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -5938,7 +5938,7 @@
    "atk": 8,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -5964,7 +5964,7 @@
    "atk": 16,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -5990,7 +5990,7 @@
    "atk": 5,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6018,7 +6018,7 @@
    "atk": 10,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6046,7 +6046,7 @@
    "atk": 6,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6070,7 +6070,7 @@
    "atk": 12,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6094,7 +6094,7 @@
    "atk": 7,
    "hp": 5,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6120,7 +6120,7 @@
    "atk": 14,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6146,7 +6146,7 @@
    "atk": 4,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6170,7 +6170,7 @@
    "atk": 8,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6194,7 +6194,7 @@
    "atk": 7,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6220,7 +6220,7 @@
    "atk": 14,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6246,7 +6246,7 @@
    "atk": 1,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -6273,7 +6273,7 @@
    "atk": 2,
    "hp": 40,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -6300,7 +6300,7 @@
    "atk": 6,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -6327,7 +6327,7 @@
    "atk": 12,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "MECHANICAL"
    ],
@@ -6354,7 +6354,7 @@
    "atk": 7,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -6381,7 +6381,7 @@
    "atk": 14,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -6408,7 +6408,7 @@
    "atk": 3,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -6435,7 +6435,7 @@
    "atk": 6,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MECHANICAL"
    ],
@@ -6462,7 +6462,7 @@
    "atk": 5,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6486,7 +6486,7 @@
    "atk": 10,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6510,7 +6510,7 @@
    "atk": 4,
    "hp": 9,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6536,7 +6536,7 @@
    "atk": 8,
    "hp": 18,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "PIRATE"
    ],
@@ -6562,7 +6562,7 @@
    "atk": 6,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "PIRATE"
    ],
@@ -6586,7 +6586,7 @@
    "atk": 12,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "PIRATE"
    ],
@@ -6610,7 +6610,7 @@
    "atk": 1,
    "hp": 1,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6636,7 +6636,7 @@
    "atk": 2,
    "hp": 2,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "ABERRATION"
    ],
@@ -6662,7 +6662,7 @@
    "atk": 8,
    "hp": 3,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6689,7 +6689,7 @@
    "atk": 16,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "ABERRATION"
    ],
@@ -6738,7 +6738,7 @@
    "atk": 5,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -6764,7 +6764,7 @@
    "atk": 10,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "MURLOC"
    ],
@@ -6886,7 +6886,7 @@
    "atk": 5,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DEMON"
    ],
@@ -6913,7 +6913,7 @@
    "atk": 10,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DEMON"
    ],
@@ -6940,7 +6940,7 @@
    "atk": 5,
    "hp": 7,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -6968,7 +6968,7 @@
    "atk": 10,
    "hp": 14,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -6996,7 +6996,7 @@
    "atk": 8,
    "hp": 10,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7020,7 +7020,7 @@
    "atk": 16,
    "hp": 20,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7044,7 +7044,7 @@
    "atk": 6,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7070,7 +7070,7 @@
    "atk": 12,
    "hp": 12,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7096,7 +7096,7 @@
    "atk": 8,
    "hp": 9,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST",
     "UNDEAD"
@@ -7124,7 +7124,7 @@
    "atk": 16,
    "hp": 18,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "BEAST",
     "UNDEAD"
@@ -7152,7 +7152,7 @@
    "atk": 10,
    "hp": 11,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON"
    ],
@@ -7178,7 +7178,7 @@
    "atk": 20,
    "hp": 22,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON"
    ],
@@ -7204,7 +7204,7 @@
    "atk": 7,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DEMON"
    ],
@@ -7228,7 +7228,7 @@
    "atk": 14,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DEMON"
    ],
@@ -7252,7 +7252,7 @@
    "atk": 3,
    "hp": 3,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON"
    ],
@@ -7276,7 +7276,7 @@
    "atk": 6,
    "hp": 6,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DEMON"
    ],
@@ -7300,7 +7300,7 @@
    "atk": 4,
    "hp": 4,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7324,7 +7324,7 @@
    "atk": 8,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 2,
    "races": [
     "DRAGON"
    ],
@@ -7348,7 +7348,7 @@
    "atk": 6,
    "hp": 8,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DRAGON"
    ],
@@ -7375,7 +7375,7 @@
    "atk": 12,
    "hp": 16,
    "armor": 0,
-   "cost": 3,
+   "cost": 1,
    "races": [
     "DRAGON"
    ],
@@ -7440,6 +7440,9 @@
   }
  ],
  "cards": {
+  "TB_BaconShop_HERO_29": {
+   "armor": 12
+  },
   "TB_BaconShop_HP_038": {
    "text": "At the start of each turn, get 2 Tavern Dish Bananas and give everyone else one.",
    "text_zh": "在每个回合开始时，获取2张香蕉果盘，并使其他所有人获得一张。"
@@ -7877,6 +7880,7 @@
    "text_zh": "在回合结束时，使每个类型的各一个友方随从获得+3/+3。（在本回合中，你每施放过一个酒馆法术都会提升！）"
   },
   "BG34_Giant_209": {
+   "cost": 2,
    "text": "At the end of your turn, cast Repair Job on adjacent Mechs.",
    "text_zh": "在你的回合结束时，对相邻的机械施放维修作业。"
   },
@@ -7886,6 +7890,7 @@
    "text_zh": "在你触发一个亡语后，永久获得+8/+6。"
   },
   "BG34_Giant_209_G": {
+   "cost": 2,
    "text": "At the end of your turn, cast Repair Job on adjacent Mechs twice.",
    "text_zh": "在你的回合结束时，对相邻的机械施放维修作业，触发两次。"
   },
@@ -7950,6 +7955,12 @@
    "text": "Activate (0): Discard a card for this to play 4 Blood Gems on all your minions.",
    "text_zh": ""
   },
+  "BG34_Giant_608": {
+   "cost": 1
+  },
+  "BG34_Giant_608_G": {
+   "cost": 1
+  },
   "BG34_Giant_604": {
    "text": "Activate (1): Increase your maximum Gold by 1.",
    "text_zh": "发动（1）：你的铸币上限提高1枚。"
@@ -7961,14 +7972,22 @@
   "BG34_Giant_362": {
    "atk": 12,
    "hp": 12,
+   "cost": 1,
    "text": "Deathrattle: Cast Goldrinn's Blessing twice.",
    "text_zh": "亡语：施放戈德林的祝福，触发两次。"
   },
   "BG34_Giant_362_G": {
    "atk": 24,
    "hp": 24,
+   "cost": 1,
    "text": "Deathrattle: Cast Goldrinn's Blessing four times.",
    "text_zh": "亡语：施放戈德林的祝福，触发四次。"
+  },
+  "BG34_Giant_618": {
+   "cost": 1
+  },
+  "BG34_Giant_618_G": {
+   "cost": 1
   },
   "BG34_Giant_680": {
    "text": "Also damages adjacent minions. Rally: If you control another Golden minion, gain Divine Shield.",

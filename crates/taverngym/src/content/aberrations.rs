@@ -184,14 +184,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // The Shadow of Doubt: whenever a card is added to your hand, Deity +4/+5 (+8/+10;
-        // hotfix 36.6.2).
+        // The Shadow of Doubt: whenever a card is added to your hand, Deity +5/+5 (+10/+10;
+        // 37.2.2).
         (
             "BG36_109",
             Script {
                 on_event: Some(|c, me, e| {
                     if matches!(e, Event::CardAdded { side, .. } if *side == me.side) {
-                        buff_deity(c, me.side, 4 * me.g(), 5 * me.g());
+                        buff_deity(c, me.side, 5 * me.g(), 5 * me.g());
                     }
                 }),
                 listens: ev::CARD_ADDED,

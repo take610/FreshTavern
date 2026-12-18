@@ -455,10 +455,9 @@ pub struct SideState {
     pub stored: std::collections::HashMap<EntityId, Vec<Minion>>,
     /// Full death snapshots only when Timewarped Radio Star can copy a dead killer.
     pub dead_copies: std::collections::HashMap<EntityId, Minion>,
-    /// Humming Bird / Goldrinn: stats your Beasts have for the rest of this combat (also
-    /// later summons, even after the source dies).
-    pub beast_atk_aura: i32,
-    pub beast_hp_aura: i32,
+    /// Humming Bird: Attack your minions have for the rest of this combat (also later
+    /// summons, even after the source dies).
+    pub atk_aura: i32,
 }
 
 /// Log label of a side's owner: prints as "p3" or "ghost". It is `Copy` and formats lazily,
@@ -939,10 +938,10 @@ impl<'g> Ctx<'g> {
             m.counter = 1;
         }
         let eid = m.eid;
-        let aura = if self.combat && m.is(Races::BEAST) {
-            (self.cs[side].beast_atk_aura, self.cs[side].beast_hp_aura)
+        let aura = if self.combat {
+            self.cs[side].atk_aura
         } else {
-            (0, 0)
+            0
         };
         // Entering the board is no stat gain: a Mishmash starts watching here, and an
         // Amalgam is noted with the stats it comes with (also when it was here before).
@@ -962,8 +961,8 @@ impl<'g> Ctx<'g> {
             }
             self.mishmash_sync(side);
         }
-        if aura != (0, 0) {
-            self.buff(eid, aura.0, aura.1);
+        if aura != 0 {
+            self.buff(eid, aura, 0);
         }
         let name = self.boards[side][pos].name();
         let who = self.who(side);
@@ -5191,13 +5190,13 @@ fn bonus_of(
         atk += g * (st.hero_damage_taken as i64);
         hp += 2 * g * (st.hero_damage_taken as i64);
     } else if normal == ids.duke {
-        // Timewarped Duke: +4/+4 (+8/+8) for each card you've discarded this game.
-        atk += 4 * g * (st.cards_discarded as i64);
-        hp += 4 * g * (st.cards_discarded as i64);
+        // Timewarped Duke: +3/+3 (+6/+6) for each card you've discarded this game (37.2.2).
+        atk += 3 * g * (st.cards_discarded as i64);
+        hp += 3 * g * (st.cards_discarded as i64);
     } else if normal == ids.automaton {
-        // Ancestral Automaton: +3/+2 (+6/+4) for each other one summoned this game.
+        // Ancestral Automaton: +4/+2 (+8/+4) for each other one summoned this game (37.2.2).
         let n = (st.automatons_summoned as i64 - i64::from(m.counter.clamp(0, 1))).max(0);
-        atk += 3 * g * n;
+        atk += 4 * g * n;
         hp += 2 * g * n;
     } else if normal == ids.boom_monster {
         // Dr. Boom's Monster: +2/+2 (+4/+4) for each time you've Magnetized this game.

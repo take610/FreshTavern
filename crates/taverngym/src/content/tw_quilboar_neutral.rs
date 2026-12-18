@@ -125,8 +125,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Nomi: after you play an Elemental, minions in the Tavern get +5/+5
-        // (+10/+10) this game (37.2; +4/+3 before).
+        // Timewarped Nomi: after you play an Elemental, minions in the Tavern get +6/+6
+        // (+12/+12) this game (37.2.2; +5/+5 in 37.2, +4/+3 before).
         (
             "BG34_Giant_032",
             Script {
@@ -136,7 +136,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && played.source != me.eid
                         && played.races.intersects(Races::ELEMENTAL)
                     {
-                        tavern_this_game(c, me.side, 5 * me.g(), 5 * me.g());
+                        tavern_this_game(c, me.side, 6 * me.g(), 6 * me.g());
                     }
                 }),
                 listens: ev::PLAYED,
@@ -311,12 +311,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Jazzer: Deathrattle: your Blood Gems give an extra +2 (+4) Health this
-        // game.
+        // Timewarped Jazzer: Deathrattle: your Blood Gems give an extra +3 (+6) Health this
+        // game (37.2.2).
         (
             "BG34_Giant_306",
             Script {
-                deathrattle: Some(|c, me| gem_bonus(c, me.side, 0, 2 * me.g())),
+                deathrattle: Some(|c, me| gem_bonus(c, me.side, 0, 3 * me.g())),
                 ..E
             },
         ),
@@ -404,13 +404,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Traveler: Avenge (4): get 1 (2) random 1-Cost cards (minions or spells)
+        // Timewarped Traveler: Avenge (3; 4 before 37.2.2): get 1 (2) random 1-Cost cards (minions or spells)
         // from the Minor Timewarp; uniform, they are not pooled. Never another Traveler (a
         // minion's random minion is never itself).
         (
             "BG34_Giant_605",
             Script {
-                avenge: Some((4, 4, |c, me| {
+                avenge: Some((3, 3, |c, me| {
                     let own = db().normal_of(me.card);
                     let cands = minor_timewarp(c, |d| d.cost == 1 && d.cid != own);
                     for _ in 0..me.g() {
@@ -452,7 +452,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Timewarped Zerus: once per turn, choose from 2 (Golden) Minor Timewarped minions to
         // transform into; keep this minion's stats. Modelled as a free Activate (the client has a
         // hidden "Timewarped Zerus Activation" spell). The options are any two other Minor Timewarp
-        // minions, uniform.
+        // minions, uniform; never Timewarped Sr. Scout or a Mission minion (37.2.1).
         (
             "BG34_Giant_671",
             Script {
@@ -463,7 +463,10 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                     let own = db().normal_of(me.card);
                     let cands = minor_timewarp(c, |d| {
-                        d.kind == crate::cards::CardKind::Minion && d.cid != own
+                        d.kind == crate::cards::CardKind::Minion
+                            && d.cid != own
+                            && d.id != "DBF_135968" // Timewarped Sr. Scout
+                            && script(d.cid).is_none_or(|s| s.mission.is_none())
                     });
                     let cards =
                         c.g.rng
@@ -550,8 +553,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Bandit: Activate (0): discard a card for this to play 4 (8) Blood Gems on
-        // all your minions (37.2; any card, the target is the hand card).
+        // Timewarped Bandit: Activate (0): discard a card for this to play 3 (6) Blood Gems on
+        // all your minions (37.2.2: 4 (8) in 37.2; any card, the target is the hand card).
         (
             "BG34_PreMadeChamp_078",
             Script {
@@ -564,7 +567,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     }
                     for m in c.friendly(me.side) {
-                        gems_on(c, me.side, m, 4 * me.g());
+                        gems_on(c, me.side, m, 3 * me.g());
                     }
                 })),
                 ..E

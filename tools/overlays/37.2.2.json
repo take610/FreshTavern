@@ -1,0 +1,1036 @@
+{
+ "meta": {
+  "server_patch": "37.2.2",
+  "overlay": "tools/overlays/37.2.2.json (tools/hsbg_notes.py, https://hsbg.cards/patch-notes/37.2.2, 2026-12-18)"
+ },
+ "cards": {
+  "DBF_136344": {
+   "tier": 4,
+   "atk": 4,
+   "hp": 6
+  },
+  "DBF_136345": {
+   "tier": 4,
+   "atk": 8,
+   "hp": 12
+  },
+  "BG36_116": {
+   "hp": 1
+  },
+  "BG36_116_G": {
+   "hp": 2
+  },
+  "BG36_109": {
+   "atk": 10,
+   "hp": 10,
+   "text": "Whenever a card is added to your hand, give your Deity +5/+5.",
+   "text_zh": "每当一张牌被置入你的手牌，使你的神明获得+5/+5。"
+  },
+  "BG36_109_G": {
+   "atk": 20,
+   "hp": 20,
+   "text": "Whenever a card is added to your hand, give your Deity +10/+10.",
+   "text_zh": "每当一张牌被置入你的手牌，使你的神明获得+10/+10。"
+  },
+  "BGDUO_700": {
+   "text": "After you discard a non-Timewarped card, Pass a plain copy of it. (Once per turn.)",
+   "text_zh": ""
+  },
+  "DBF_136110": {
+   "atk": 3,
+   "hp": 9,
+   "text": "Avenge (3): Your Tavern spells give an extra +2/+1 this game.",
+   "text_zh": "复仇（3）：你的酒馆法术在本局对战中使随从额外获得+2/+1。"
+  },
+  "DBF_136111": {
+   "atk": 6,
+   "hp": 18,
+   "text": "Avenge (3): Your Tavern spells give an extra +4/+2 this game.",
+   "text_zh": "复仇（3）：你的酒馆法术在本局对战中使随从额外获得+4/+2。"
+  },
+  "DBF_136129": {
+   "atk": 12,
+   "hp": 8,
+   "text": "Whenever you cast a spell on this, give your Beasts +3/+3 this game (wherever they are).",
+   "text_zh": "每当你对本随从施放法术，使你的野兽在本局对战中获得+3/+3（无论它们在哪）。"
+  },
+  "DBF_136130": {
+   "atk": 24,
+   "hp": 16,
+   "text": "Whenever you cast a spell on this, give your Beasts +6/+6 this game (wherever they are).",
+   "text_zh": "每当你对本随从施放法术，使你的野兽在本局对战中获得+6/+6（无论它们在哪）。"
+  },
+  "BGS_018": {
+   "atk": 6,
+   "hp": 6,
+   "text": "Deathrattle: Your Beasts have +6/+6 this game (wherever they are).",
+   "text_zh": "亡语：在本局对战中，你的野兽拥有+6/+6（无论它们在哪）。"
+  },
+  "TB_BaconUps_085": {
+   "atk": 12,
+   "hp": 12,
+   "text": "Deathrattle: Your Beasts have +12/+12 this game (wherever they are).",
+   "text_zh": "亡语：在本局对战中，你的野兽拥有+12/+12（无论它们在哪）。"
+  },
+  "BG35_602": {
+   "hp": 9,
+   "text": "Whenever you summon a Beast, give it +3 Attack and improve this permanently.",
+   "text_zh": "每当你召唤野兽时，使其获得+3攻击力并永久提升此效果。"
+  },
+  "BG35_602_G": {
+   "hp": 18,
+   "text": "Whenever you summon a Beast, give it +6 Attack and improve this permanently.",
+   "text_zh": "每当你召唤野兽时，使其获得+6攻击力并永久提升此效果。"
+  },
+  "BGS_078": {
+   "tier": 4
+  },
+  "TB_BaconUps_135": {
+   "tier": 4
+  },
+  "DBF_136112": {
+   "text": "Mission: Once this deals 40 damage, get a random Tier 7 minion. (40 left!)",
+   "text_zh": "使命：一旦本随从造成40点伤害，随机获取一张等级7的随从牌。（还剩40点！）"
+  },
+  "BG26_805": {
+   "hp": 3,
+   "text": "Start of Combat: For the rest of this combat, your minions have +1 Attack.",
+   "text_zh": ""
+  },
+  "BG26_805_G": {
+   "hp": 6
+  },
+  "BG36_763": {
+   "text": "Mission: Once this deals 30 damage, get a Golden Touch. (30 left!)",
+   "text_zh": "使命：一旦本随从造成30点伤害，获取一张点金之触。（还剩30点！）"
+  },
+  "DBF_134521": {
+   "atk": 2
+  },
+  "DBF_134522": {
+   "atk": 4
+  },
+  "DBF_134527": {
+   "atk": 3,
+   "hp": 5
+  },
+  "DBF_134528": {
+   "atk": 6,
+   "hp": 10
+  },
+  "BG32_873": {
+   "atk": 8,
+   "text": "After your hero takes damage, rewind it and give minions in the Tavern +1/+1 this turn.",
+   "text_zh": "在你的英雄受到伤害后，回溯该伤害并使酒馆中的随从在本回合中获得+1/+1。"
+  },
+  "BG32_873_G": {
+   "atk": 16,
+   "text": "After your hero takes damage, rewind it and give minions in the Tavern +2/+2 this turn.",
+   "text_zh": "在你的英雄受到伤害后，回溯该伤害并使酒馆中的随从在本回合中获得+2/+2。"
+  },
+  "BG35_152": {
+   "atk": 5,
+   "hp": 5,
+   "text": "Battlecry: Give minions in the Tavern from Tier 3 and below +5/+5 this game.",
+   "text_zh": "战吼：在本局对战中，使酒馆中等级3或以下的随从获得+5/+5。"
+  },
+  "BG35_152_G": {
+   "atk": 10,
+   "hp": 10,
+   "text": "Battlecry: Give minions in the Tavern from Tier 3 and below +10/+10 this game.",
+   "text_zh": "战吼：在本局对战中，使酒馆中等级3或以下的随从获得+10/+10。"
+  },
+  "BG36_762": {
+   "atk": 4,
+   "text": "Whenever you cast a spell on this, give minions in the Tavern +1/+2 this game.",
+   "text_zh": "每当你对本随从施放法术，使酒馆中的随从在本局对战中获得+1/+2。"
+  },
+  "BG36_762_G": {
+   "atk": 8,
+   "text": "Whenever you cast a spell on this, give minions in the Tavern +2/+4 this game.",
+   "text_zh": "每当你对本随从施放法术，使酒馆中的随从在本局对战中获得+2/+4。"
+  },
+  "BG24_003": {
+   "text": "At the end of your turn, give your Dragons +2/+1 and improve this."
+  },
+  "BG24_003_G": {
+   "text": "At the end of your turn, give your Dragons +4/+2 and improve this."
+  },
+  "BG31_300": {
+   "text": "Battlecry: Cast Echoing Roar on a friendly minion.",
+   "text_zh": ""
+  },
+  "BGS_041": {
+   "text": "After you trigger a Battlecry, give your Dragons +3/+3.",
+   "text_zh": "在你触发一个战吼后，使你的龙获得+3/+3。"
+  },
+  "TB_BaconUps_109": {
+   "text": "After you trigger a Battlecry, give your Dragons +6/+6.",
+   "text_zh": "在你触发一个战吼后，使你的龙获得+6/+6。"
+  },
+  "DBF_134539": {
+   "atk": 9,
+   "text": "Deathrattle: Give your Elementals +3/+2. (Improved by each Elemental you played this game!)",
+   "text_zh": "亡语：使你的元素获得+3/+2。（在本局对战中，你每使用过一张元素牌都会提升！）"
+  },
+  "DBF_134540": {
+   "atk": 18
+  },
+  "DBF_135215": {
+   "hp": 9,
+   "text": "At the end of your turn, give your Elementals +4/+3. Repeat for each different Bonus Keyword in your warband.",
+   "text_zh": "在你的回合结束时，使你的元素获得+4/+3。你的战队中每有一个不同的额外关键词，重复一次。"
+  },
+  "DBF_135216": {
+   "hp": 18
+  },
+  "BG34_856": {
+   "atk": 3,
+   "text": "Deathrattle: After the Tavern is Refreshed this game, give a random minion in it +6/+6.",
+   "text_zh": "亡语：在本局对战中，在酒馆刷新后，使酒馆中一个随机随从获得+6/+6。"
+  },
+  "BG34_856_G": {
+   "atk": 6
+  },
+  "BG34_950": {
+   "text": "Activate (0): Give the next minion you buy this turn +30/+30 and double its stats."
+  },
+  "DBF_135023": {
+   "text": "After a friendly minion loses Divine Shield, your Tavern spells give an extra +2 Attack this game.",
+   "text_zh": "在一个友方随从失去圣盾后，你的酒馆法术在本局对战中使随从额外获得+2攻击力。",
+   "keywords_remove": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "DBF_135024": {
+   "text": "After a friendly minion loses Divine Shield, your Tavern spells give an extra +4 Attack this game.",
+   "text_zh": "在一个友方随从失去圣盾后，你的酒馆法术在本局对战中使随从额外获得+4攻击力。",
+   "keywords_remove": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "DBF_135013": {
+   "text": "Divine Shield. After you cast a spell on this, cast Sanctify.",
+   "text_zh": "",
+   "keywords_add": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "DBF_135014": {
+   "keywords_add": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "DBF_134547": {
+   "tier": 4,
+   "atk": 2,
+   "hp": 6
+  },
+  "DBF_134548": {
+   "tier": 4,
+   "atk": 4,
+   "hp": 12
+  },
+  "BG32_172": {
+   "tier": 3
+  },
+  "BG32_172_G": {
+   "tier": 3
+  },
+  "BG_TTN_401": {
+   "text": "Has +4/+2 for each other Ancestral Automaton you've summoned this game (wherever this is).",
+   "text_zh": "在本局对战中，你每召唤过一个其他星元自动机，便拥有+4/+2（无论本随从在哪）。"
+  },
+  "BG_TTN_401_G": {
+   "text": "Has +8/+4 for each other Ancestral Automaton you've summoned this game (wherever this is).",
+   "text_zh": "在本局对战中，你每召唤过一个其他星元自动机，便拥有+8/+4（无论本随从在哪）。"
+  },
+  "DBF_135473": {
+   "tier": 4,
+   "atk": 5,
+   "text": "Mission: Once this deals 15 damage, get a Big Brann Play. (15 left!)",
+   "text_zh": ""
+  },
+  "DBF_135474": {
+   "tier": 4,
+   "atk": 10
+  },
+  "BG32_336": {
+   "tier": 3,
+   "atk": 3
+  },
+  "BG32_336_G": {
+   "tier": 3,
+   "atk": 6
+  },
+  "BG33_823": {
+   "atk": 6,
+   "hp": 10,
+   "text": "After you spend 10 Gold, get a random Bounty. (10 Gold left!)",
+   "text_zh": "在你花掉10枚铸币后，随机获取一张悬赏令。（还剩10枚！）"
+  },
+  "BG33_823_G": {
+   "atk": 12,
+   "hp": 20
+  },
+  "DBF_136262": {
+   "text": "Mission: End your turn with this at 6 Attack or higher to increase your maximum Gold by 1.",
+   "text_zh": "使命：在你的回合结束时本随从具有6点或以上攻击力，即可使你的铸币上限提高1枚。"
+  },
+  "DBF_136263": {
+   "text": "Mission: End your turn with this at 6 Attack or higher to increase your maximum Gold by 2.",
+   "text_zh": "使命：在你的回合结束时本随从具有6点或以上攻击力，即可使你的铸币上限提高2枚。"
+  },
+  "BG32_235": {
+   "atk": 3,
+   "hp": 5
+  },
+  "BG32_235_G": {
+   "atk": 6,
+   "hp": 10
+  },
+  "DBF_134577": {
+   "text": "Whenever you buy a card that costs (2) or less, give your Pirates +5/+5.",
+   "text_zh": "每当你购买消耗为（2）或以下的牌，使你的海盗获得+5/+5。"
+  },
+  "DBF_134585": {
+   "atk": 5,
+   "hp": 6,
+   "text": "Mission: Once 8 spells are cast on this, your Blood Gems give an extra +2/+2 this game. (8 left!)",
+   "text_zh": "使命：一旦对本随从施放8个法术，你的鲜血宝石在本局对战中使随从额外获得+2/+2。（还剩8个！）"
+  },
+  "DBF_134586": {
+   "atk": 10,
+   "hp": 12,
+   "text": "Mission: Once 8 spells are cast on this, your Blood Gems give an extra +4/+4 this game. (8 left!)",
+   "text_zh": "使命：一旦对本随从施放8个法术，你的鲜血宝石在本局对战中使随从额外获得+4/+4。（还剩8个！）"
+  },
+  "DBF_134579": {
+   "atk": 6,
+   "text": "Whenever a friendly minion gains a Bonus Keyword, this plays 2 Blood Gems on your other minions.",
+   "text_zh": ""
+  },
+  "DBF_134580": {
+   "atk": 12
+  },
+  "BG35_431": {
+   "hp": 8,
+   "text": "Windfury. At the end of your turn, this plays a Blood Gem on your other minions. Repeat for each Bonus Keyword this has.",
+   "text_zh": ""
+  },
+  "BG35_431_G": {
+   "hp": 16
+  },
+  "DBF_134581": {
+   "tier": 4,
+   "atk": 5,
+   "hp": 5,
+   "text": "Activate (1): This plays 2 Blood Gems on another friendly minion. (Improved by each different Bonus Keyword in your warband!)",
+   "text_zh": "",
+   "keywords_remove": [
+    "BATTLECRY"
+   ]
+  },
+  "DBF_134582": {
+   "tier": 4,
+   "atk": 10,
+   "hp": 10,
+   "keywords_remove": [
+    "BATTLECRY"
+   ]
+  },
+  "BG35_432": {
+   "atk": 4,
+   "hp": 3
+  },
+  "BG35_432_G": {
+   "atk": 8,
+   "hp": 6
+  },
+  "BG20_101": {
+   "hp": 5
+  },
+  "BG20_101_G": {
+   "hp": 10
+  },
+  "DBF_134595": {
+   "text": "Mission: Once 15 friendly minions die, your Undead have +10 Attack this game, wherever they are. (15 left!)",
+   "text_zh": "使命：一旦15个友方随从死亡，在本局对战中你的亡灵拥有+10攻击力，无论它们在哪。（还剩15个！）"
+  },
+  "DBF_134596": {
+   "text": "Mission: Once 15 friendly minions die, your Undead have +20 Attack this game, wherever they are. (15 left!)",
+   "text_zh": "使命：一旦15个友方随从死亡，在本局对战中你的亡灵拥有+20攻击力，无论它们在哪。（还剩15个！）"
+  },
+  "DBF_135914": {
+   "text": "Whenever a friendly Deathrattle minion dies, your Undead have +3 Attack this game (wherever they are).",
+   "text_zh": "每当一个友方亡语随从死亡，你的亡灵在本局对战中拥有+3攻击力（无论它们在哪）。",
+   "keywords_remove": [
+    "DEATHRATTLE"
+   ]
+  },
+  "DBF_135915": {
+   "text": "Whenever a friendly Deathrattle minion dies, your Undead have +6 Attack this game (wherever they are).",
+   "text_zh": "每当一个友方亡语随从死亡，你的亡灵在本局对战中拥有+6攻击力（无论它们在哪）。",
+   "keywords_remove": [
+    "DEATHRATTLE"
+   ]
+  },
+  "BG34_690": {
+   "atk": 6,
+   "hp": 3,
+   "text": "Deathrattle: Your Undead have +3 Attack this game, wherever they are. (+6 if triggered outside combat!)",
+   "text_zh": "亡语：在本局对战中，你的亡灵拥有+3攻击力，无论它们在哪。（如果在战斗之外触发，改为+6！）"
+  },
+  "BG34_690_G": {
+   "atk": 12,
+   "hp": 6,
+   "text": "Deathrattle: Your Undead have +6 Attack this game, wherever they are. (+12 if triggered outside combat!)",
+   "text_zh": "亡语：在本局对战中，你的亡灵拥有+6攻击力，无论它们在哪。（如果在战斗之外触发，改为+12！）"
+  },
+  "BG30_129": {
+   "text": "Whenever you would summon an excess minion, give your minions +3/+2 permanently.",
+   "text_zh": "每当你即将召唤放不下的随从，使你的随从永久获得+3/+2。"
+  },
+  "BG30_129_G": {
+   "text": "Whenever you would summon an excess minion, give your minions +6/+4 permanently.",
+   "text_zh": "每当你即将召唤放不下的随从，使你的随从永久获得+6/+4。"
+  },
+  "DBF_134589": {
+   "text": "Whenever you would summon an excess minion, give your highest-Health minion +12/+12.",
+   "text_zh": "每当你即将召唤放不下的随从，使你生命值最高的随从获得+12/+12。"
+  },
+  "DBF_134590": {
+   "text": "Whenever you would summon an excess minion, give your highest-Health minion +24/+24.",
+   "text_zh": "每当你即将召唤放不下的随从，使你生命值最高的随从获得+24/+24。"
+  },
+  "BG30_124": {
+   "text": "Whenever you summon an Undead, gain +3/+3 permanently. (+9/+9 if it doesn't fit!)",
+   "text_zh": "每当你召唤一个亡灵，永久获得+3/+3。（如果放不下，改为+9/+9！）"
+  },
+  "BG30_124_G": {
+   "text": "Whenever you summon an Undead, gain +6/+6 permanently. (+18/+18 if it doesn't fit!)",
+   "text_zh": "每当你召唤一个亡灵，永久获得+6/+6。（如果放不下，改为+18/+18！）"
+  },
+  "BG34_320": {
+   "atk": 8,
+   "hp": 8,
+   "text": "Rally: Give a friendly minion of each type +8/+8 permanently and improve this.",
+   "text_zh": "进击：使每个类型的各一个友方随从永久获得+8/+8并提升此效果。"
+  },
+  "BG34_320_G": {
+   "atk": 16,
+   "hp": 16
+  },
+  "DBF_134513": {
+   "atk": 3,
+   "hp": 3
+  },
+  "DBF_134514": {
+   "atk": 6,
+   "hp": 6
+  },
+  "BG25_016": {
+   "text": "Divine Shield, Windfury Rally: Remove Taunt, Reborn, and Resilient from the target.",
+   "text_zh": ""
+  },
+  "DBF_136053": {
+   "tier": 5,
+   "atk": 6,
+   "hp": 8
+  },
+  "DBF_136054": {
+   "tier": 5,
+   "atk": 12,
+   "hp": 16
+  },
+  "DBF_136346": {
+   "atk": 8,
+   "text": "At the end of your turn, give a friendly minion of each type +4/+3 and improve this.",
+   "text_zh": "在你的回合结束时，使每个类型的各一个友方随从获得+4/+3并提升此效果。"
+  },
+  "DBF_136347": {
+   "atk": 16,
+   "text": "At the end of your turn, give a friendly minion of each type +8/+6 and improve this.",
+   "text_zh": "在你的回合结束时，使每个类型的各一个友方随从获得+8/+6并提升此效果。"
+  },
+  "DBF_135260": {
+   "text": "Give an Undead \"Deathrattle: Summon one 1/1 Skeleton.\"",
+   "text_zh": ""
+  },
+  "DBF_136104": {
+   "text": "Your Beasts have +2/+2 this game (wherever they are)."
+  },
+  "BG33_817": {
+   "text": "Give your minions with Divine Shield +4/+2.",
+   "text_zh": ""
+  },
+  "EBG_Spell_017": {
+   "cost": 5
+  },
+  "BG34_444": {
+   "text": "After the Tavern is Refreshed this game, give a random minion in it +10/+10.",
+   "text_zh": "在本局对战中，在酒馆刷新后，使酒馆中一个随机随从获得+10/+10。"
+  },
+  "BG36_HERO_000": {
+   "armor": 10
+  },
+  "BG27_HERO_801": {
+   "armor": 15
+  },
+  "BG23_HERO_306": {
+   "armor": 8
+  },
+  "BG34_HERO_004": {
+   "armor": 7
+  },
+  "DBF_136236": {
+   "armor": 15
+  },
+  "TB_BaconShop_HERO_02": {
+   "armor": 16
+  },
+  "TB_BaconShop_HERO_16": {
+   "armor": 13
+  },
+  "TB_BaconShop_HERO_29": {
+   "armor": 10
+  },
+  "TB_BaconShop_HERO_41": {
+   "armor": 10
+  },
+  "TB_BaconShop_HERO_39": {
+   "armor": 18
+  },
+  "BG31_HERO_802": {
+   "armor": 20
+  },
+  "BG31_HERO_801": {
+   "armor": 20
+  },
+  "TB_BaconShop_HERO_56": {
+   "armor": 10
+  },
+  "TB_BaconShop_HERO_25": {
+   "armor": 20
+  },
+  "BG31_HERO_811": {
+   "armor": 18
+  },
+  "BG20_HERO_100": {
+   "armor": 20
+  },
+  "TB_BaconShop_HERO_01": {
+   "armor": 18
+  },
+  "BG20_HERO_282": {
+   "armor": 15
+  },
+  "TB_BaconShop_HERO_59": {
+   "armor": 16
+  },
+  "BG22_HERO_305": {
+   "armor": 15
+  },
+  "TB_BaconShop_HERO_95": {
+   "armor": 18
+  },
+  "BG32_HERO_001": {
+   "armor": 17
+  },
+  "DBF_136272": {
+   "atk": 3,
+   "hp": 4
+  },
+  "DBF_136273": {
+   "atk": 6,
+   "hp": 8
+  },
+  "DBF_136266": {
+   "cost": 2,
+   "atk": 5,
+   "hp": 7,
+   "text": "Whenever this gains stats outside combat, also give the stats to your Deity.",
+   "text_zh": ""
+  },
+  "DBF_136267": {
+   "cost": 2,
+   "atk": 10,
+   "hp": 14
+  },
+  "DBF_136270": {
+   "atk": 3,
+   "hp": 3,
+   "text": "Has +3/+3 for each card you've discarded this game (wherever this is).",
+   "text_zh": "在本局对战中，你每弃掉一张牌，便拥有+3/+3（无论本随从在哪）。"
+  },
+  "DBF_136271": {
+   "atk": 6,
+   "hp": 6,
+   "text": "Has +6/+6 for each card you've discarded this game (wherever this is).",
+   "text_zh": "在本局对战中，你每弃掉一张牌，便拥有+6/+6（无论本随从在哪）。"
+  },
+  "DBF_136264": {
+   "cost": 2
+  },
+  "DBF_136265": {
+   "cost": 2
+  },
+  "DBF_136274": {
+   "cost": 1
+  },
+  "DBF_136275": {
+   "cost": 1
+  },
+  "BG34_Giant_202": {
+   "atk": 5,
+   "hp": 4,
+   "text": "After you trigger a Deathrattle, gain +5/+4 permanently.",
+   "text_zh": "在你触发一个亡语后，永久获得+5/+4。"
+  },
+  "BG34_Giant_202_G": {
+   "atk": 10,
+   "hp": 8,
+   "text": "After you trigger a Deathrattle, gain +10/+8 permanently.",
+   "text_zh": "在你触发一个亡语后，永久获得+10/+8。"
+  },
+  "BG34_Giant_581": {
+   "hp": 4,
+   "text": "Whenever a friendly Beast dies, gain +3/+4 permanently.",
+   "text_zh": "每当一只友方野兽死亡，永久获得+3/+4。"
+  },
+  "BG34_Giant_581_G": {
+   "hp": 8,
+   "text": "Whenever a friendly Beast dies, gain +6/+8 permanently.",
+   "text_zh": "每当一只友方野兽死亡，永久获得+6/+8。"
+  },
+  "BG34_Giant_074t": {
+   "atk": 8,
+   "hp": 4
+  },
+  "BG34_Giant_074t_G": {
+   "atk": 16,
+   "hp": 8
+  },
+  "BG34_Giant_300": {
+   "atk": 6,
+   "hp": 7,
+   "text": "After your hero takes damage, rewind it and give your Demons +1 Health.",
+   "text_zh": "在你的英雄受到伤害后，回溯该伤害并使你的恶魔获得+1生命值。"
+  },
+  "BG34_Giant_300_G": {
+   "atk": 12,
+   "hp": 14,
+   "text": "After your hero takes damage, rewind it and give your Demons +2 Health.",
+   "text_zh": "在你的英雄受到伤害后，回溯该伤害并使你的恶魔获得+2生命值。"
+  },
+  "DBF_136443": {
+   "cost": 1
+  },
+  "DBF_136444": {
+   "cost": 1
+  },
+  "DBF_136447": {
+   "cost": 2
+  },
+  "DBF_136448": {
+   "cost": 2
+  },
+  "BG34_Giant_064": {
+   "cost": 1
+  },
+  "BG34_Giant_064_G": {
+   "cost": 1
+  },
+  "DBF_136445": {
+   "cost": 1
+  },
+  "DBF_136446": {
+   "cost": 1
+  },
+  "DBF_136276": {
+   "atk": 6,
+   "hp": 8,
+   "text": "When you sell this, get 2 Magnetic Satellites with this minion's Bonus Keywords and stats.",
+   "text_zh": "",
+   "keywords_remove": [
+    "MAGNETIC"
+   ]
+  },
+  "DBF_136277": {
+   "atk": 12,
+   "hp": 16,
+   "keywords_remove": [
+    "MAGNETIC"
+   ]
+  },
+  "DBF_135007": {
+   "atk": 6,
+   "hp": 6
+  },
+  "DBF_135008": {
+   "atk": 12,
+   "hp": 12
+  },
+  "DBF_136342": {
+   "text": "Activate (2): Discover a Tavern spell and get a 1/1 Murloc to teach that spell.",
+   "text_zh": "发动（2）：发现一张酒馆法术牌，获取一张1/1的鱼人并教会它该法术。"
+  },
+  "DBF_135912": {
+   "atk": 4,
+   "hp": 8
+  },
+  "DBF_135913": {
+   "atk": 8,
+   "hp": 16
+  },
+  "BG34_Giant_207": {
+   "atk": 9,
+   "text": "Divine Shield Whenever this kills a minion, give the left-most minion in your hand +6/+6.",
+   "text_zh": "圣盾。每当本随从消灭一个随从时，使你手牌中最左边的随从牌获得+6/+6。"
+  },
+  "BG34_Giant_207_G": {
+   "atk": 18,
+   "text": "Divine Shield Whenever this kills a minion, give the left-most minion in your hand +12/+12.",
+   "text_zh": "圣盾。每当本随从消灭一个随从时，使你手牌中最左边的随从牌获得+12/+12。"
+  },
+  "BG34_Giant_017": {
+   "atk": 5,
+   "hp": 5,
+   "text": "Taunt. Deathrattle: Give a random minion in your hand +10/+10 and summon it for this combat only.",
+   "text_zh": "嘲讽。亡语：随机使你手牌中的一张随从牌获得+10/+10并召唤它，其登场仅限本场 战斗。"
+  },
+  "BG34_Giant_017_G": {
+   "atk": 10,
+   "hp": 10,
+   "text": "Taunt. Deathrattle: Give a random minion in your hand +20/+20 and summon it for this combat only.",
+   "text_zh": "嘲讽。亡语：随机使你手牌中的一张随从牌获得+20/+20并召唤它，其登场仅限本场战斗。"
+  },
+  "BG34_Giant_306": {
+   "atk": 6,
+   "text": "Deathrattle: Your Blood Gems give an extra +3 Health this game.",
+   "text_zh": "亡语：在本局对战中，你的鲜血宝石会额外获得+3生命值。"
+  },
+  "BG34_Giant_306_G": {
+   "atk": 12,
+   "text": "Deathrattle: Your Blood Gems give an extra +6 Health this game.",
+   "text_zh": "亡语：在本局对战中，你的鲜血宝石会额外获得+6生命值。"
+  },
+  "BG34_Giant_069": {
+   "hp": 10
+  },
+  "BG34_Giant_069_G": {
+   "hp": 20
+  },
+  "DBF_135966": {
+   "cost": 2
+  },
+  "DBF_135967": {
+   "cost": 2
+  },
+  "BG34_Giant_305": {
+   "cost": 1
+  },
+  "BG34_Giant_305_G": {
+   "cost": 1
+  },
+  "DBF_135908": {
+   "text": "Activate (3): Double the stats of your two lowest-Attack minions.",
+   "text_zh": "发动（3）：使你攻击力最低的两个随从的属性值翻倍。"
+  },
+  "DBF_136064": {
+   "text": "Activate (2): Discover a 2-Cost minion from the Minor Timewarp.",
+   "text_zh": "发动（2）：发现一张来自小型时空扭曲的消耗为（2）的随从牌。"
+  },
+  "BG34_Giant_605": {
+   "atk": 3,
+   "text": "Avenge (3): Get a random 1-Cost card from the Minor Timewarp.",
+   "text_zh": "复仇（3）：随机获取一张来自小型时空扭曲的消耗为1的牌。"
+  },
+  "BG34_Giant_605_G": {
+   "atk": 6
+  },
+  "BG34_Giant_602": {
+   "atk": 5,
+   "hp": 7
+  },
+  "BG34_Giant_602_G": {
+   "atk": 10,
+   "hp": 14
+  },
+  "DBF_136290": {
+   "atk": 8,
+   "hp": 8,
+   "text": "Deathrattle: Give this minion's maximum Attack to your Deity.",
+   "text_zh": ""
+  },
+  "DBF_136291": {
+   "atk": 16,
+   "hp": 16
+  },
+  "DBF_136284": {
+   "atk": 8,
+   "hp": 6,
+   "text": "Deathrattle: Give your Deity +3/+3. (Improved by each card you've discarded this game!)",
+   "text_zh": "亡语：使你的神明获得+3/+3。（在本局对战中你每弃掉一张牌都会提升！）"
+  },
+  "DBF_136285": {
+   "atk": 16,
+   "hp": 12,
+   "text": "Deathrattle: Give your Deity +6/+6. (Improved by each card you've discarded this game!)",
+   "text_zh": "亡语：使你的神明获得+6/+6。（在本局对战中你每弃掉一张牌都会提升！）"
+  },
+  "DBF_136280": {
+   "atk": 7,
+   "hp": 8,
+   "text": "Activate (0): Discard all cards in your hand. Give your minions +3/+3 for each discarded.",
+   "text_zh": "发动（0）：弃掉你的所有手牌。每弃掉一张，使你的随从获得+3/+3。"
+  },
+  "DBF_136281": {
+   "atk": 14,
+   "hp": 16,
+   "text": "Activate (0): Discard all cards in your hand. Give your minions +6/+6 for each discarded.",
+   "text_zh": "发动（0）：弃掉你的所有手牌。每弃掉一张，使你的随从获得+6/+6。"
+  },
+  "DBF_136238": {
+   "cost": 1,
+   "atk": 3,
+   "text": "Avenge (3): Cast Goldrinn's Blessing.",
+   "text_zh": "",
+   "keywords_add": [
+    "AVENGE"
+   ]
+  },
+  "DBF_136239": {
+   "cost": 1,
+   "atk": 6,
+   "keywords_add": [
+    "AVENGE"
+   ]
+  },
+  "DBF_136024": {
+   "hp": 7,
+   "text": "Whenever a friendly Deathrattle minion dies, your Tavern spells give an extra +2 Attack this game.",
+   "text_zh": "每当一个友方亡语随从死亡，在本局对战中，你的酒馆法术使随从额外获得+2攻击力。",
+   "keywords_remove": [
+    "DEATHRATTLE"
+   ]
+  },
+  "DBF_136025": {
+   "hp": 14,
+   "text": "Whenever a friendly Deathrattle minion dies, your Tavern spells give an extra +4 Attack this game.",
+   "text_zh": "每当一个友方亡语随从死亡，在本局对战中，你的酒馆法术使随从额外获得+4攻击力。",
+   "keywords_remove": [
+    "DEATHRATTLE"
+   ]
+  },
+  "BG34_PreMadeChamp_004": {
+   "hp": 11,
+   "text": "Stealth After you summon a Beast, give it +4/+4. Improves after you cast a spell.",
+   "text_zh": "潜行。在你召唤一只野兽后，使其获得+4/+4。在你施放一个法术后提升。"
+  },
+  "BG34_PreMadeChamp_004_G": {
+   "hp": 22,
+   "text": "Stealth After you summon a Beast, give it +8/+8. Improves after you cast a spell.",
+   "text_zh": "潜行。在你召唤一只野兽后，使其获得+8/+8。在你施放一个法术后提升。"
+  },
+  "BG34_Giant_362": {
+   "cost": 2
+  },
+  "BG34_Giant_362_G": {
+   "cost": 2
+  },
+  "DBF_136433": {
+   "hp": 12,
+   "text": "Resilient Activate (1): Give another Demon +30 Health and Resilient.",
+   "text_zh": "坚韧。发动（1）：使另一个恶魔获得+30生命值和坚韧。"
+  },
+  "DBF_136434": {
+   "hp": 24,
+   "text": "Resilient Activate (1): Give another Demon +60 Health and Resilient.",
+   "text_zh": "坚韧。发动（1）：使另一个恶魔获得+60生命值和坚韧。"
+  },
+  "BG34_Giant_313": {
+   "atk": 11,
+   "hp": 11,
+   "text": "The Tavern offers two extra Demons with +11/+11 whenever it is Refreshed. (Upgrades each turn!)",
+   "text_zh": "每当酒馆刷新，酒馆额外提供两个具有+11/+11的恶魔。（每回合都会升级！）"
+  },
+  "BG34_Giant_313_G": {
+   "atk": 22,
+   "hp": 22,
+   "text": "The Tavern offers two extra Demons with +22/+22 whenever it is Refreshed. (Upgrades each turn!)",
+   "text_zh": "每当酒馆刷新，酒馆额外提供两个具有+22/+22的恶魔。（每回合都会升级！）"
+  },
+  "BG34_PreMadeChamp_013": {
+   "hp": 8,
+   "text": "After you spend 7 Gold, give minions in the Tavern +4/+4 this game. (7 Gold left!)",
+   "text_zh": "在你花掉7枚铸币后，使酒馆中的随从在本局对战中获得+4/+4。（还剩7枚！）"
+  },
+  "BG34_PreMadeChamp_013_G": {
+   "hp": 16,
+   "text": "After you spend 7 Gold, give minions in the Tavern +8/+8 this game. (7 Gold left!)"
+  },
+  "BG34_PreMadeChamp_011": {
+   "atk": 5,
+   "text": "After you buy a card, give your Demons +5/+5.",
+   "text_zh": "在你购买一张牌后，使你的恶魔获得+5/+5。"
+  },
+  "BG34_PreMadeChamp_011_G": {
+   "atk": 10,
+   "text": "After you buy a card, give your Demons +10/+10.",
+   "text_zh": "在你购买一张牌后，使你的恶魔获得+10/+10。"
+  },
+  "DBF_136409": {
+   "cost": 1
+  },
+  "DBF_136410": {
+   "cost": 1
+  },
+  "BG34_Giant_110": {
+   "text": "Rally: Double this minion's stats. (2 times per combat.)",
+   "text_zh": "",
+   "keywords_remove": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "BG34_Giant_110_G": {
+   "keywords_remove": [
+    "DIVINE_SHIELD"
+   ]
+  },
+  "BG34_Giant_032": {
+   "atk": 9,
+   "hp": 9,
+   "text": "After you play an Elemental, give minions in the Tavern +6/+6 this game.",
+   "text_zh": "在你使用一张元素牌后，使酒馆中的随从在本局对战中获得+6/+6。"
+  },
+  "BG34_Giant_032_G": {
+   "atk": 18,
+   "hp": 18,
+   "text": "After you play an Elemental, give minions in the Tavern +12/+12 this game.",
+   "text_zh": "在你使用一张元素牌后，使酒馆中的随从在本局对战中获得+12/+12。"
+  },
+  "DBF_135896": {
+   "cost": 2
+  },
+  "DBF_135897": {
+   "cost": 2
+  },
+  "BG34_PreMadeChamp_032": {
+   "cost": 1
+  },
+  "BG34_PreMadeChamp_032_G": {
+   "cost": 1
+  },
+  "DBF_135898": {
+   "cost": 1
+  },
+  "DBF_135899": {
+   "cost": 1
+  },
+  "BG34_Giant_120": {
+   "hp": 6,
+   "text": "Whenever you play or Magnetize a Mech, give your Mechs +6/+6.",
+   "text_zh": "每当你使用或磁力吸附一个机械时，使你的机械获得+6/+6。"
+  },
+  "BG34_Giant_120_G": {
+   "hp": 12,
+   "text": "Whenever you play or Magnetize a Mech, give your Mechs +12/+12.",
+   "text_zh": "每当你使用或磁力吸附一个机械时，使你的机械获得+12/+12。"
+  },
+  "BG34_PreMadeChamp_049": {
+   "atk": 5,
+   "text": "After you play a Murloc, give minions in your hand and board +3/+2.",
+   "text_zh": "在你使用一张鱼人牌后，使你手牌中和场上的随从获得+3/+2。"
+  },
+  "BG34_PreMadeChamp_049_G": {
+   "atk": 10,
+   "text": "After you play a Murloc, give minions in your hand and board +6/+4.",
+   "text_zh": "在你使用一张鱼人牌后，使你手牌中和场上的随从获得+6/+4。"
+  },
+  "BG34_Giant_327": {
+   "atk": 8,
+   "hp": 4,
+   "text": "Whenever a card is added to your hand, give your Pirates +2/+3.",
+   "text_zh": "每当一张卡牌被置入你的手牌，使你的海盗获得+2/+3。"
+  },
+  "BG34_Giant_327_G": {
+   "atk": 16,
+   "hp": 8
+  },
+  "BG34_PreMadeChamp_065": {
+   "atk": 13,
+   "text": "After you play a card from Tier 4 or above, give your Pirates +5/+4.",
+   "text_zh": "在你使用一张等级4或以上的牌后，使你的海盗获得+5/+4。"
+  },
+  "BG34_PreMadeChamp_065_G": {
+   "atk": 26
+  },
+  "BG34_PreMadeChamp_078": {
+   "atk": 8,
+   "hp": 14,
+   "text": "Activate (0): Discard a card for this to play 3 Blood Gems on all your minions."
+  },
+  "BG34_PreMadeChamp_078_G": {
+   "atk": 16,
+   "hp": 28,
+   "text": "Activate (0): Discard a card for this to play 6 Blood Gems on all your minions."
+  },
+  "DBF_136133": {
+   "atk": 6,
+   "hp": 13
+  },
+  "DBF_136134": {
+   "atk": 12,
+   "hp": 26
+  },
+  "BG34_PreMadeChamp_083": {
+   "atk": 10,
+   "text": "After you play an Undead, your Undead have an extra +5 Attack this game.",
+   "text_zh": "在你使用一张亡灵牌后，在本局对战中，你的亡灵额外拥有+5攻击力。"
+  },
+  "BG34_PreMadeChamp_083_G": {
+   "atk": 20,
+   "text": "After you play an Undead, your Undead have an extra +10 Attack this game.",
+   "text_zh": "在你使用一张亡灵牌后，在本局对战中，你的亡灵额外拥有+10攻击力。"
+  },
+  "BG34_Giant_331": {
+   "cost": 2
+  },
+  "BG34_Giant_331_G": {
+   "cost": 2
+  },
+  "BG34_Giant_609": {
+   "hp": 14,
+   "text": "After you trigger a Deathrattle, give your minions +4/+3 permanently.",
+   "text_zh": "在你触发一个亡语后，使你的随从永久获得+4/+3。"
+  },
+  "BG34_Giant_609_G": {
+   "hp": 28,
+   "text": "After you trigger a Deathrattle, give your minions +8/+6 permanently.",
+   "text_zh": "在你触发一个亡语后，使你的随从永久获得+8/+6。"
+  },
+  "DBF_136139": {
+   "cost": 1
+  },
+  "DBF_136140": {
+   "cost": 1
+  },
+  "BG34_Treasure_933": {
+   "text": "Choose a minion. Discover a Tier 6 minion to transform it into. Set its stats to 40/40.",
+   "text_zh": "选择一个随从，将其变形成为你发现的等级6的随从。将其属性值变为40/40。"
+  },
+  "DBF_136407": {
+   "text": "Activate (3): Trigger all your minions' end of turn effects."
+  }
+ },
+ "pools": {
+  "minion": {
+   "add": [
+    "BG35_881",
+    "BG36_181"
+   ],
+   "remove": []
+  }
+ }
+}

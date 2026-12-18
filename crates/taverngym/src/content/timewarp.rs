@@ -26,7 +26,42 @@ fn is_power(d: &CardDef) -> bool {
     d.id.starts_with("BG34_HeroPowerSpell_")
 }
 
-/// Card-specific offer conditions (Developer Insight).
+/// Heroes whose Hero Power bans Timewarped Clan Trainer and Skipper (37.2.2): Voone, Reno,
+/// Zerek, Eternus, Morchie, Sylvanas.
+const TRAINER_BANS: [&str; 6] = [
+    "BG26_HERO_104",
+    "TB_BaconShop_HERO_41",
+    "BG31_HERO_005",
+    "DBF_136236",
+    "BG34_HERO_004",
+    "BG23_HERO_306",
+];
+/// Heroes whose Hero Power bans Timewarped Future Fighter (37.2.2): Voone, Reno, Zerek,
+/// Sylvanas, Gallywix, Millhouse, Flurgl, Kael'thas, Sindragosa.
+const FIGHTER_BANS: [&str; 9] = [
+    "BG26_HERO_104",
+    "TB_BaconShop_HERO_41",
+    "BG31_HERO_005",
+    "BG23_HERO_306",
+    "TB_BaconShop_HERO_10",
+    "TB_BaconShop_HERO_49",
+    "TB_BaconShop_HERO_55",
+    "TB_BaconShop_HERO_60",
+    "TB_BaconShop_HERO_27",
+];
+
+/// Whether one of the player's Hero Powers (their own or a second one) is the Hero Power of one
+/// of these heroes.
+fn power_from(pl: &crate::state::Player, heroes: &[&str]) -> bool {
+    let d = db();
+    heroes.iter().any(|h| {
+        d.find(h)
+            .and_then(|h| d.get(h).hero_power)
+            .is_some_and(|hp| pl.power_cards().any(|x| x == hp))
+    })
+}
+
+/// Card-specific offer conditions (Developer Insight; 37.2.2 bans).
 /// Not implemented on purpose: "Jungle King / Tamuzo only if you summoned a minion in the previous
 /// combat" -- they follow the Beast type rule alone.
 fn card_ok(c: &Ctx, side: Side, d: &CardDef) -> bool {
@@ -37,20 +72,30 @@ fn card_ok(c: &Ctx, side: Side, d: &CardDef) -> bool {
     let hero = pl.hero.map(|h| db().get(h).id.as_str()).unwrap_or("");
     let has = |f: fn(&Minion) -> bool| board.iter().any(f);
     match d.id.as_str() {
-        // Timewarped Skipper: not for heroes whose minions sell or cost differently.
-        "BG34_Giant_072" => ![
-            "TB_BaconShop_HERO_10",
-            "TB_BaconShop_HERO_49",
-            "TB_BaconShop_HERO_27",
-            "TB_BaconShop_HERO_55",
-            "BG26_HERO_101",
-            "TB_BaconShop_HERO_60",
-        ]
-        .contains(&hero),
+        // Timewarped Skipper: not for heroes whose minions sell or cost differently, nor (37.2.2)
+        // with a Hero Power from the `TRAINER_BANS` heroes.
+        "BG34_Giant_072" => {
+            !power_from(pl, &TRAINER_BANS)
+                && ![
+                    "TB_BaconShop_HERO_10",
+                    "TB_BaconShop_HERO_49",
+                    "TB_BaconShop_HERO_27",
+                    "TB_BaconShop_HERO_55",
+                    "BG26_HERO_101",
+                    "TB_BaconShop_HERO_60",
+                ]
+                .contains(&hero)
+        }
         // Timewarped Lei: the hero needs a Buddy.
         "BG34_Giant_602" => c.owner[side]
             .and_then(|p| super::buddies_c::power_buddy(c, p))
             .is_some(),
+        // Timewarped Clan Trainer (37.2.2).
+        "DBF_135908" => !power_from(pl, &TRAINER_BANS),
+        // Timewarped Future Fighter (37.2.2).
+        "DBF_136409" => !power_from(pl, &FIGHTER_BANS),
+        // Power of Sylvanas: banned in lobbies with Aberrations (37.2.1).
+        "BG34_HeroPowerSpell_017" => !c.g.lobby_races.intersects(Races::ABERRATION),
         // Timewarped Saurolisk: not for N'Zoth.
         "BG34_Giant_202" => hero != "TB_BaconShop_HERO_93",
         // Timewarped Whirl-O-Tron: needs a Deathrattle minion.
@@ -135,10 +180,16 @@ fn eligible(c: &mut Ctx, side: Side, major: bool) -> (Vec<&'static CardDef>, Rac
             if !is_power(d) {
                 return true;
             }
-            // A second Hero Power: only while the player has one, and not their own.
+            // A second Hero Power: only while the player has one, and not their own (by name
+            // too: "Double Time can no longer be offered if you already have that Hero Power
+            // equipped", 37.2.2).
             let name = d.text.split('\'').nth(1).unwrap_or_default();
             let in_lobby = hero_power_pool(c.g);
+            let has_name = owned
+                .iter()
+                .any(|x| db().get(*x).name.eq_ignore_ascii_case(name));
             powers < 2
+                && !has_name
                 && hero_power_named(name)
                     .is_some_and(|hp| !owned.contains(&hp) && in_lobby.contains(&hp))
         })

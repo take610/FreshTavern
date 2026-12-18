@@ -508,6 +508,15 @@ pub fn goes_with_type(d: &crate::cards::CardDef, t: Races) -> bool {
 /// The Hero Powers "Discover a Hero Power" draws from: those of the hero pool's heroes
 /// that belong in this lobby (no power of a banned hero or of a hero whose minion type is
 /// absent: "Get a Pirate" without Pirates).
+/// Tumultuous Growth ("cast 2 random Tavern spells").
+pub const TUMULTUOUS_GROWTH: &str = "DBF_136070";
+
+/// Whether effects that cast random Tavern spells (Yogg-Saron, Puzzle Box, Untamed Sorcery,
+/// Tumultuous Growth) can cast this one: never Tumultuous Growth (37.2.1).
+pub fn castable_at_random(d: &crate::cards::CardDef) -> bool {
+    d.id != TUMULTUOUS_GROWTH
+}
+
 pub fn hero_power_pool(g: &Game) -> Vec<CardId> {
     let mut v: Vec<CardId> = g.lobby_heroes().filter_map(|c| c.hero_power).collect();
     v.sort();

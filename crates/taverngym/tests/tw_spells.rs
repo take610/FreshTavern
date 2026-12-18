@@ -325,7 +325,7 @@ fn beanstalk_locks_its_pick() {
 }
 
 #[test]
-fn evolution_transforms_into_the_pick_at_30_30() {
+fn evolution_transforms_into_the_pick_at_40_40() {
     let mut g = game(11);
     let id = lobby_minion(&g, |d| d.tier == 1);
     set_board(&mut g, 0, &[id, id]);
@@ -339,7 +339,7 @@ fn evolution_transforms_into_the_pick_at_30_30() {
     let b = &g.players[0].board;
     assert_eq!(b.len(), 2);
     assert_eq!((b[1].eid, b[1].card), (eid, pick));
-    assert_eq!((b[1].atk, b[1].hp), (30, 30));
+    assert_eq!((b[1].atk, b[1].hp), (40, 40)); // 40/40 since 37.2.2
     assert!(b[0].is_card(id));
     // The pick only stood for the choice.
     assert!(g.players[0].hand.is_empty());

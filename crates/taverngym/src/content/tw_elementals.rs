@@ -145,8 +145,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Sea Glass: Divine Shield. Rally: double (golden: triple) this minion's
-        // stats, 2 times per combat (counted on the combat copy).
+        // Timewarped Sea Glass: Rally: double (golden: triple) this minion's stats, 2 times per
+        // combat (counted on the combat copy). 37.2.2 took its Divine Shield away (card table).
         (
             "BG34_Giant_110",
             Script {
