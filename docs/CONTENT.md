@@ -9,12 +9,12 @@ script with the golden numbers from the bundle text.
 
 | Category | Implemented | Current candidates |
 | --- | ---: | ---: |
-| Shop minions (tiers 1-6, incl. keyword-only) | 244 (239 scripted) | 244 |
-| Heroes (hero power scripted) | 116 | 116 |
+| Shop minions (tiers 1-6, incl. keyword-only) | 238 (233 scripted) | 238 |
+| Heroes (hero power scripted) | 116 | 118 |
 | Tavern spells | 70 | 70 |
-| Trinkets | 234 | 234 |
+| Trinkets | 213 | 213 |
 | Dark Gifts | 47 | 47 |
-| Timewarp (normal and golden) | 253 | 253 |
+| Timewarp (normal and golden) | 358 | 358 |
 | Tier 7 | 12 | 12 |
 
 Registry presence is coverage, not proof of game-rule accuracy.
@@ -25,14 +25,12 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | --- | --- | --- | --- | --- |
 | 1 | BG20_100 | Razorfen Geomancer | 剃刀沼泽地卜师 | scripted |
 | 1 | BG25_001 | Risen Rider | 复活的骑兵 | keyword-only |
-| 1 | BG26_135 | Southsea Busker | 南海卖艺者 | scripted |
 | 1 | BG26_146 | Lullabot | 催眠机器人 | scripted |
+| 1 | BG26_800 | Manasaber | 魔刃豹 | scripted |
 | 1 | BG28_300 | Harmless Bonehead | 无害的骨颅 | scripted |
 | 1 | BG29_611 | Cord Puller | 拔线机 | scripted |
-| 1 | BG29_888 | Glim Guardian | 微光护卫者 | scripted |
 | 1 | BG31_149 | Bubble Gunner | 气泡枪手 | scripted |
 | 1 | BG31_330 | Ominous Seer | 厄运先知 | scripted |
-| 1 | BG31_803 | Buzzing Vermin | 嗡鸣害虫 | scripted |
 | 1 | BG31_815 | Dune Dweller | 沙丘土著 | scripted |
 | 1 | BG32_236 | Aureate Laureate | 夺金健将 | scripted |
 | 1 | BG32_330 | Flighty Scout | 好斗的斥候 | scripted |
@@ -40,48 +38,51 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | 1 | BG35_814 | Scarlet Survivor | 血色幸存飞龙 | scripted |
 | 1 | BG36_098 | Zoatroid | 虚悯者 | scripted |
 | 1 | BG36_110 | Joyous | 欢悦 | scripted |
-| 1 | BG36_200 | Flittering Bat | 翩飞蝙蝠 | scripted |
-| 1 | BG36_345 | Suspicious Prisonguard | 可疑的监狱守卫 | scripted |
 | 1 | BGS_004 | Wrath Weaver | 愤怒编织者 | scripted |
 | 1 | BGS_119 | Crackling Cyclone | 爆裂飓风 | keyword-only |
+| 1 | BG_CFM_315 | Alleycat | 雄斑虎 | scripted |
+| 1 | DBF_105523 | Emerald Proto-Whelp | 翡翠始祖雏龙 | scripted |
+| 1 | DBF_136159 | Patron Gatherer | 聚集的奴隶主 | scripted |
+| 1 | DBF_136260 | Cut-rate Crewman | 廉价船员 | scripted |
+| 2 | BG19_010 | Sewer Rat | 下水道老鼠 | scripted |
 | 2 | BG20_101 | Roadboar | 路霸野猪人 | scripted |
 | 2 | BG21_015 | Tarecgosa | 泰蕾苟萨 | scripted |
 | 2 | BG22_202 | Tad | 塔德 | scripted |
-| 2 | BG23_357 | Mind Muck | 心灵泥魔 | scripted |
 | 2 | BG24_715 | Patient Scout | 耐心的侦查员 | scripted |
-| 2 | BG25_008 | Eternal Knight | 永恒骑士 | scripted |
 | 2 | BG25_011 | Nerubian Deathswarmer | 死亡群居蛛魔 | scripted |
 | 2 | BG25_022 | Scarlet Skull | 血色骷髅 | scripted |
+| 2 | BG26_159 | Moon-Bacon Jazzer | 暗膘爵士乐手 | scripted |
 | 2 | BG26_174 | Soul Rewinder | 灵魂回溯者 | scripted |
 | 2 | BG26_805 | Humming Bird | 哼鸣蜂鸟 | scripted |
 | 2 | BG26_963 | Electric Synthesizer | 电音合成师 | scripted |
-| 2 | BG27_023 | Murcules | 摩拉克力斯 | scripted |
 | 2 | BG29_300 | Very Hungry Winterfinner | 巨饿冬鳍鱼人 | scripted |
+| 2 | BG30_103 | Free Travel Winner | 旅游大奖得主 | scripted |
 | 2 | BG31_177 | Mechagnome Interpreter | 机械侏儒解译者 | scripted |
-| 2 | BG31_320 | Crater Miner | 坑谷矿工 | scripted |
-| 2 | BG31_801 | Forest Rover | 森林游虫 | scripted |
 | 2 | BG31_816 | Fire Baller | 火焰投球手 | scripted |
 | 2 | BG31_818 | Snow Baller | 冰雪投球手 | scripted |
-| 2 | BG32_235 | Surfing Sylvar | 冲浪的希尔梵 | scripted |
-| 2 | BG32_237 | Intrepid Botanist | 新锐植物学家 | scripted |
-| 2 | BG33_430 | Prodigious Tusker | 惊异长牙猪 | scripted |
-| 2 | BG34_170t | Red Volumizer | 红色扩音机 | scripted |
-| 2 | BG34_170t2 | Blue Volumizer | 蓝色扩音机 | scripted |
-| 2 | BG34_170t3 | Green Volumizer | 绿色扩音机 | scripted |
+| 2 | BG32_860 | Shoalfin Mystic | 浅鳍秘法师 | scripted |
 | 2 | BG35_150 | Laboratory Assistant | 实验室助理 | scripted |
+| 2 | BG35_432 | Bristleback Bully | 刺背恶霸 | scripted |
 | 2 | BG36_099 | Brain Rotter | 蚀脑怪 | scripted |
 | 2 | BG36_100 | Wandering Willbreaker | 游荡摧心怪 | scripted |
 | 2 | BG36_116 | Underrot Spawn | 孢林卵怪 | scripted |
-| 2 | BG36_201 | Lurking Lionfish | 深潜狮子鱼 | scripted |
-| 2 | BG36_342 | Clever Castaway | 机智的船难海盗 | scripted |
 | 2 | BG36_354 | Decoy Conjurer | 迷诱咒术师 | scripted |
-| 2 | BG36_360t3 | Dark Paradox | 黑暗悖论体 | scripted |
 | 2 | BG36_520 | Bilgewater Breakout | 锈水爆破手 | scripted |
-| 2 | BGS_034 | Bronze Warden | 青铜守卫 | keyword-only |
 | 2 | BGS_115 | Sellemental | 商贩元素 | scripted |
+| 2 | BG_BOT_911 | Annoy-o-Module | 吵吵模组 | keyword-only |
+| 2 | BG_TTN_401 | Ancestral Automaton | 星元自动机 | scripted |
+| 2 | DBF_134513 | Obsessive Artisan | 着魔的工匠 | scripted |
+| 2 | DBF_134521 | Hardy Felhound | 强韧地狱犬 | keyword-only |
+| 2 | DBF_134529 | Future Fighter | 未来的斗士 | scripted |
+| 2 | DBF_134573 | Hostile Haggler | 恶意砍价者 | scripted |
+| 2 | DBF_134593 | Patrolling Gargoyle | 巡逻石像鬼 | scripted |
+| 2 | DBF_136123 | Young Mukla | 年轻的穆克拉 | scripted |
+| 2 | DBF_136262 | Ambitious Cannoneer | 豪壮的火炮手 | scripted |
 | 3 | BG24_500 | Amber Guardian | 琥珀卫士 | scripted |
 | 3 | BG25_010 | Handless Forsaken | 断手被遗忘者 | scripted |
+| 3 | BG25_032 | Peggy Sturdybone | 佩吉·斯特迪伯 | scripted |
 | 3 | BG26_147 | Accord-o-Tron | 手风琴机器人 | scripted |
+| 3 | BG26_160 | Prickly Piper | 刺头吹笛人 | scripted |
 | 3 | BG26_524 | Malchezaar, Prince of Dance | 舞蹈王子玛克扎尔 | scripted |
 | 3 | BG27_000 | Iron Groundskeeper | 钢铁场地管理员 | scripted |
 | 3 | BG27_005 | Timecap'n Hooktail | 时空船长钩尾 | scripted |
@@ -90,40 +91,40 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | 3 | BG28_303 | Disguised Graverobber | 变装盗墓贼 | scripted |
 | 3 | BG28_309 | Mummifier | 木乃伊工匠 | scripted |
 | 3 | BG28_582 | Mangled Bandit | 重伤的强盗 | scripted |
-| 3 | BG29_816 | Roaring Recruiter | 咆哮募兵龙 | scripted |
 | 3 | BG30_123 | Fearless Foodie | 无畏的食客 | scripted |
-| 3 | BG30_125 | Cadaver Caretaker | 遗骸看管者 | scripted |
-| 3 | BG31_326 | Gem Rat | 健身搏猪 | scripted |
-| 3 | BG31_327 | Thorned Trailblazer | 刺棘开拓者 | scripted |
-| 3 | BG32_860 | Shoalfin Mystic | 浅鳍秘法师 | scripted |
-| 3 | BG33_155 | Devout Hellcaller | 虔诚的萨特唤魔者 | scripted |
-| 3 | BG33_830 | Azsharan Cutlassier | 艾萨拉的刀客 | scripted |
+| 3 | BG31_300 | Reverber Drake | 混响幼龙 | scripted |
+| 3 | BG32_235 | Surfing Sylvar | 冲浪的希尔梵 | scripted |
+| 3 | BG32_237 | Intrepid Botanist | 新锐植物学家 | scripted |
 | 3 | BG33_924 | Blue Whelp | 蓝色雏龙 | scripted |
-| 3 | BG34_170 | Auto Accelerator | 自动加速机 | scripted |
-| 3 | BG34_405 | Relentless Deflector | 铁血防御机 | scripted |
-| 3 | BG34_684 | Trench Fighter | 堑壕斗士 | scripted |
 | 3 | BG34_856 | Waveling | 幼体水波 | scripted |
-| 3 | BG36_101 | Unwilling Slacker | 强制躺平怪 | scripted |
-| 3 | BG36_108 | Vicious Mindslasher | 残忍的精神鞭笞者 | scripted |
-| 3 | BG36_112 | Fetid Corroder | 恶臭侵蚀怪 | scripted |
 | 3 | BG36_113 | Drifting Sacrifice | 飘荡祭品 | scripted |
-| 3 | BG36_202 | Tasty Lobster | 美味龙虾 | scripted |
-| 3 | BG36_207 | Wolf Pup | 狼宝宝 | scripted |
-| 3 | BG36_240 | Hired Mount | 受雇坐骑 | scripted |
 | 3 | BG36_311 | Abyssal Envoy | 深渊使者 | scripted |
-| 3 | BG36_330 | Sly Infiltrator | 狡猾的渗透者 | scripted |
-| 3 | BG36_346 | Fruit Vendor | 水果商贩 | scripted |
-| 3 | BG36_360t6 | Dark Paradox | 黑暗悖论体 | scripted |
-| 3 | BG36_369 | Greedy Conniver | 贪婪的诈骗犯 | scripted |
 | 3 | BG36_521 | Locked-up Mutineer | 铐住的哗变者 | scripted |
 | 3 | BG36_730 | Trapped Clapper | 受困的钟舌恶魔 | scripted |
 | 3 | BG36_763 | Treasure Parrot | 财宝鹦鹉 | scripted |
-| 3 | BG36_854 | Rescue Bot | 救援机器人 | scripted |
+| 3 | BGS_071 | Deflect-o-Bot | 偏折机器人 | scripted |
+| 3 | BGS_078 | Monstrous Macaw | 巨大的金刚鹦鹉 | scripted |
 | 3 | BGS_126 | Wildfire Elemental | 野火元素 | scripted |
 | 3 | BGS_131 | Deadly Spore | 致命的孢子 | keyword-only |
-| 3 | BG_BOT_911 | Annoy-o-Module | 吵吵模组 | keyword-only |
 | 3 | BG_DEEP_015 | Prosthetic Hand | 义肢假手 | scripted |
+| 3 | DBF_134527 | Imp-erial | 小鬼大帝 | scripted |
+| 3 | DBF_134541 | Tsunami Surfer | 海啸冲浪者 | scripted |
+| 3 | DBF_134547 | Prototype Builder | 原型构筑机 | scripted |
+| 3 | DBF_134585 | Tenacious Thorn-witch | 顽强的棘刺女巫 | scripted |
+| 3 | DBF_134595 | Crypt Crawler | 地穴爬行者 | scripted |
+| 3 | DBF_134611 | Erupting Eyestalk | 迸裂眼柄 | scripted |
+| 3 | DBF_135242 | Graveyard Skulker | 墓地潜伏者 | scripted |
+| 3 | DBF_135473 | Greymist Infiltrator | 灰雾渗透者 | scripted |
+| 3 | DBF_135479 | Squirky | 滑滑 | scripted |
+| 3 | DBF_135699 | Bot Launcher | 机器人发射机 | scripted |
+| 3 | DBF_135705 | Ruthless Pursuer | 无情的追猎者 | scripted |
+| 3 | DBF_135874 | Driftaway Djinni | 飘荡灯神 | scripted |
+| 3 | DBF_135981 | Faceless Necromancer | 无面通灵师 | scripted |
+| 3 | DBF_136108 | Great Wolf Cub | 巨狼幼崽 | scripted |
+| 3 | DBF_136125 | Flying Monkey | 飞猴 | scripted |
+| 3 | DBF_136344 | Sickly Ooze | 粘稠软泥怪 | scripted |
 | 4 | BG20_104 | Bonker | 狂棍野猪人 | scripted |
+| 4 | BG23_016 | Reef Explorer | 海礁探险者 | scripted |
 | 4 | BG24_018 | Tortollan Blue Shell | 蓝壳始祖龟 | scripted |
 | 4 | BG25_016 | Sin'dorei Straight Shot | 辛多雷直射手 | scripted |
 | 4 | BG26_137 | Bream Counter | 裁脍鱼人 | scripted |
@@ -133,140 +134,133 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | 4 | BG26_814 | Lovesick Balladist | 苦情民谣歌手 | scripted |
 | 4 | BG26_817 | Blade Collector | 刀剑收藏家 | scripted |
 | 4 | BG28_583 | Geomagus Roogug | 地卜大师鲁古格 | scripted |
+| 4 | BG29_503 | Clunker Junker | 废铁残械 | scripted |
 | 4 | BG29_813 | Persistent Poet | 执念诗心龙 | scripted |
-| 4 | BG31_812 | Ichoron the Protector | 守护者艾库隆 | scripted |
+| 4 | BG32_172 | Auto Assembler | 自动装配机 | scripted |
+| 4 | BG32_332 | Apprentice of Sefin | 鳛芙的学徒 | scripted |
 | 4 | BG32_336 | Gormling Gourmet | 戈姆蛴食客 | scripted |
 | 4 | BG32_340 | Maw Caster | 噬渊施法者 | scripted |
-| 4 | BG32_341 | Humon'gozz | 胡蒙格斯 | scripted |
 | 4 | BG32_873 | Ashen Corruptor | 灰烬腐蚀者 | scripted |
-| 4 | BG32_880 | Friendly Geist | 友善的恶鬼 | scripted |
+| 4 | BG32_891 | Shadowdancer | 影舞者 | scripted |
+| 4 | BG33_809 | Divine Sparkbot | 神圣火花机器人 | scripted |
 | 4 | BG33_822 | Bigwig Bandit | 顶尖大盗 | scripted |
-| 4 | BG34_171 | Conveyor Construct | 转运构筑机 | scripted |
 | 4 | BG34_500 | Flaming Enforcer | 魔焰执行者 | scripted |
 | 4 | BG34_604 | Heroic Underdog | 英勇的逆袭者 | scripted |
-| 4 | BG34_682 | Razorfen Flapper | 剃刀沼泽舞扇者 | scripted |
 | 4 | BG34_690 | Plaguerunner | 疫病行尸 | scripted |
 | 4 | BG34_865 | En-Djinn Blazer | 爆焰灯神 | scripted |
+| 4 | BG35_143 | Deepwater Chieftain | 深水酋长 | scripted |
 | 4 | BG35_341 | Enchanted Sentinel | 附魔哨卫 | scripted |
-| 4 | BG35_881 | Leyline Surfacer | 魔网浮灵 | scripted |
+| 4 | BG35_433 | Redtusk Thornraiser | 赤牙荆棘培育师 | scripted |
 | 4 | BG36_106 | Cutthroat K'Thir | 克熙尔割喉者 | scripted |
-| 4 | BG36_114 | Parasitic Fleshling | 寄生血肉兽幼崽 | scripted |
-| 4 | BG36_115 | Nightmare Corroder | 梦魇侵蚀怪 | scripted |
-| 4 | BG36_180 | Living Prison | 活体监牢 | scripted |
-| 4 | BG36_181 | Air Baller | 空气投球手 | scripted |
 | 4 | BG36_204 | Headhunter Gryphon | 猎头狮鹫 | scripted |
-| 4 | BG36_206 | Snarky Shark | 尖利的鲨鱼 | scripted |
-| 4 | BG36_210 | Hoarding Hyena | 囤食土狼 | scripted |
-| 4 | BG36_211 | Cage Gnawer | 啮笼鼠 | scripted |
-| 4 | BG36_242 | Bronze Timewalker | 青铜时光行者 | scripted |
-| 4 | BG36_243 | Sky-hatch Runaway | 天诞逃生飞龙 | scripted |
 | 4 | BG36_245 | Runic Arcanist | 符文奥术师 | scripted |
 | 4 | BG36_308 | Faceless Operative | 无面行动者 | scripted |
 | 4 | BG36_312 | Mindbending Recruiter | 摧心招募者 | scripted |
-| 4 | BG36_331 | Bramble Tunneler | 棘刺挖掘工 | scripted |
-| 4 | BG36_332 | Snare Trapper | 圈套陷阱师 | scripted |
-| 4 | BG36_360t5 | Dark Paradox | 黑暗悖论体 | scripted |
-| 4 | BG36_362 | Sacrificial Wrathguard | 牺牲的愤怒卫士 | scripted |
-| 4 | BG36_372 | Holy Vanguard | 神圣先锋 | scripted |
-| 4 | BG36_503 | Soulkeeping Jailer | 缚魂狱卒 | scripted |
-| 4 | BG36_506 | Drone Duplicator | 复映无人机 | scripted |
-| 4 | BG36_511 | Dead Bellringer | 丧钟死灵 | scripted |
-| 4 | BG36_524 | Maritime Extortionist | 海上勒索师 | scripted |
 | 4 | BG36_620 | Boom-in-a-Box | 砰砰箱 | scripted |
-| 4 | BG36_701 | Kelp Keeper | 海藻护卫 | scripted |
-| 4 | BG36_703 | Twilight Tidehunter | 暮光猎潮者 | scripted |
 | 4 | BG36_731 | Imp-lusionist | 鬼影幻术师 | scripted |
-| 4 | BG36_764 | Gearfin | 机鳍鱼人 | scripted |
-| 4 | BG36_853 | Glambot | 炫彩机器人 | scripted |
-| 4 | BGS_116 | Refreshing Anomaly | 刷新畸体 | scripted |
+| 4 | BG36_854 | Rescue Bot | 救援机器人 | scripted |
 | 4 | BGS_123 | Tavern Tempest | 酒馆旋风 | scripted |
-| 5 | BG21_004 | Insatiable Ur'zul | 贪食的乌祖尔 | scripted |
+| 4 | DBF_134525 | Pain Promoter | 痛苦汇集者 | scripted |
+| 4 | DBF_134535 | Twilight Traverser | 暮光截击飞龙 | scripted |
+| 4 | DBF_134543 | Effusive Dancer | 热火舞者 | scripted |
+| 4 | DBF_134549 | Hammer Hero | 硬锤英雄 | scripted |
+| 4 | DBF_134587 | Brutal Bristlethorn | 残暴的刺棘野猪人 | scripted |
+| 4 | DBF_134589 | Saronite Colossus | 萨隆邪铁巨怪 | scripted |
+| 4 | DBF_134613 | Underrot Infestor | 孢林感染者 | scripted |
+| 4 | DBF_134619 | Vindictive Preacher | 复仇的布道者 | scripted |
+| 4 | DBF_135238 | Scaretaker | 惊悚管理员 | scripted |
+| 4 | DBF_135611 | Timeless Mount | 越时坐骑 | scripted |
+| 4 | DBF_135703 | Crooked Banker | 违规的银行职员 | scripted |
+| 4 | DBF_135872 | Crafty Cookfire | 整蛊灶火 | scripted |
+| 4 | DBF_135940 | Ambitious Recruit | 豪壮的新兵 | scripted |
+| 4 | DBF_136053 | Temple Keeper | 神殿守卫 | scripted |
+| 4 | DBF_136106 | Cunning Chameleon | 狡诈的变色龙 | scripted |
+| 4 | DBF_136127 | Great Direwolf | 巨硕恐狼 | scripted |
+| 4 | DBF_136214 | U'cha the Mighty | 强大的尤尔查 | scripted |
+| 4 | DBF_136591 | Ossifier | 化骨亡灵 | scripted |
 | 5 | BG23_318 | Leeroy the Reckless | 莽神火车王 | scripted |
-| 5 | BG25_009 | Eternal Summoner | 永恒召唤者 | scripted |
+| 5 | BG24_003 | Nether Drake | 虚空幼龙 | scripted |
 | 5 | BG25_354 | Titus Rivendare | 提图斯·瑞文戴尔 | scripted |
-| 5 | BG26_523 | Tichondrius | 提克迪奥斯 | scripted |
+| 5 | BG26_148 | Scrap Scraper | 报废废铁回收机 | scripted |
+| 5 | BG26_867 | Three Lil' Quilboar | 三只小野猪 | scripted |
 | 5 | BG26_ICC_901 | Drakkari Enchanter | 达卡莱附魔师 | scripted |
 | 5 | BG28_550 | Rodeo Performer | 竞技表演者 | scripted |
-| 5 | BG28_633 | Felboar | 邪能野猪人 | scripted |
+| 5 | BG28_595 | Ignition Specialist | 生火专家 | scripted |
 | 5 | BG28_707 | Living Azerite | 活化艾泽里特 | scripted |
-| 5 | BG28_741 | Charging Czarina | 蓄能女沙皇 | scripted |
-| 5 | BG30_121 | Hot-Air Surveyor | 热气球测绘员 | scripted |
+| 5 | BG30_124 | Thundering Abomination | 雷鸣憎恶 | scripted |
 | 5 | BG31_148 | Hackerfin | 黑客鱼人 | scripted |
-| 5 | BG31_809 | Turquoise Skitterer | 绿松石飞掠虫 | scripted |
-| 5 | BG32_111 | Nightmare Par-tea Guest | 梦魇茶客 | scripted |
-| 5 | BG32_231 | Elite Navigator | 精英导航员 | scripted |
-| 5 | BG32_324 | Drustfallen Butcher | 德鲁斯特堕落屠夫 | scripted |
+| 5 | BG31_301 | Efficient Engineer | 高效机师 | scripted |
 | 5 | BG32_820 | Firescale Hoarder | 火鳞囤积者 | scripted |
-| 5 | BG32_821 | Felfire Conjurer | 邪火咒龙 | scripted |
-| 5 | BG33_318 | Bile Spitter | 怒胆喷毒鱼人 | scripted |
+| 5 | BG32_892 | Dream Inquisitor | 梦境审判官 | scripted |
 | 5 | BG33_821 | Shipwrecked Rascal | 船难海贼 | scripted |
 | 5 | BG33_825 | Proud Privateer | 骄傲的私掠者 | scripted |
-| 5 | BG33_828 | Ship Master Eudora | 舰长尤朵拉 | scripted |
 | 5 | BG33_883 | Razorfen Vineweaver | 剃刀沼泽织藤者 | scripted |
 | 5 | BG33_885 | Sanguine Refiner | 鲜血精研者 | scripted |
+| 5 | BG33_888 | Hog Watcher | 护猪牧人 | scripted |
 | 5 | BG34_142 | Costume Enthusiast | 狂热变装鱼人 | scripted |
-| 5 | BG34_403 | Eternal Tycoon | 永恒大亨 | scripted |
+| 5 | BG34_175 | Junk Jouster | 废铁枪骑士 | scripted |
 | 5 | BG34_633 | Draconic Warden | 龙族看护员 | scripted |
+| 5 | BG34_694 | Wintergrasp Ghoul | 冬拥食尸鬼 | scripted |
 | 5 | BG34_858 | Air Revenant | 空气亡魂 | scripted |
-| 5 | BG35_123 | Cataclysmic Harbinger | 灾变先锋 | scripted |
+| 5 | BG35_152 | Void Pup Trainer | 虚空幼犬训练师 | scripted |
 | 5 | BG35_602 | Lurking Leviathan | 深潜巨兽 | scripted |
 | 5 | BG35_604 | Sewer Lord | 下水道老鼠头目 | scripted |
-| 5 | BG35_882 | Firelands Fugitive | 火焰之地的逸火 | scripted |
 | 5 | BG36_097 | Mindbender Ghur'sha | 蛊心魔古厄夏 | scripted |
-| 5 | BG36_102 | De-volition-ist | 心灵爆破专家 | scripted |
-| 5 | BG36_103 | N'raqi Sapper | 恩拉其工兵 | scripted |
-| 5 | BG36_300 | N'raqi Frostcaller | 恩拉其唤冰者 | scripted |
-| 5 | BG36_318 | Faceless Converter | 无面转化者 | scripted |
-| 5 | BG36_320 | Mysterious K'Thir | 神秘的克熙尔 | scripted |
-| 5 | BG36_360t4 | Dark Paradox | 黑暗悖论体 | scripted |
-| 5 | BG36_364 | Hopebringer | 希望信使 | scripted |
-| 5 | BG36_366 | Resourceful Robot | 机智的机器人 | scripted |
-| 5 | BG36_514 | Barrier Banshee | 障蔽女妖 | scripted |
-| 5 | BG36_523 | Enterprising Escapee | 上进的逃兵 | scripted |
-| 5 | BG36_621 | Deft Deserter | 灵巧的逃亡者 | scripted |
-| 5 | BG36_700 | Sewer Escapee | 下水道逃生鱼人 | scripted |
 | 5 | BG36_704 | Shamanic Tidecaller | 萨满招潮者 | scripted |
 | 5 | BG36_762 | Devilish Distractor | 恶魔干扰者 | scripted |
-| 5 | BG36_848 | Lichling Hoarder | 小巫妖囤积者 | scripted |
-| 5 | BG36_851 | Spark Snapper | 火花破坏机 | scripted |
 | 5 | BGFYM_005 | Harbinger Aph'lass | 预言者阿菲拉斯 | scripted |
 | 5 | BGS_008 | Ghastcoiler | 阴森巨蟒 | scripted |
-| 5 | BGS_018 | Goldrinn, the Great Wolf | 巨狼戈德林 | scripted |
+| 5 | BGS_012 | Kangor's Apprentice | 坎格尔的学徒 | scripted |
 | 5 | BGS_020 | Primalfin Lookout | 蛮鱼斥候 | scripted |
 | 5 | BGS_041 | Kalecgos, Arcane Aspect | 奥术守护者卡雷苟斯 | scripted |
+| 5 | BGS_121 | Gentle Djinni | 温和的灯神 | scripted |
 | 5 | BG_LOE_077 | Brann Bronzebeard | 布莱恩·铜须 | scripted |
+| 5 | DBF_134523 | Nonchalant Napper | 散漫的睡魔 | scripted |
+| 5 | DBF_134537 | Thunder Knight | 雷霆骑士 | scripted |
+| 5 | DBF_134555 | Gorloc Gardener | 鳄鱼人园丁 | scripted |
+| 5 | DBF_134557 | Bloodfin Scholar | 血鳍智者 | scripted |
+| 5 | DBF_134577 | Freedom Fighter | 自由斗士 | scripted |
+| 5 | DBF_134579 | Voidtouched Geopriestess | 虚触大地祭司 | scripted |
+| 5 | DBF_134581 | Dauntless Adventurer | 无畏的冒险者 | scripted |
+| 5 | DBF_134609 | Tainted Tormentor | 污秽拷问者 | scripted |
+| 5 | DBF_134615 | Shambling Shadowfiend | 蹒跚的暗影魔 | scripted |
+| 5 | DBF_135215 | Wave Watcher | 观潮元素 | scripted |
+| 5 | DBF_135914 | Shackled Shade | 被缚的影魔 | scripted |
+| 5 | DBF_135916 | Defense Mechanism | 防御机械体 | scripted |
+| 5 | DBF_135985 | Ominous Ooze | 噩兆软泥怪 | scripted |
+| 5 | DBF_136110 | Ribbiting Magician | 蛙鸣魔法师 | scripted |
+| 5 | DBF_136112 | Loti, Devilsaur Form | 罗缇，魔暴龙形态 | scripted |
+| 5 | DBF_136346 | Eclectic Musician | 多面乐师 | scripted |
+| 6 | BG22_402 | Mantid Queen | 螳螂妖女皇 | scripted |
 | 6 | BG22_403 | Young Murk-Eye | 小瞎眼 | scripted |
 | 6 | BG23_017 | Sanguine Champion | 鲜血勇士 | scripted |
-| 6 | BG26_152 | Utility Drone | 多面辅助无人机 | scripted |
-| 6 | BG26_175 | Elemental of Surprise | 惊喜元素 | scripted |
 | 6 | BG26_354 | Choral Mrrrglr | 合唱鱼人 | scripted |
-| 6 | BG31_323 | Turbo Hogrider | 极速野猪骑士 | scripted |
-| 6 | BG31_810 | Ultraviolet Ascendant | 极紫外升腾者 | scripted |
+| 6 | BG26_523 | Tichondrius | 提克迪奥斯 | scripted |
+| 6 | BG30_129 | Catacomb Crasher | 古墓捣蛋鬼 | scripted |
 | 6 | BG31_835 | Deathly Striker | 致命打击者 | scripted |
+| 6 | BG31_871 | Batty Terrorguard | 狂蝠恐惧卫士 | scripted |
+| 6 | BG32_821 | Felfire Conjurer | 邪火咒龙 | scripted |
+| 6 | BG32_822 | Fire-forged Evoker | 火铸唤魔师 | scripted |
 | 6 | BG33_823 | Sky Admiral Rogers | 空军上将罗杰斯 | scripted |
-| 6 | BG33_891 | Magicfin Mycologist | 魔鳍真菌学家 | scripted |
+| 6 | BG33_826 | Wizened Captain | 老迈的船长 | scripted |
+| 6 | BG33_884 | Bloodsnout Warlord | 血吻督军 | scripted |
+| 6 | BG33_893 | Primitive Painter | 原始鱼人画家 | scripted |
 | 6 | BG34_692 | Forsaken Weaver | 被遗忘者纺织工 | scripted |
 | 6 | BG35_155 | Twisted Wrathguard | 扭曲的愤怒卫士 | scripted |
-| 6 | BG35_342 | Falling Sky Golem | 坠落的飞天魔像 | scripted |
+| 6 | BG35_431 | Earthsong Shaman | 大地之歌萨满祭司 | scripted |
 | 6 | BG35_883 | Balinda Stonehearth | 巴琳达·斯通赫尔斯 | scripted |
-| 6 | BG36_104 | Dark Puppeteer | 黑暗傀儡师 | scripted |
 | 6 | BG36_109 | The Shadow of Doubt | 疑之影 | scripted |
-| 6 | BG36_208 | Deathstrider | 逐亡陆行鸟 | scripted |
-| 6 | BG36_209 | Ravaging Scorpid | 暴虐巨蝎 | scripted |
-| 6 | BG36_241 | Crimson Vindicator | 赤红守备巨龙 | scripted |
-| 6 | BG36_341 | Veteran Brigand | 老牌恶匪 | scripted |
-| 6 | BG36_343 | Silent Deliverer | 安静的投递员 | scripted |
 | 6 | BG36_344 | Hooktusk, Master Marauder | 掠夺大师钩牙 | scripted |
 | 6 | BG36_352 | Unbound Tempest | 无羁雷暴 | scripted |
-| 6 | BG36_356 | Tyrael | 泰瑞尔 | scripted |
-| 6 | BG36_360t9 | Dark Paradox | 黑暗悖论体 | scripted |
-| 6 | BG36_367 | Auto Reveille | 自动起床号 | scripted |
-| 6 | BG36_370 | Victorious Geomant | 得胜的地卜术师 | scripted |
-| 6 | BG36_515 | Snazzy Phantom | 时尚魅影 | scripted |
 | 6 | BG36_640 | Gatekeeper Amalgam | 守门融合怪 | scripted |
-| 6 | BG36_733 | Eredar Escapist | 艾瑞达逃脱大师 | scripted |
-| 6 | BG36_849 | Heroic Broodmother | 英勇的巢母 | scripted |
-| 6 | BGS_040 | Nadina the Red | 红衣纳迪娜 | scripted |
+| 6 | BGS_018 | Goldrinn, the Great Wolf | 巨狼戈德林 | scripted |
+| 6 | DBF_134533 | Scaled Sovereign | 鳞甲龙君 | scripted |
+| 6 | DBF_134539 | Land Upheaver | 裂地元素 | scripted |
+| 6 | DBF_135013 | Surging Sanctifier | 电涌圣洁庇护机 | scripted |
+| 6 | DBF_135023 | Light Generator | 明光生成机 | scripted |
+| 6 | DBF_135876 | Desert Duelist | 沙漠决斗者 | scripted |
+| 6 | DBF_135977 | Merciless Warden | 无情的看守 | scripted |
+| 6 | DBF_136129 | Elder Moonbeast | 年迈的枭兽 | scripted |
 
 ## Heroes
 
@@ -406,8 +400,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG28_571 | Hasty Excavation | 拼命发掘 | tier 2 | 3 |
 | BG28_573 | Upper Hand | 优势压制 | tier 5 | 3 |
 | BG28_601 | Cloning Conch | 克隆螺号 | tier 4 | 4 |
-| BG28_603 | Boon of Beetles | 甲虫恩泽 | tier 4 | 1 |
-| BG28_604 | Butchering | 宰割 | tier 5 | 3 |
 | BG28_607 | Corrupted Cupcakes | 腐化糕点 | tier 5 | 4 |
 | BG28_698 | Gem Confiscation | 查抄宝石 | tier 4 | 1 |
 | BG28_800 | Careful Investment | 慎重投资 | tier 3 | 1 |
@@ -428,12 +420,9 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG28_GIL_836 | Hired Headhunter | 猎头招聘 | tier 5 | 3 |
 | BG30_804 | Robust Evolution | 稳健异变 | tier 3 | 1 |
 | BG31_819 | Temperature Shift | 寒热骤变 | tier 4 | 4 |
-| BG31_880 | Alliance Flag | 联盟旗帜 | tier 1 | 1 |
 | BG31_881 | Time Management | 时间管理 | tier 3 | 4 |
 | BG31_886 | Forest's Bounty | 森林秘宝 | tier 5 | 2 |
 | BG31_889 | Sharing is Caring | 分享关爱 | tier 7 | 2 |
-| BG31_890 | Boundless Potential | 无限潜力 | tier 4 | 3 |
-| BG31_892 | Fandral's Fortune | 范达尔的佑护 | tier 6 | 3 |
 | BG31_896 | Hallowed Ritual | 降圣仪式 | tier 7 | 5 |
 | BG32_337 | Seafood Stew | 海鲜乱炖 | tier 3 | 2 |
 | BG33_101 | A New Sprout | 新生幼苗 | tier 1 | 3 |
@@ -445,20 +434,25 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_272 | Menagerie Tableware | 展馆餐具 | tier 7 | 4 |
 | BG34_330 | Search Through Time | 搜寻时光 | tier 2 | 2 |
 | BG34_444 | Easterly Winds | 乘借东风 | tier 4 | 1 |
-| BG34_689 | Blood Gem Barrage | 鲜血宝石弹幕 | tier 4 | 1 |
 | BG34_888 | Tomb Turning | 惊扰墓穴 | tier 4 | 2 |
 | BG34_889 | Brood of Nozdormu | 诺兹多姆的子嗣 | tier 5 | 2 |
 | BG34_990 | Wave of Gold | 黄金狂潮 | tier 5 | 2 |
 | BG35_912 | Eonar's Favor | 艾欧娜尔的眷顾 | tier 4 | 2 |
 | BG35_951 | Might of Stormwind | 暴风城之力 | tier 2 | 2 |
-| BG36_246 | Mighty Dragonbreath | 威猛龙息 | tier 4 | 2 |
-| BG36_301t | Sludge Corrosion | 腐泥侵蚀 | tier 4 | 1 |
 | BG36_303 | Corrupted Coin | 腐蚀的铸币 | tier 5 | 2 |
-| BG36_371 | Energizing Chamber | 供能腔 | tier 5 | 1 |
 | BG36_624 | Repair Job | 维修作业 | tier 3 | 2 |
 | BG36_880 | Methodical Madness | 理性癫狂 | tier 4 | 3 |
 | BG36_883 | Winner's Bread | 赢家的面包 | tier 2 | 2 |
 | BG36_884 | Weapons Forge | 武器锻造 | tier 4 | 2 |
+| DBF_135222 | Invocation of Water | 水之祈咒 | tier 5 | 1 |
+| DBF_135223 | Invocation of Earth | 土之祈咒 | tier 2 | 1 |
+| DBF_135224 | Invocation of Fire | 火之祈咒 | tier 3 | 1 |
+| DBF_135225 | Invocation of Air | 气之祈咒 | tier 4 | 1 |
+| DBF_135226 | Command the Elements | 号令元素 | tier 5 | 3 |
+| DBF_135260 | Unholy Ritual | 邪恶仪式 | tier 3 | 1 |
+| DBF_136015 | Dragonstorm | 巨龙风暴 | tier 6 | 3 |
+| DBF_136070 | Tumultuous Growth | 剧烈生长 | tier 4 | 2 |
+| DBF_136104 | Goldrinn's Blessing | 戈德林的祝福 | tier 4 | 1 |
 | EBG_Spell_017 | Eyes of the Earth Mother | 大地母亲之眼 | tier 6 | 4 |
 | EBG_Spell_032 | Channel the Devourer | 祈请吞噬者 | tier 5 | 4 |
 | EBG_Spell_037 | Unmasked Identity | 身份揭晓 | tier 5 | 3 |
@@ -468,12 +462,10 @@ Registry presence is coverage, not proof of game-rule accuracy.
 
 | Card ID | Name | 中文名 | Tier/size | Cost |
 | --- | --- | --- | --- | ---: |
-| BG30_MagicItem_301 | Eternal Portrait | 永恒肖像 | lesser | 6 |
 | BG30_MagicItem_310 | Rivendare Portrait | 瑞文戴尔肖像 | greater | 3 |
 | BG30_MagicItem_403 | Ironforge Anvil | 铁炉堡锻砧 | greater | 1 |
-| BG30_MagicItem_406 | Butcher's Sickle | 屠夫钩镰 | greater | 1 |
 | BG30_MagicItem_410 | Quilligraphy Set | 鬃尖笔墨套装 | lesser | 0 |
-| BG30_MagicItem_411 | Hoggy Bank | 猪猪储蓄罐 | lesser | 1 |
+| BG30_MagicItem_411 | Hoggy Bank | 猪猪储蓄罐 | lesser | 0 |
 | BG30_MagicItem_416 | Token of the Old Gods | 古神信物 | lesser | 1 |
 | BG30_MagicItem_418 | Bronzebeard Portrait | 铜须肖像 | greater | 3 |
 | BG30_MagicItem_420 | Book of Medivh | 麦迪文之书 | lesser | 1 |
@@ -488,7 +480,7 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG30_MagicItem_435 | Goldenizer Supply | 点金补给 | lesser | 0 |
 | BG30_MagicItem_437 | Staff of the Scourge | 天灾之杖 | lesser | 3 |
 | BG30_MagicItem_439 | Designer Eyepatch | 新潮眼罩 | greater | 7 |
-| BG30_MagicItem_442 | Blood Golem Sticker | 鲜血魔像标签 | greater | 6 |
+| BG30_MagicItem_442 | Blood Golem Sticker | 鲜血魔像标签 | greater | 7 |
 | BG30_MagicItem_540 | Slamma Sticker | 猛猿标签 | greater | 5 |
 | BG30_MagicItem_541 | Nether Pendant | 虚空坠饰 | greater | 5 |
 | BG30_MagicItem_544 | Nomi Sticker | 诺米标签 | lesser | 0 |
@@ -504,9 +496,9 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG30_MagicItem_706 | Reflective Pendant | 映像吊坠 | lesser | 5 |
 | BG30_MagicItem_707 | Tickatus Sticker | 提克特斯标签 | lesser | 2 |
 | BG30_MagicItem_713 | Bleeding Heart | 泣血之心 | lesser | 2 |
-| BG30_MagicItem_801 | Sinstone Sticker | 罪碑标签 | greater | 3 |
+| BG30_MagicItem_801 | Sinstone Sticker | 罪碑标签 | greater | 1 |
 | BG30_MagicItem_804 | Ancient Wishbone | 古老的许愿叉骨 | lesser | 0 |
-| BG30_MagicItem_821 | Fish Portrait | 鱼的肖像 | lesser | 1 |
+| BG30_MagicItem_821 | Fish Portrait | 鱼的肖像 | lesser | 0 |
 | BG30_MagicItem_841 | Glowing Gauntlet | 辐光护手 | lesser | 0 |
 | BG30_MagicItem_847 | Goblin Wallet | 地精钱包 | lesser | 1 |
 | BG30_MagicItem_868 | Rewinder Portrait | 回溯者肖像 | lesser | 4 |
@@ -518,15 +510,14 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG30_MagicItem_900 | Dragonwing Glider | 滑翔龙翼 | lesser | 1 |
 | BG30_MagicItem_902 | Holy Mallet | 神圣重槌 | lesser | 0 |
 | BG30_MagicItem_914 | Nerglish Phrasebook | 鱼人语实用手册 | lesser | 1 |
-| BG30_MagicItem_914t | Nerglish Phrasebook | 鱼人语实用手册 | greater | 2 |
+| BG30_MagicItem_914t | Nerglish Phrasebook | 鱼人语实用手册 | greater | 0 |
 | BG30_MagicItem_924 | Booty Bay Brew | 藏宝海湾美酒 | lesser | 0 |
 | BG30_MagicItem_924t | Booty Bay Brew | 藏宝海湾美酒 | greater | 1 |
 | BG30_MagicItem_931 | Lucky Tabby | 幸运猫咪 | lesser | 0 |
 | BG30_MagicItem_942 | Mecha-Jaraxxus Sticker | 机械加拉克苏斯标签 | greater | 3 |
-| BG30_MagicItem_943 | Surveyor Portrait | 测绘员肖像 | greater | 1 |
 | BG30_MagicItem_951 | Lava Lamp | 熔岩提灯 | greater | 2 |
 | BG30_MagicItem_952 | Jarred Frostling | 瓶装冰灵 | greater | 0 |
-| BG30_MagicItem_962 | Training Certificate | 参训证书 | lesser | 4 |
+| BG30_MagicItem_962 | Training Certificate | 参训证书 | lesser | 5 |
 | BG30_MagicItem_973 | Minion Bait | 随从诱饵 | lesser | 0 |
 | BG30_MagicItem_981 | The Eye of Dalaran | 达拉然之眼 | lesser | 2 |
 | BG30_MagicItem_988 | Great Boar Sticker | 野猪之神标签 | lesser | 0 |
@@ -545,15 +536,14 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG32_MagicItem_270t | Wicked Tome | 邪恶魔典 | greater | 5 |
 | BG32_MagicItem_271 | Ornate Clock | 华丽的时钟 | lesser | 0 |
 | BG32_MagicItem_276 | Enigmatic Headstone | 神秘墓碑 | lesser | 0 |
-| BG32_MagicItem_278 | Reusable Batteries | 复用电池 | lesser | 1 |
-| BG32_MagicItem_283 | Czarina Portrait | 女沙皇肖像 | greater | 0 |
-| BG32_MagicItem_284 | Aggem Sticker | 阿格姆标签 | greater | 2 |
+| BG32_MagicItem_278 | Reusable Batteries | 复用电池 | lesser | 0 |
+| BG32_MagicItem_284 | Aggem Sticker | 阿格姆标签 | greater | 0 |
 | BG32_MagicItem_301 | Bassgill Portrait | 低音提琴鱼人肖像 | greater | 1 |
 | BG32_MagicItem_306 | Herald Sticker | 先锋标签 | greater | 3 |
 | BG32_MagicItem_350 | Splinter of Aurum | 黄金残片 | lesser | 2 |
 | BG32_MagicItem_360 | Baleful Incense | 怨毒熏香 | lesser | 3 |
 | BG32_MagicItem_361 | Portable Factory | 口袋工厂 | lesser | 5 |
-| BG32_MagicItem_361t | Portable Factory | 口袋工厂 | greater | 2 |
+| BG32_MagicItem_361t | Portable Factory | 口袋工厂 | greater | 1 |
 | BG32_MagicItem_362t | Innkeeper's Hearth | 旅店老板的炉火 | greater | 0 |
 | BG32_MagicItem_363 | Faerie Dragon Scale | 精灵龙鳞 | greater | 4 |
 | BG32_MagicItem_364 | Poet Portrait | 诗心龙肖像 | greater | 4 |
@@ -564,17 +554,15 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG32_MagicItem_428 | Worn Treasure Map | 磨损的藏宝图 | lesser | 0 |
 | BG32_MagicItem_801t | Heart of the Forest | 森林之心 | greater | 3 |
 | BG32_MagicItem_807 | Curator Sticker | 馆长标签 | greater | 4 |
-| BG32_MagicItem_808 | Bloodbound Earrings | 血缚耳环 | lesser | 2 |
+| BG32_MagicItem_808 | Bloodbound Earrings | 血缚耳环 | lesser | 3 |
 | BG32_MagicItem_808t | Bloodbound Earrings | 血缚耳环 | greater | 6 |
 | BG32_MagicItem_817 | Rendle Sticker | 伦德尔标签 | lesser | 0 |
 | BG32_MagicItem_821 | Pilgrimp Sticker | 朝圣小鬼标签 | lesser | 3 |
 | BG32_MagicItem_822 | Bazaar Sticker | 集市标签 | lesser | 2 |
 | BG32_MagicItem_831 | Sellemental Portrait | 商贩元素肖像 | lesser | 3 |
 | BG32_MagicItem_858 | Explorer's Binoculars | 探险者的望远镜 | lesser | 0 |
-| BG32_MagicItem_860 | Beetle Band | 甲虫之戒 | lesser | 0 |
-| BG32_MagicItem_860t | Beetle Band | 甲虫之戒 | greater | 4 |
 | BG32_MagicItem_888 | Recycling Sticker | 回收标签 | greater | 3 |
-| BG32_MagicItem_892 | Vibrant Bubble | 鲜活气泡 | lesser | 3 |
+| BG32_MagicItem_892 | Vibrant Bubble | 鲜活气泡 | lesser | 4 |
 | BG32_MagicItem_893 | Bluegill Flippers | 蓝鳃脚蹼 | lesser | 2 |
 | BG32_MagicItem_901 | Gold-plated Compass | 镀金罗盘 | greater | 0 |
 | BG32_MagicItem_925 | Hackerfin Portrait | 黑客鱼人肖像 | greater | 6 |
@@ -582,14 +570,14 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG32_MagicItem_951 | Gold Pendant | 黄金吊坠 | lesser | 1 |
 | BG32_MagicItem_957 | Grifter Portrait | 诈骗犯肖像 | lesser | 2 |
 | BG32_MagicItem_998 | Behemoth Portrait | 巨怪肖像 | greater | 0 |
-| BG35_MagicItem_150 | Cursed Crystal | 被诅咒的水晶 | lesser | 2 |
+| BG35_MagicItem_150 | Cursed Crystal | 被诅咒的水晶 | lesser | 0 |
 | BG35_MagicItem_152 | Demonic Tapestry | 恶魔挂毯 | lesser | 2 |
 | BG35_MagicItem_154 | Ur'zul Sticker | 乌祖尔标签 | greater | 0 |
 | BG35_MagicItem_156 | Flaming Portrait | 魔焰肖像 | greater | 7 |
 | BG35_MagicItem_301 | Scraper Sticker | 废铁回收机标签 | lesser | 1 |
 | BG35_MagicItem_302 | Stormcoil Sticker | 积雷标签 | lesser | 0 |
 | BG35_MagicItem_305 | Conch Portrait | 螺号肖像 | lesser | 4 |
-| BG35_MagicItem_306 | Jailer Sticker | 典狱长标签 | lesser | 2 |
+| BG35_MagicItem_306 | Jailer Sticker | 典狱长标签 | lesser | 3 |
 | BG35_MagicItem_434 | Jewelry Box | 珠宝盒 | lesser | 1 |
 | BG35_MagicItem_700 | Wildfeather Duster | 荒羽尘掸 | greater | 1 |
 | BG35_MagicItem_701 | Fang Anklet | 獠牙脚链 | greater | 3 |
@@ -597,9 +585,8 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG35_MagicItem_711 | Protective Ring | 防护戒指 | greater | 2 |
 | BG35_MagicItem_712 | Privateer Portrait | 私掠者肖像 | greater | 1 |
 | BG35_MagicItem_713 | Trusty Crowbar | 结实的撬棍 | greater | 0 |
-| BG35_MagicItem_732 | Soul Fermenter | 灵魂酵罐 | greater | 6 |
+| BG35_MagicItem_732 | Soul Fermenter | 灵魂酵罐 | greater | 7 |
 | BG35_MagicItem_733 | Jailer Sticker | 典狱长标签 | greater | 2 |
-| BG35_MagicItem_740 | Sky Golem Portrait | 飞天魔像肖像 | greater | 3 |
 | BG35_MagicItem_741 | Beatboxer Portrait | B-Box拳手肖像 | greater | 7 |
 | BG35_MagicItem_742 | Accord-o-Tron Portrait | 手风琴机器人肖像 | greater | 3 |
 | BG35_MagicItem_743 | Electrode Attractor | 电极吸附器 | greater | 1 |
@@ -633,7 +620,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG35_MagicItem_931 | Transcribing Typewriter | 转录打字机 | lesser | 1 |
 | BG35_MagicItem_931t | Transcribing Typewriter | 转录打字机 | greater | 4 |
 | BG36_MagicItem_200 | Herding Horn | 牧人号角 | lesser | 4 |
-| BG36_MagicItem_201 | Lionfish Portrait | 狮子鱼肖像 | lesser | 1 |
 | BG36_MagicItem_202 | Warcry Totem | 战吼图腾 | lesser | 5 |
 | BG36_MagicItem_203 | Dragon Skull | 巨龙头骨 | lesser | 2 |
 | BG36_MagicItem_204 | Plaguerunner Portrait | 疫病行尸肖像 | greater | 2 |
@@ -644,26 +630,19 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG36_MagicItem_213 | Lightfeather Sticker | 光羽标签 | greater | 0 |
 | BG36_MagicItem_214 | Insurrectionist's Blade | 暴乱之刃 | greater | 2 |
 | BG36_MagicItem_215 | Dragon's Eye | 巨龙之眼 | greater | 4 |
-| BG36_MagicItem_216 | Eternal Portrait | 永恒肖像 | greater | 5 |
 | BG36_MagicItem_217 | Funeral Wreath | 葬礼花环 | greater | 3 |
 | BG36_MagicItem_220 | Glowing Crystal | 闪光水晶 | lesser | 0 |
 | BG36_MagicItem_300 | Frigid Blossom | 冰寒之花 | lesser | 0 |
 | BG36_MagicItem_301 | Lockbox Portrait | 上锁宝箱肖像 | lesser | 1 |
 | BG36_MagicItem_302 | Gold Mallet | 黄金重槌 | lesser | 2 |
 | BG36_MagicItem_302t | Gold Mallet | 黄金重槌 | greater | 2 |
-| BG36_MagicItem_303 | Glass of Perspective | 透视玻璃杯 | lesser | 3 |
-| BG36_MagicItem_303t | Glass of Perspective | 透视玻璃杯 | greater | 4 |
-| BG36_MagicItem_307 | Wand of Divination | 神圣魔杖 | lesser | 2 |
-| BG36_MagicItem_308 | Trailblazer Sticker | 开拓者标签 | greater | 5 |
+| BG36_MagicItem_307 | Wand of Divination | 神圣魔杖 | lesser | 1 |
 | BG36_MagicItem_309 | Wax Lance | 蜡油长枪 | greater | 3 |
-| BG36_MagicItem_363 | Escapee Portrait | 逃兵肖像 | greater | 7 |
 | BG36_MagicItem_370 | Maldraxxus Dagger | 玛卓克萨斯匕首 | greater | 7 |
 | BG36_MagicItem_371 | Honeycomb Ring | 蜂巢之戒 | greater | 5 |
-| BG36_MagicItem_372 | Sphere of Memory | 记忆之球 | greater | 2 |
 | BG36_MagicItem_373 | Multilayered Shield | 多层护盾 | greater | 5 |
-| BG36_MagicItem_390 | Baller Portrait | 投球手肖像 | lesser | 1 |
+| BG36_MagicItem_390 | Baller Portrait | 投球手肖像 | lesser | 0 |
 | BG36_MagicItem_400 | Corrupted Coin Portrait | 腐蚀的铸币肖像 | lesser | 3 |
-| BG36_MagicItem_402 | Mindslasher Portrait | 精神鞭笞者肖像 | lesser | 4 |
 | BG36_MagicItem_403 | Hammer of Twilight | 暮光神锤 | lesser | 2 |
 | BG36_MagicItem_403t | Hammer of Twilight | 暮光神锤 | greater | 3 |
 | BG36_MagicItem_404 | Corrupted Baton | 腐蚀的节杖 | lesser | 2 |
@@ -671,31 +650,25 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG36_MagicItem_406 | Shath'Yar Shrine | 沙斯亚尔神坛 | greater | 4 |
 | BG36_MagicItem_407 | Dragonhead Staff | 龙首法杖 | lesser | 0 |
 | BG36_MagicItem_408 | Quartermaster's Hook | 军需官的铁钩 | lesser | 0 |
-| BG36_MagicItem_409 | Ruby Tusk | 红宝石獠牙 | lesser | 0 |
+| BG36_MagicItem_409 | Ruby Tusk | 红宝石獠牙 | lesser | 1 |
 | BG36_MagicItem_410 | Soul Battery | 吸魂器 | lesser | 0 |
 | BG36_MagicItem_411 | Reinvigorating Light | 复苏之光 | lesser | 0 |
 | BG36_MagicItem_412 | Kiri's Double Eclipse | 基利的双星之蚀 | lesser | 4 |
 | BG36_MagicItem_412t2 | Kiri's Double Eclipse | 基利的双星之蚀 | greater | 4 |
-| BG36_MagicItem_414 | Weighted Gauntlet | 加重护手 | greater | 3 |
+| BG36_MagicItem_414 | Weighted Gauntlet | 加重护手 | greater | 5 |
 | BG36_MagicItem_416 | Evil Experiment | 邪恶试验 | greater | 4 |
 | BG36_MagicItem_417 | Makeshift Master | 代位神主 | greater | 3 |
 | BG36_MagicItem_418 | Tome of the Ancients | 古神秘典 | greater | 2 |
-| BG36_MagicItem_423 | Volumizer Portrait | 扩音机肖像 | lesser | 2 |
-| BG36_MagicItem_423t | Volumizer Portrait | 扩音机肖像 | greater | 1 |
 | BG36_MagicItem_424 | Rascal Sticker | 捣蛋鬼标签 | lesser | 0 |
-| BG36_MagicItem_430 | Sludge Portrait | 腐泥肖像 | greater | 7 |
-| BG36_MagicItem_450 | Snarky Portrait | 尖利肖像 | greater | 4 |
-| BG36_MagicItem_600 | Converter Portrait | 转化者肖像 | greater | 6 |
 | BG36_MagicItem_602 | Mask of Ancient Ones | 古神面具 | greater | 4 |
 | BG36_MagicItem_609 | Trickster's Sleeve | 戏法手套 | lesser | 1 |
 | BG36_MagicItem_610 | Sinister Invitation | 邪恶请柬 | greater | 4 |
 | BG36_MagicItem_611 | Tableware Portrait | 餐具肖像 | greater | 4 |
-| BG36_MagicItem_800 | Demonic Bloodletter | 魔化血刀 | lesser | 3 |
+| BG36_MagicItem_800 | Demonic Bloodletter | 魔化血刀 | lesser | 1 |
 | BG36_MagicItem_801 | Consuming Claw | 吞魔之爪 | lesser | 2 |
 | BG36_MagicItem_810 | Inductive Gyroblade | 磁感旋刃 | lesser | 0 |
 | BG36_MagicItem_810t | Inductive Gyroblade | 磁感旋刃 | greater | 2 |
 | BG36_MagicItem_811 | Defensive Shell | 防护龟壳 | lesser | 1 |
-| BG36_MagicItem_812 | Emergency Gearblade | 应急锯刃 | lesser | 0 |
 | BG36_MagicItem_820 | Flighty Portrait | 好斗的斥候肖像 | lesser | 2 |
 | BG36_MagicItem_830 | Bloodfury Shield | 血怒盾牌 | greater | 2 |
 | BG36_MagicItem_831 | Felsteel Cleaver | 魔钢战刃 | greater | 0 |
@@ -767,24 +740,14 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_007_G | Timewarped Annoy-o-Tron | 时空扭曲吵吵机器人 | tier 3 | 1 |
 | BG34_Giant_009 | Timewarped Alleycat | 时空扭曲雄斑虎 | tier 3 | 1 |
 | BG34_Giant_009_G | Timewarped Alleycat | 时空扭曲雄斑虎 | tier 3 | 1 |
-| BG34_Giant_012 | Timewarped Cyclone | 时空扭曲飓风 | tier 3 | 1 |
-| BG34_Giant_012_G | Timewarped Cyclone | 时空扭曲飓风 | tier 3 | 1 |
-| BG34_Giant_015 | Timewarped Hooktail | 时空扭曲钩尾 | tier 5 | 2 |
-| BG34_Giant_015_G | Timewarped Hooktail | 时空扭曲钩尾 | tier 5 | 2 |
 | BG34_Giant_017 | Timewarped Scourfin | 时空扭曲寻宝鱼人 | tier 3 | 1 |
 | BG34_Giant_017_G | Timewarped Scourfin | 时空扭曲寻宝鱼人 | tier 3 | 1 |
-| BG34_Giant_029 | Timewarped Dragonling | 时空扭曲龙崽 | tier 3 | 1 |
-| BG34_Giant_029_G | Timewarped Dragonling | 时空扭曲龙崽 | tier 3 | 1 |
 | BG34_Giant_032 | Timewarped Nomi | 时空扭曲诺米 | tier 5 | 2 |
 | BG34_Giant_032_G | Timewarped Nomi | 时空扭曲诺米 | tier 5 | 2 |
-| BG34_Giant_034 | Timewarped Geist | 时空扭曲恶鬼 | tier 5 | 2 |
-| BG34_Giant_034_G | Timewarped Geist | 时空扭曲恶鬼 | tier 5 | 2 |
 | BG34_Giant_038 | Timewarped Elise | 时空扭曲伊莉斯 | tier 3 | 2 |
 | BG34_Giant_038_G | Timewarped Elise | 时空扭曲伊莉斯 | tier 3 | 2 |
 | BG34_Giant_039 | Timewarped Winner | 时空扭曲大奖得主 | tier 3 | 1 |
 | BG34_Giant_039_G | Timewarped Winner | 时空扭曲大奖得主 | tier 3 | 1 |
-| BG34_Giant_040 | Timewarped Ichoron | 时空扭曲艾库隆 | tier 5 | 1 |
-| BG34_Giant_040_G | Timewarped Ichoron | 时空扭曲艾库隆 | tier 5 | 1 |
 | BG34_Giant_041 | Timewarped Greenskeeper | 时空扭曲护植绿龙 | tier 3 | 1 |
 | BG34_Giant_041_G | Timewarped Greenskeeper | 时空扭曲护植绿龙 | tier 3 | 1 |
 | BG34_Giant_042 | Timewarped Chameleon | 时空扭曲变色龙 | tier 5 | 2 |
@@ -807,10 +770,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_081_G | Timewarped Deathswarmer | 时空扭曲群居蛛魔 | tier 3 | 1 |
 | BG34_Giant_082 | Timewarped Recycler | 时空扭曲回收师 | tier 3 | 2 |
 | BG34_Giant_082_G | Timewarped Recycler | 时空扭曲回收师 | tier 3 | 2 |
-| BG34_Giant_088 | Timewarped Promo-Drake | 时空扭曲增强幼龙 | tier 5 | 2 |
-| BG34_Giant_088_G | Timewarped Promo-Drake | 时空扭曲增强幼龙 | tier 5 | 2 |
-| BG34_Giant_091 | Timewarped Red Whelp | 时空扭曲红色雏龙 | tier 3 | 1 |
-| BG34_Giant_091_G | Timewarped Red Whelp | 时空扭曲红色雏龙 | tier 3 | 1 |
 | BG34_Giant_102 | Timewarped Bonker | 时空扭曲狂棍野猪人 | tier 5 | 2 |
 | BG34_Giant_102_G | Timewarped Bonker | 时空扭曲狂棍野猪人 | tier 5 | 2 |
 | BG34_Giant_110 | Timewarped Sea Glass | 时空扭曲海玻璃 | tier 5 | 1 |
@@ -841,8 +800,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_305_G | Timewarped Geomancer | 时空扭曲地卜师 | tier 3 | 2 |
 | BG34_Giant_306 | Timewarped Jazzer | 时空扭曲爵士乐手 | tier 3 | 2 |
 | BG34_Giant_306_G | Timewarped Jazzer | 时空扭曲爵士乐手 | tier 3 | 2 |
-| BG34_Giant_309 | Timewarped Nine Frogs | 时空扭曲九蛙 | tier 5 | 1 |
-| BG34_Giant_309_G | Timewarped Nine Frogs | 时空扭曲九蛙 | tier 5 | 1 |
 | BG34_Giant_311 | Timewarped Shivarra | 时空扭曲破坏魔 | tier 5 | 2 |
 | BG34_Giant_311_G | Timewarped Shivarra | 时空扭曲破坏魔 | tier 5 | 2 |
 | BG34_Giant_313 | Timewarped Kil'jaeden | 时空扭曲基尔加丹 | tier 5 | 2 |
@@ -861,12 +818,8 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_327_G | Timewarped Peggy | 时空扭曲佩吉 | tier 5 | 2 |
 | BG34_Giant_328 | Timewarped Tide Razor | 时空扭曲海浪剃刀号 | tier 5 | 1 |
 | BG34_Giant_328_G | Timewarped Tide Razor | 时空扭曲海浪剃刀号 | tier 5 | 1 |
-| BG34_Giant_330 | Timewarped Radio Star | 时空扭曲电台明星 | tier 5 | 1 |
-| BG34_Giant_330_G | Timewarped Radio Star | 时空扭曲电台明星 | tier 5 | 1 |
 | BG34_Giant_331 | Timewarped Warghoul | 时空扭曲战争食尸鬼 | tier 5 | 1 |
 | BG34_Giant_331_G | Timewarped Warghoul | 时空扭曲战争食尸鬼 | tier 5 | 1 |
-| BG34_Giant_332 | Timewarped Embalmer | 时空扭曲入殓师 | tier 3 | 2 |
-| BG34_Giant_332_G | Timewarped Embalmer | 时空扭曲入殓师 | tier 3 | 2 |
 | BG34_Giant_333 | Timewarped Scout | 时空扭曲侦查员 | tier 5 | 1 |
 | BG34_Giant_333_G | Timewarped Scout | 时空扭曲侦查员 | tier 5 | 1 |
 | BG34_Giant_342 | Timewarped Hag | 时空扭曲魔巫 | tier 5 | 1 |
@@ -879,8 +832,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_580_G | Timewarped Ragnaros | 时空扭曲拉格纳罗斯 | tier 3 | 1 |
 | BG34_Giant_581 | Timewarped Hyena | 时空扭曲土狼 | tier 3 | 1 |
 | BG34_Giant_581_G | Timewarped Hyena | 时空扭曲土狼 | tier 3 | 1 |
-| BG34_Giant_582 | Timewarped Sporebat | 时空扭曲孢子蝠 | tier 3 | 2 |
-| BG34_Giant_582_G | Timewarped Sporebat | 时空扭曲孢子蝠 | tier 3 | 2 |
 | BG34_Giant_583 | Timewarped Devourer | 时空扭曲吞噬者 | tier 3 | 1 |
 | BG34_Giant_583_G | Timewarped Devourer | 时空扭曲吞噬者 | tier 3 | 1 |
 | BG34_Giant_584 | Timewarped Kil'rek | 时空扭曲基尔里克 | tier 3 | 1 |
@@ -905,8 +856,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_597_G | Timewarped Immortal | 时空扭曲不朽者 | tier 5 | 1 |
 | BG34_Giant_598 | Timewarped Mothership | 时空扭曲母舰 | tier 3 | 1 |
 | BG34_Giant_598_G | Timewarped Mothership | 时空扭曲母舰 | tier 3 | 1 |
-| BG34_Giant_599 | Timewarped Whirl-O-Tron | 时空扭曲飓风机甲 | tier 5 | 2 |
-| BG34_Giant_599_G | Timewarped Whirl-O-Tron | 时空扭曲飓风机甲 | tier 5 | 2 |
 | BG34_Giant_602 | Timewarped Lei | 时空扭曲的雷 | tier 3 | 2 |
 | BG34_Giant_602_G | Timewarped Lei | 时空扭曲的雷 | tier 3 | 2 |
 | BG34_Giant_604 | Timewarped Tipper | 时空扭曲小费酒客 | tier 3 | 1 |
@@ -921,14 +870,8 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_618_G | Timewarped Caretaker | 时空扭曲看管者 | tier 5 | 2 |
 | BG34_Giant_644 | Timewarped Gemsplitter | 时空扭曲宝石切分者 | tier 5 | 1 |
 | BG34_Giant_644_G | Timewarped Gemsplitter | 时空扭曲宝石切分者 | tier 5 | 1 |
-| BG34_Giant_654 | Timewarped Deadstomper | 时空扭曲暴亡龙践踏者 | tier 5 | 1 |
-| BG34_Giant_654_G | Timewarped Deadstomper | 时空扭曲暴亡龙践踏者 | tier 5 | 1 |
 | BG34_Giant_671 | Timewarped Zerus | 时空扭曲泽鲁斯 | tier 3 | 1 |
 | BG34_Giant_671_G | Timewarped Zerus | 时空扭曲泽鲁斯 | tier 3 | 1 |
-| BG34_Giant_674 | Timewarped Icky Imp | 时空扭曲粗鄙小鬼 | tier 5 | 1 |
-| BG34_Giant_674_G | Timewarped Icky Imp | 时空扭曲粗鄙小鬼 | tier 5 | 1 |
-| BG34_Giant_675 | Timewarped Stone Drake | 时空扭曲岩石幼龙 | tier 5 | 1 |
-| BG34_Giant_675_G | Timewarped Stone Drake | 时空扭曲岩石幼龙 | tier 5 | 1 |
 | BG34_Giant_676 | Timewarped Trumpeter | 时空扭曲小号手 | tier 5 | 1 |
 | BG34_Giant_676_G | Timewarped Trumpeter | 时空扭曲小号手 | tier 5 | 1 |
 | BG34_Giant_677 | Timewarped Wargear | 时空扭曲战争机兵 | tier 5 | 1 |
@@ -937,27 +880,20 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Giant_679_G | Timewarped Chimera | 时空扭曲奇美拉 | tier 3 | 1 |
 | BG34_Giant_680 | Timewarped Collector | 时空扭曲收藏家 | tier 5 | 1 |
 | BG34_Giant_680_G | Timewarped Collector | 时空扭曲收藏家 | tier 5 | 1 |
-| BG34_Giant_683 | Timewarped Lucky Egg | 时空扭曲幸运彩蛋 | tier 5 | 1 |
-| BG34_Giant_683_G | Timewarped Lucky Egg | 时空扭曲幸运彩蛋 | tier 5 | 1 |
 | BG34_Giant_684 | Timewarped Mythrax | 时空扭曲米斯拉克斯 | tier 5 | 1 |
 | BG34_Giant_684_G | Timewarped Mythrax | 时空扭曲米斯拉克斯 | tier 5 | 1 |
-| BG34_Giant_686 | Timewarped Swirler | 时空扭曲旋流 | tier 5 | 2 |
-| BG34_Giant_686_G | Timewarped Swirler | 时空扭曲旋流 | tier 5 | 2 |
-| BG34_Giant_687 | Timewarped Nest Swarmer | 时空扭曲巢穴群居虫 | tier 5 | 2 |
-| BG34_Giant_687_G | Timewarped Nest Swarmer | 时空扭曲巢穴群居虫 | tier 5 | 2 |
 | BG34_Giant_777 | Timewarped Behemoth | 时空扭曲巨怪 | tier 5 | 2 |
 | BG34_Giant_777_G | Timewarped Behemoth | 时空扭曲巨怪 | tier 5 | 2 |
 | BG34_Giant_801 | Timewarped Astrogill | 时空扭曲航天鱼人 | tier 5 | 1 |
 | BG34_Giant_801_G | Timewarped Astrogill | 时空扭曲航天鱼人 | tier 5 | 1 |
 | BG34_HeroPowerSpell_003 | Power of Al'Akir | 奥拉基尔之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_005 | Power of Elise | 伊莉斯之力 | tier 3 | 1 |
-| BG34_HeroPowerSpell_006 | Power of George | 乔治之力 | tier 3 | 2 |
+| BG34_HeroPowerSpell_006 | Power of George | 乔治之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_008 | Power of Shudderwock | 沙德沃克之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_009 | Power of Teron | 塔隆之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_010 | Power of the Lich King | 巫妖王之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_012 | Power of Zephrys | 杰弗里斯之力 | tier 3 | 1 |
-| BG34_HeroPowerSpell_015 | Power of Guff | 古夫之力 | tier 3 | 2 |
-| BG34_HeroPowerSpell_016 | Power of Flurgl | 弗洛格尔之力 | tier 3 | 2 |
+| BG34_HeroPowerSpell_015 | Power of Guff | 古夫之力 | tier 3 | 1 |
 | BG34_HeroPowerSpell_017 | Power of Sylvanas | 希尔瓦娜斯之力 | tier 3 | 1 |
 | BG34_PreMadeChamp_004 | Timewarped Jungle King | 时空扭曲丛林狮王 | tier 5 | 2 |
 | BG34_PreMadeChamp_004_G | Timewarped Jungle King | 时空扭曲丛林狮王 | tier 5 | 2 |
@@ -965,8 +901,6 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_PreMadeChamp_011_G | Timewarped Overfiend | 时空扭曲大恶魔 | tier 5 | 1 |
 | BG34_PreMadeChamp_013 | Timewarped Imp-filtrator | 时空扭曲小鬼渗透者 | tier 5 | 2 |
 | BG34_PreMadeChamp_013_G | Timewarped Imp-filtrator | 时空扭曲小鬼渗透者 | tier 5 | 2 |
-| BG34_PreMadeChamp_020 | Timewarped Duskmaw | 时空扭曲暮喉龙 | tier 5 | 2 |
-| BG34_PreMadeChamp_020_G | Timewarped Duskmaw | 时空扭曲暮喉龙 | tier 5 | 2 |
 | BG34_PreMadeChamp_022 | Timewarped Prismscale | 时空扭曲彩鳞龙 | tier 5 | 1 |
 | BG34_PreMadeChamp_022_G | Timewarped Prismscale | 时空扭曲彩鳞龙 | tier 5 | 1 |
 | BG34_PreMadeChamp_031 | Timewarped Stormcloud | 时空扭曲雷云元素 | tier 5 | 1 |
@@ -985,19 +919,13 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_PreMadeChamp_078_G | Timewarped Bandit | 时空扭曲强盗 | tier 5 | 1 |
 | BG34_PreMadeChamp_083 | Timewarped Anub'arak | 时空扭曲阿努巴拉克 | tier 5 | 2 |
 | BG34_PreMadeChamp_083_G | Timewarped Anub'arak | 时空扭曲阿努巴拉克 | tier 5 | 2 |
-| BG34_PreMadeChamp_091 | Timewarped Calligrapher | 时空扭曲书画家 | tier 5 | 1 |
-| BG34_PreMadeChamp_091_G | Timewarped Calligrapher | 时空扭曲书画家 | tier 5 | 1 |
 | BG34_PreMadeChamp_200 | Timewarped Centurion | 时空扭曲百夫长 | tier 5 | 2 |
 | BG34_PreMadeChamp_200_G | Timewarped Centurion | 时空扭曲百夫长 | tier 5 | 2 |
 | BG34_Treasure_300 | Timewarped Investment | 时空扭曲投资 | tier 3 | 1 |
 | BG34_Treasure_301 | Timewarped Beanstalk | 时空扭曲豆茎 | tier 3 | 2 |
-| BG34_Treasure_302 | Timewarped Cloning Device | 时空扭曲克隆装置 | tier 5 | 2 |
 | BG34_Treasure_606 | Timewarped Big Winner! | 时空扭曲超级赢家 | tier 3 | 2 |
 | BG34_Treasure_607 | Timewarped Trainee | 时空扭曲招募新人 | tier 3 | 1 |
-| BG34_Treasure_608 | Timewarped Ring | 时空扭曲戒指 | tier 3 | 1 |
 | BG34_Treasure_609 | Timewarped Lasso | 时空扭曲链索 | tier 3 | 1 |
-| BG34_Treasure_620 | Timewarped Apples | 时空扭曲之果 | tier 3 | 1 |
-| BG34_Treasure_625 | Timewarped Secrecy | 时空扭曲秘术 | tier 5 | 3 |
 | BG34_Treasure_900 | Timewarped Evolving Tavern | 时空扭曲酒馆异变 | tier 3 | 1 |
 | BG34_Treasure_903 | Timewarped On the House | 时空扭曲免费酬宾 | tier 5 | 2 |
 | BG34_Treasure_905 | Timewarped Rat in a Cage | 时空扭曲笼中之鼠 | tier 5 | 1 |
@@ -1009,9 +937,157 @@ Registry presence is coverage, not proof of game-rule accuracy.
 | BG34_Treasure_934 | Timewarped Armor Stash | 时空扭曲护甲储备 | tier 5 | 1 |
 | BG34_Treasure_937 | Timewarped Corpse | 时空扭曲预订遗体 | tier 5 | 1 |
 | BG34_Treasure_940 | Timewarped Chef's Choice | 时空扭曲主厨甄选 | tier 5 | 1 |
-| BG34_Treasure_951 | Timewarped Conch | 时空扭曲螺号 | tier 5 | 1 |
 | BG34_Treasure_953 | Timewarped Revelation | 时空扭曲的启示 | tier 5 | 1 |
 | BG34_Treasure_955 | Timewarped Goldenizer | 时空扭曲点金术 | tier 5 | 2 |
+| DBF_135007 | Timewarped Muscle-o-Tron | 时空扭曲健身肌器人 | tier 3 | 3 |
+| DBF_135008 | Timewarped Muscle-o-Tron | 时空扭曲健身肌器人 | tier 3 | 3 |
+| DBF_135019 | Timewarped Hardlight | 时空扭曲强光护卫 | tier 5 | 3 |
+| DBF_135020 | Timewarped Hardlight | 时空扭曲强光护卫 | tier 5 | 3 |
+| DBF_135750 | Timewarped Mecherel | 时空扭曲机鱼圣者 | tier 5 | 3 |
+| DBF_135751 | Timewarped Mecherel | 时空扭曲机鱼圣者 | tier 5 | 3 |
+| DBF_135896 | Timewarped Thunder Knight | 时空扭曲雷霆骑士 | tier 5 | 3 |
+| DBF_135897 | Timewarped Thunder Knight | 时空扭曲雷霆骑士 | tier 5 | 3 |
+| DBF_135898 | Timewarped Nether Construct | 时空扭曲虚空构造体 | tier 5 | 3 |
+| DBF_135899 | Timewarped Nether Construct | 时空扭曲虚空构造体 | tier 5 | 3 |
+| DBF_135902 | Timewarped Slinger | 时空扭曲投喂手 | tier 5 | 3 |
+| DBF_135903 | Timewarped Slinger | 时空扭曲投喂手 | tier 5 | 3 |
+| DBF_135904 | Timewarped Flat Tusk | 时空扭曲獠牙队长 | tier 5 | 3 |
+| DBF_135905 | Timewarped Flat Tusk | 时空扭曲獠牙队长 | tier 5 | 3 |
+| DBF_135906 | Timewarped Sergeant | 时空扭曲中士 | tier 5 | 3 |
+| DBF_135907 | Timewarped Sergeant | 时空扭曲中士 | tier 5 | 3 |
+| DBF_135908 | Timewarped Clan Trainer | 时空扭曲氏族训练官 | tier 3 | 3 |
+| DBF_135909 | Timewarped Clan Trainer | 时空扭曲氏族训练官 | tier 3 | 3 |
+| DBF_135910 | Timewarped Wallow | 时空扭曲瓦洛 | tier 5 | 3 |
+| DBF_135911 | Timewarped Wallow | 时空扭曲瓦洛 | tier 5 | 3 |
+| DBF_135912 | Timewarped Contortionist | 时空扭曲柔术鱼人 | tier 3 | 3 |
+| DBF_135913 | Timewarped Contortionist | 时空扭曲柔术鱼人 | tier 3 | 3 |
+| DBF_135959 | Timewarped Telescope | 时空扭曲位面望远镜 | tier 3 | 2 |
+| DBF_135960 | Timewarped Outpourer | 时空扭曲喷涌元素 | tier 3 | 3 |
+| DBF_135961 | Timewarped Outpourer | 时空扭曲喷涌元素 | tier 3 | 3 |
+| DBF_135962 | Timewarped Avalanche Caller | 时空扭曲雪崩召唤者 | tier 3 | 3 |
+| DBF_135963 | Timewarped Avalanche Caller | 时空扭曲雪崩召唤者 | tier 3 | 3 |
+| DBF_135964 | Timewarped Prophet of the Boar | 时空扭曲野猪预言者 | tier 3 | 3 |
+| DBF_135965 | Timewarped Prophet of the Boar | 时空扭曲野猪预言者 | tier 3 | 3 |
+| DBF_135966 | Timewarped Scrapsmith | 时空扭曲废料铁匠 | tier 3 | 3 |
+| DBF_135967 | Timewarped Scrapsmith | 时空扭曲废料铁匠 | tier 3 | 3 |
+| DBF_135968 | Timewarped Sr. Scout | 时空扭曲高级侦查员 | tier 3 | 3 |
+| DBF_135969 | Timewarped Sr. Scout | 时空扭曲高级侦查员 | tier 3 | 3 |
+| DBF_135970 | Timewarped Reflector | 时空扭曲反射工程师 | tier 3 | 3 |
+| DBF_135971 | Timewarped Reflector | 时空扭曲反射工程师 | tier 3 | 3 |
+| DBF_135972 | Timewarped Tickatus | 时空扭曲提克特斯 | tier 5 | 3 |
+| DBF_135973 | Timewarped Tickatus | 时空扭曲提克特斯 | tier 5 | 3 |
+| DBF_135974 | Timewarped Fuel | 时空扭曲梦魇供能 | tier 5 | 1 |
+| DBF_135975 | Timewarped Rite of Atrocity | 时空扭曲暴行祭礼 | tier 5 | 1 |
+| DBF_135976 | Timewarped Story | 时空扭曲故事 | tier 5 | 1 |
+| DBF_135987 | Timewarped Replicator | 时空扭曲复制者 | tier 5 | 3 |
+| DBF_135988 | Timewarped Replicator | 时空扭曲复制者 | tier 5 | 3 |
+| DBF_135989 | Timewarped Cutlassier | 时空扭曲刀客 | tier 3 | 3 |
+| DBF_135990 | Timewarped Cutlassier | 时空扭曲刀客 | tier 3 | 3 |
+| DBF_136016 | Timewarped Graverobber | 时空扭曲盗墓贼 | tier 3 | 3 |
+| DBF_136017 | Timewarped Graverobber | 时空扭曲盗墓贼 | tier 3 | 3 |
+| DBF_136018 | Timewarped Mirror Mage | 时空扭曲镜像法师 | tier 5 | 3 |
+| DBF_136019 | Timewarped Mirror Mage | 时空扭曲镜像法师 | tier 5 | 3 |
+| DBF_136022 | Timewarped Nightmare | 时空扭曲梦魇 | tier 5 | 3 |
+| DBF_136023 | Timewarped Nightmare | 时空扭曲梦魇 | tier 5 | 3 |
+| DBF_136024 | Timewarped Sabercat | 时空扭曲刃豹 | tier 5 | 3 |
+| DBF_136025 | Timewarped Sabercat | 时空扭曲刃豹 | tier 5 | 3 |
+| DBF_136057 | Power of Snake Eyes | 蛇眼之力 | tier 3 | 1 |
+| DBF_136058 | Power of Clocksworth | 克劳沃斯之力 | tier 3 | 1 |
+| DBF_136060 | Power of Buttons | 扣子之力 | tier 3 | 2 |
+| DBF_136061 | Power of Murozond | 姆诺兹多之力 | tier 3 | 2 |
+| DBF_136062 | Power of Zerek | 泽里克之力 | tier 3 | 2 |
+| DBF_136063 | Timewarped Piggy Bank | 时空扭曲招财小猪 | tier 3 | 1 |
+| DBF_136064 | Timewarped Morchie | 时空扭曲米罗克 | tier 3 | 3 |
+| DBF_136065 | Timewarped Morchie | 时空扭曲米罗克 | tier 3 | 3 |
+| DBF_136067 | Timewarped Murozond | 时空扭曲姆诺兹多 | tier 5 | 3 |
+| DBF_136069 | Timewarped Murozond | 时空扭曲姆诺兹多 | tier 5 | 3 |
+| DBF_136133 | Timewarped Endurer | 时空扭曲坚忍野猪 | tier 5 | 3 |
+| DBF_136134 | Timewarped Endurer | 时空扭曲坚忍野猪 | tier 5 | 3 |
+| DBF_136135 | Timewarped Gem Smuggler | 时空扭曲宝石走私商 | tier 5 | 3 |
+| DBF_136136 | Timewarped Gem Smuggler | 时空扭曲宝石走私商 | tier 5 | 3 |
+| DBF_136137 | Timewarped Phalanx | 时空扭曲混编战团 | tier 5 | 3 |
+| DBF_136138 | Timewarped Phalanx | 时空扭曲混编战团 | tier 5 | 3 |
+| DBF_136139 | Timewarped Amalgadon | 时空扭曲融合巨怪 | tier 5 | 3 |
+| DBF_136140 | Timewarped Amalgadon | 时空扭曲融合巨怪 | tier 5 | 3 |
+| DBF_136141 | Timewarped Ball of Minions | 时空扭曲随从滚球 | tier 5 | 3 |
+| DBF_136142 | Timewarped Ball of Minions | 时空扭曲随从滚球 | tier 5 | 3 |
+| DBF_136143 | Timewarped Tour Group | 时空扭曲融合独行团 | tier 5 | 3 |
+| DBF_136144 | Timewarped Tour Group | 时空扭曲融合独行团 | tier 5 | 3 |
+| DBF_136149 | Timewarped Holmes | 时空扭曲福尔摩斯 | tier 3 | 3 |
+| DBF_136150 | Timewarped Holmes | 时空扭曲福尔摩斯 | tier 3 | 3 |
+| DBF_136151 | Timewarped Amalgam of the Deep | 时空扭曲深海融合怪 | tier 3 | 3 |
+| DBF_136152 | Timewarped Amalgam of the Deep | 时空扭曲深海融合怪 | tier 3 | 3 |
+| DBF_136228 | Timewarped Rylak | 时空扭曲双头飞龙 | tier 3 | 3 |
+| DBF_136229 | Timewarped Rylak | 时空扭曲双头飞龙 | tier 3 | 3 |
+| DBF_136230 | Timewarped Fruit Vendor | 时空扭曲水果商贩 | tier 3 | 3 |
+| DBF_136231 | Timewarped Fruit Vendor | 时空扭曲水果商贩 | tier 3 | 3 |
+| DBF_136232 | Timewarped Cub | 时空扭曲巨狼幼崽 | tier 3 | 3 |
+| DBF_136233 | Timewarped Cub | 时空扭曲巨狼幼崽 | tier 3 | 3 |
+| DBF_136238 | Timewarped Cage Gnawer | 时空扭曲啮笼鼠 | tier 5 | 3 |
+| DBF_136239 | Timewarped Cage Gnawer | 时空扭曲啮笼鼠 | tier 5 | 3 |
+| DBF_136264 | Timewarped Necromancer | 时空扭曲通灵师 | tier 3 | 3 |
+| DBF_136265 | Timewarped Necromancer | 时空扭曲通灵师 | tier 3 | 3 |
+| DBF_136266 | Timewarped Soldier | 时空扭曲士兵 | tier 3 | 3 |
+| DBF_136267 | Timewarped Soldier | 时空扭曲士兵 | tier 3 | 3 |
+| DBF_136268 | Timewarped Willbreaker | 时空扭曲摧心怪 | tier 3 | 3 |
+| DBF_136269 | Timewarped Willbreaker | 时空扭曲摧心怪 | tier 3 | 3 |
+| DBF_136270 | Timewarped Duke | 时空扭曲公爵 | tier 3 | 3 |
+| DBF_136271 | Timewarped Duke | 时空扭曲公爵 | tier 3 | 3 |
+| DBF_136272 | Timewarped Rot | 时空扭曲腐质 | tier 3 | 3 |
+| DBF_136273 | Timewarped Rot | 时空扭曲腐质 | tier 3 | 3 |
+| DBF_136274 | Timewarped Tumor | 时空扭曲增生体 | tier 3 | 3 |
+| DBF_136275 | Timewarped Tumor | 时空扭曲增生体 | tier 3 | 3 |
+| DBF_136276 | Timewarped Recyclebot | 时空扭曲清理机器人 | tier 3 | 3 |
+| DBF_136277 | Timewarped Recyclebot | 时空扭曲清理机器人 | tier 3 | 3 |
+| DBF_136278 | Timewarped Breakout | 时空扭曲爆破手 | tier 3 | 3 |
+| DBF_136279 | Timewarped Breakout | 时空扭曲爆破手 | tier 3 | 3 |
+| DBF_136280 | Timewarped K'Thir | 时空扭曲克熙尔 | tier 5 | 3 |
+| DBF_136281 | Timewarped K'Thir | 时空扭曲克熙尔 | tier 5 | 3 |
+| DBF_136284 | Timewarped Converter | 时空扭曲转化者 | tier 5 | 3 |
+| DBF_136285 | Timewarped Converter | 时空扭曲转化者 | tier 5 | 3 |
+| DBF_136286 | Timewarped Voidpriest | 时空扭曲虚空祭神师 | tier 5 | 3 |
+| DBF_136287 | Timewarped Voidpriest | 时空扭曲虚空祭神师 | tier 5 | 3 |
+| DBF_136290 | Timewarped Spawn of N'Zoth | 时空扭曲恩佐斯的子嗣 | tier 5 | 3 |
+| DBF_136291 | Timewarped Spawn of N'Zoth | 时空扭曲恩佐斯的子嗣 | tier 5 | 3 |
+| DBF_136294 | Timewarped Clunker | 时空扭曲废铁残械 | tier 5 | 3 |
+| DBF_136295 | Timewarped Clunker | 时空扭曲废铁残械 | tier 5 | 3 |
+| DBF_136296 | Timewarped Sanctifier | 时空扭曲圣洁庇护机 | tier 5 | 3 |
+| DBF_136297 | Timewarped Sanctifier | 时空扭曲圣洁庇护机 | tier 5 | 3 |
+| DBF_136298 | Timewarped Bubblebot | 时空扭曲泡泡机器人 | tier 5 | 3 |
+| DBF_136299 | Timewarped Bubblebot | 时空扭曲泡泡机器人 | tier 5 | 3 |
+| DBF_136300 | Timewarped Concierge | 时空扭曲前台礼宾 | tier 5 | 3 |
+| DBF_136301 | Timewarped Concierge | 时空扭曲前台礼宾 | tier 5 | 3 |
+| DBF_136302 | Timewarped Deliverer | 时空扭曲投递员 | tier 5 | 3 |
+| DBF_136303 | Timewarped Deliverer | 时空扭曲投递员 | tier 5 | 3 |
+| DBF_136304 | Timewarped Looter | 时空扭曲失落之城掠夺者 | tier 5 | 3 |
+| DBF_136305 | Timewarped Looter | 时空扭曲失落之城掠夺者 | tier 5 | 3 |
+| DBF_136308 | Timewarped Eye of Go'rath | 时空扭曲苟拉斯之眼 | tier 5 | 3 |
+| DBF_136309 | Timewarped Eye of Go'rath | 时空扭曲苟拉斯之眼 | tier 5 | 3 |
+| DBF_136310 | Timewarped Sweet Tooth | 时空扭曲甜食狂 | tier 5 | 3 |
+| DBF_136311 | Timewarped Sweet Tooth | 时空扭曲甜食狂 | tier 5 | 3 |
+| DBF_136340 | Timewarped Wisdomball | 时空扭曲智慧之球 | tier 5 | 2 |
+| DBF_136342 | Timewarped Mycologist | 时空扭曲真菌学家 | tier 3 | 3 |
+| DBF_136343 | Timewarped Mycologist | 时空扭曲真菌学家 | tier 3 | 3 |
+| DBF_136388 | Timewarped Assistant | 时空扭曲实验室助理 | tier 3 | 3 |
+| DBF_136389 | Timewarped Assistant | 时空扭曲实验室助理 | tier 3 | 3 |
+| DBF_136405 | Timewarped Mount | 时空扭曲越时坐骑 | tier 5 | 3 |
+| DBF_136406 | Timewarped Mount | 时空扭曲越时坐骑 | tier 5 | 3 |
+| DBF_136407 | Timewarped Engineer | 时空扭曲高效机师 | tier 5 | 3 |
+| DBF_136408 | Timewarped Engineer | 时空扭曲高效机师 | tier 5 | 3 |
+| DBF_136409 | Timewarped Future Fighter | 时空扭曲未来的斗士 | tier 5 | 3 |
+| DBF_136410 | Timewarped Future Fighter | 时空扭曲未来的斗士 | tier 5 | 3 |
+| DBF_136429 | Timewarped Huhuran | 时空扭曲哈霍兰 | tier 5 | 3 |
+| DBF_136430 | Timewarped Huhuran | 时空扭曲哈霍兰 | tier 5 | 3 |
+| DBF_136433 | Timewarped Mosher | 时空扭曲摇滚堕落者 | tier 5 | 3 |
+| DBF_136434 | Timewarped Mosher | 时空扭曲摇滚堕落者 | tier 5 | 3 |
+| DBF_136435 | Timewarped Terrorguard | 时空扭曲恐惧卫士 | tier 5 | 3 |
+| DBF_136436 | Timewarped Terrorguard | 时空扭曲恐惧卫士 | tier 5 | 3 |
+| DBF_136443 | Timewarped Picky Eater | 时空扭曲挑食魔犬 | tier 3 | 3 |
+| DBF_136444 | Timewarped Picky Eater | 时空扭曲挑食魔犬 | tier 3 | 3 |
+| DBF_136445 | Timewarped Reverber Drake | 时空扭曲混响幼龙 | tier 3 | 3 |
+| DBF_136446 | Timewarped Reverber Drake | 时空扭曲混响幼龙 | tier 3 | 3 |
+| DBF_136447 | Timewarped Traverser | 时空扭曲暮光截击飞龙 | tier 3 | 3 |
+| DBF_136448 | Timewarped Traverser | 时空扭曲暮光截击飞龙 | tier 3 | 3 |
 
 ## Tier 7
 

@@ -326,10 +326,10 @@ pub struct CardDb {
     /// A hash of the card ids in table order. A `CardId` is a position in this table, so a
     /// saved game is only good for the table it was written with (`Game::check_loaded`).
     pub fingerprint: u64,
-    /// The fingerprint this table had with the old `u16` CardId layout, when the table still
-    /// fits that layout (4,096 cards or fewer): saves written then load with their ids moved
-    /// (`Game::from_json`).
-    pub legacy_fingerprint: Option<u64>,
+    /// The old `u16` CardId layout fingerprints of this table's first 1 to 4,096 cards: a save
+    /// written with an earlier table in that layout loads (its ids moved, `Game::from_json`)
+    /// when that table is a prefix of this one, as patch overlays only append cards. Sorted.
+    legacy_prefixes: Vec<u64>,
     cards: Vec<CardDef>,
     by_id: FxMap<String, CardId>,
 }
@@ -451,12 +451,20 @@ impl CardDb {
             h
         };
         let fingerprint = fnv(Some(CARD_ID_LAYOUT));
-        let legacy_fingerprint = (raw.cards.len() <= 0x1000).then(|| fnv(None));
+        let mut legacy_prefixes = Vec::with_capacity(raw.cards.len().min(0x1000));
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for c in raw.cards.iter().take(0x1000) {
+            for b in c.id.bytes().chain(std::iter::once(0)) {
+                h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+            legacy_prefixes.push(h);
+        }
+        legacy_prefixes.sort_unstable();
         CardDb {
             client_version: raw.meta.client_version,
             server_patch: raw.meta.server_patch,
             fingerprint,
-            legacy_fingerprint,
+            legacy_prefixes,
             cards,
             by_id,
         }
@@ -466,10 +474,24 @@ impl CardDb {
         self.cards.len()
     }
 
-    /// Whether a save's `card_table` is this table in the old `u16` CardId layout (0: a
-    /// state from before the field, also written with that layout).
+    /// Whether a save's `card_table` is this table, or a prefix of it, in the old `u16` CardId
+    /// layout (0: a state from before the field, also written with that layout).
     pub fn is_legacy_table(&self, card_table: u64) -> bool {
-        card_table == 0 || self.legacy_fingerprint == Some(card_table)
+        card_table == 0 || self.legacy_prefixes.binary_search(&card_table).is_ok()
+    }
+
+    /// The old-layout fingerprint of this table's first `n` cards (1 to 4,096).
+    pub fn legacy_prefix_fingerprint(&self, n: usize) -> Option<u64> {
+        if n == 0 || n > self.cards.len().min(0x1000) {
+            return None;
+        }
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for c in &self.cards[..n] {
+            for b in c.id.bytes().chain(std::iter::once(0)) {
+                h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        Some(h)
     }
     pub fn is_empty(&self) -> bool {
         self.cards.is_empty()
@@ -529,11 +551,12 @@ mod tests {
 
     #[test]
     fn pool_counts_match_current_ruleset() {
+        // 37.2 (official card library and patch notes; tools/overlays/37.2.json).
         let d = db();
-        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 245);
-        assert_eq!(d.iter().filter(|c| c.pools.hero).count(), 116);
+        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 239);
+        assert_eq!(d.iter().filter(|c| c.pools.hero).count(), 118);
         assert_eq!(d.iter().filter(|c| c.pools.spell).count(), 70);
-        assert_eq!(d.iter().filter(|c| c.pools.trinket).count(), 234);
+        assert_eq!(d.iter().filter(|c| c.pools.trinket).count(), 213);
     }
 
     #[test]

@@ -156,6 +156,12 @@ impl Game {
             .map_err(|e| e.to_string())?;
         if legacy && head.card_table != 0 {
             g.card_table = db().fingerprint;
+            // The save's table is the first cards of this one (its pool has one entry per
+            // card there): the cards appended since have no copies in that game's pool.
+            let n = g.pool.counts.len();
+            if n < db().len() && db().legacy_prefix_fingerprint(n) == Some(head.card_table) {
+                g.pool.counts.resize(db().len(), 0);
+            }
         }
         g.check_loaded()?;
         Ok(g)
@@ -555,6 +561,10 @@ pub struct Ctx<'g> {
     pub rewind: Option<(Side, i32, i32)>,
     /// A Polarizing Beatboxer echo Magnetization is resolving (no further echoes).
     pub echo_magnetize: bool,
+    /// The stats a minion just gained (for its `on_stats` hook; negative for a loss).
+    pub stat_gain: (i32, i32),
+    /// The stats and keywords of the minion being sold (for `on_sell` hooks).
+    pub selling: Option<(i32, i32, Kw)>,
     /// The side that attacks first this combat: it also resolves first at Start of Combat, for
     /// simultaneous deaths and for queued summons.
     pub first: Side,
@@ -649,6 +659,8 @@ impl<'g> Ctx<'g> {
             deliver_hid: None,
             rewind: None,
             echo_magnetize: false,
+            stat_gain: (0, 0),
+            selling: None,
             magnet_play: false,
             shop_fixup: None,
             shop_prefill: None,
@@ -894,6 +906,8 @@ impl<'g> Ctx<'g> {
             if !self.combat {
                 self.g.pool.return_minion(&m);
             }
+            let (card, races) = (m.card, m.races);
+            self.emit(Event::SummonFailed { side, card, races });
             return None;
         }
         let pos = pos.min(self.boards[side].len());
@@ -918,6 +932,12 @@ impl<'g> Ctx<'g> {
                 }
             }
         }
+        // Ancestral Automaton: count it once (its `counter` marks it counted).
+        let automaton =
+            !self.combat && db().normal_of(m.card) == bonus_ids().automaton && m.counter == 0;
+        if automaton {
+            m.counter = 1;
+        }
         let eid = m.eid;
         let aura = if self.combat && m.is(Races::BEAST) {
             (self.cs[side].beast_atk_aura, self.cs[side].beast_hp_aura)
@@ -932,6 +952,9 @@ impl<'g> Ctx<'g> {
             n == mishmash || n == amalgam
         };
         self.boards[side].insert(pos, m);
+        if automaton {
+            self.bump_player_stat(side, |s| s.automatons_summoned += 1);
+        }
         crate::content::check_total_attack(self, side);
         if watched {
             if let Some(Some(seen)) = self.mishmash_seen(side) {
@@ -1150,7 +1173,9 @@ impl<'g> Ctx<'g> {
             self.stat_watchers(eid);
             self.timewarp_stat_watchers(eid, atk.max(0));
         }
+        self.stat_gain = (atk, hp);
         self.after_stats(eid);
+        self.stat_gain = (0, 0);
         // Buddies reacting to stat gains (Titanic Guardian, Sinestra).
         crate::content::on_stat_gain(self, eid, atk.max(0), hp.max(0));
         if let Some((s, _)) = self.locate(eid) {
@@ -1619,11 +1644,27 @@ impl<'g> Ctx<'g> {
     }
 
     pub fn give_kw(&mut self, eid: EntityId, k: Kw) {
+        let had = self.find_any(eid).map(|m| m.kw);
         if let Some(m) = self.find_any_mut(eid) {
             m.give(k);
         }
         if self.combat {
             self.keep_combat_gain(eid, 0, 0, k);
+        }
+        if let Some(had) = had {
+            self.keyword_gained(eid, had, k);
+        }
+    }
+
+    /// Emit `KeywordGained` for a board minion that got Bonus Keywords it lacked.
+    fn keyword_gained(&mut self, eid: EntityId, had: Kw, k: Kw) {
+        let bonus = Kw::BONUS.iter().fold(0, |acc, b| acc | b.0);
+        let new = Kw(k.0 & bonus & !had.0);
+        if new.0 == 0 {
+            return;
+        }
+        if let Some((side, _)) = self.locate(eid) {
+            self.emit(Event::KeywordGained { side, eid, kw: new });
         }
     }
 
@@ -1650,12 +1691,16 @@ impl<'g> Ctx<'g> {
     /// does not have yet are temporary; what it has for good stays for good, and what it
     /// had until next turn still ends then.
     pub fn give_kw_temp(&mut self, eid: EntityId, k: Kw) {
+        let had = self.find_any(eid).map(|m| m.kw);
         if let Some(m) = self.find_any_mut(eid) {
             let temp = Kw(m.temp_kw.0 | (k.0 & !m.kw.0));
             let bonus = m.bonus_kw;
             m.give(k);
             m.bonus_kw = bonus;
             m.temp_kw = temp;
+        }
+        if let Some(had) = had {
+            self.keyword_gained(eid, had, k);
         }
     }
 
@@ -1797,8 +1842,13 @@ impl<'g> Ctx<'g> {
         }
         if m.has(Kw::DIVINE_SHIELD) {
             m.shield_hits = m.shield_hits.saturating_sub(1);
-            if m.shield_hits == 0 {
+            let lost = m.shield_hits == 0;
+            if lost {
                 m.remove(Kw::DIVINE_SHIELD);
+            }
+            // Timewarped Hardlight gains the prevented damage.
+            crate::content::new372_d::shield_prevented(self, side, amount);
+            if lost {
                 self.emit(Event::ShieldLost { side, eid: target });
             }
             return 0;
@@ -3063,6 +3113,7 @@ impl<'g> Ctx<'g> {
         if !combat {
             p.stats.damage_taken_outside_combat += amount;
         }
+        p.stats.hero_damage_taken = p.stats.hero_damage_taken.saturating_add(amount);
         self.bump_player_stat(side, |_| {});
         let prev = self.rewind.replace((side, absorbed, amount - absorbed));
         let prev_by = std::mem::replace(&mut self.hero_hit_by, self.src);
@@ -3722,7 +3773,13 @@ impl<'g> Ctx<'g> {
         } else {
             (0, 0)
         };
-        self.buff(target, atk.saturating_add(ea), hp.saturating_add(eh));
+        // Squirky: this copy gives an extra +3/+3 per tag in its spell data.
+        let sq = crate::content::new372_d::squirky_extra(me.data);
+        self.buff(
+            target,
+            atk.saturating_add(ea).saturating_add(sq),
+            hp.saturating_add(eh).saturating_add(sq),
+        );
     }
 
     /// "Your Tavern spells give an extra +a/+h": this-game bonuses plus board auras
@@ -3744,9 +3801,10 @@ impl<'g> Ctx<'g> {
             )
         });
         for m in self.boards[side].iter().filter(|m| m.alive()) {
-            // Timewarped Lubber: your Tavern spells give an extra +1/+1 (+2/+2).
+            // Timewarped Lubber: your Tavern spells give an extra +2/+2 (+4/+4) (37.2; +1/+1
+            // (+2/+2) before).
             if db().normal_of(m.card) == lubber {
-                let g = if m.golden { 2 } else { 1 };
+                let g = if m.golden { 4 } else { 2 };
                 a = a.saturating_add(g);
                 h = h.saturating_add(g);
             }
@@ -4956,6 +5014,9 @@ struct BonusIds {
     knight: CardId,
     paradox_t6: CardId,
     boom_monster: CardId,
+    pain_promoter: CardId,
+    automaton: CardId,
+    duke: CardId,
     /// Dark Gifts scaling with a counter: (card, atk per, hp per, counter kind).
     gifts: [(CardId, i32, i32, u8); 7],
     hammer: CardId,
@@ -4976,6 +5037,9 @@ fn bonus_ids() -> &'static BonusIds {
             knight: d.id("BG25_008"),
             paradox_t6: d.id("BG36_360t6"),
             boom_monster: d.id("BG31_176"),
+            pain_promoter: d.id("DBF_134525"),
+            automaton: d.id("BG_TTN_401"),
+            duke: d.id("DBF_136270"),
             gifts: [
                 (d.id("BG36_MidGameEffect_000t28"), 3, 3, 0),
                 (d.id("BG36_MidGameEffect_000t28t"), 2, 2, 0),
@@ -5086,6 +5150,10 @@ fn bonus_of(
         atk += st.undead_atk as i64;
         hp += st.undead_hp as i64;
     }
+    if m.races.intersects(Races::BEAST) {
+        atk += st.beast_atk as i64;
+        hp += st.beast_hp as i64;
+    }
     let normal = db().normal_of(m.card);
     let g: i64 = if m.golden { 2 } else { 1 };
     if normal == crate::cardid!("BG36_372") && health <= 15 {
@@ -5118,6 +5186,19 @@ fn bonus_of(
     } else if normal == ids.paradox_t6 {
         atk += 4 * g * (st.battlecries_triggered as i64);
         hp += 4 * g * (st.battlecries_triggered as i64);
+    } else if normal == ids.pain_promoter {
+        // Pain Promoter: +1/+2 (+2/+4) for each damage your hero has taken this game.
+        atk += g * (st.hero_damage_taken as i64);
+        hp += 2 * g * (st.hero_damage_taken as i64);
+    } else if normal == ids.duke {
+        // Timewarped Duke: +4/+4 (+8/+8) for each card you've discarded this game.
+        atk += 4 * g * (st.cards_discarded as i64);
+        hp += 4 * g * (st.cards_discarded as i64);
+    } else if normal == ids.automaton {
+        // Ancestral Automaton: +3/+2 (+6/+4) for each other one summoned this game.
+        let n = (st.automatons_summoned as i64 - i64::from(m.counter.clamp(0, 1))).max(0);
+        atk += 3 * g * n;
+        hp += 2 * g * n;
     } else if normal == ids.boom_monster {
         // Dr. Boom's Monster: +2/+2 (+4/+4) for each time you've Magnetized this game.
         atk += 2 * g * (st.magnetized as i64);

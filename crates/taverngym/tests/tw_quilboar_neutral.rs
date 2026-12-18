@@ -60,21 +60,21 @@ fn nomi_buffs_the_tavern_this_game() {
     assert!(!before.is_empty());
     give(&mut g, 0, &elemental.id);
     play_last(&mut g, 0);
-    // Normal +4/+3, golden +8/+6.
+    // Normal +5/+5, golden +10/+10 (37.2; +4/+3 before).
     let after: Vec<(i32, i32)> = g.players[0]
         .shop
         .iter()
         .filter_map(|s| s.item.as_minion().map(|m| (m.atk, m.hp)))
         .collect();
     for (b, a) in before.iter().zip(&after) {
-        assert_eq!((a.0 - b.0, a.1 - b.1), (12, 9));
+        assert_eq!((a.0 - b.0, a.1 - b.1), (15, 15));
     }
-    assert_eq!(g.players[0].stats.tavern_atk, 12);
-    assert_eq!(g.players[0].stats.tavern_hp, 9);
+    assert_eq!(g.players[0].stats.tavern_atk, 15);
+    assert_eq!(g.players[0].stats.tavern_hp, 15);
     // A non-Elemental does nothing.
     give(&mut g, 0, JAZZER);
     play_last(&mut g, 0);
-    assert_eq!(g.players[0].stats.tavern_atk, 12);
+    assert_eq!(g.players[0].stats.tavern_atk, 15);
 }
 
 #[test]
@@ -191,20 +191,25 @@ fn bonker_rally_plays_permanent_gems_on_the_others() {
 }
 
 #[test]
-fn nalaa_buffs_one_minion_of_each_type_on_a_spell() {
-    let mut g = game(6);
-    set_board(&mut g, 0, &[NALAA, PIPER, BONKER]);
-    give(&mut g, 0, GEM);
-    cast_on(&mut g, 0, 0);
-    let s = stats(&g, 0);
-    // Nalaa has no type: only the Blood Gem's +1/+1.
-    assert_eq!(s[0], (13, 13));
-    // Exactly one of the two Quilboar gets +4/+3.
-    let piper = s[1] == (6, 11);
-    let bonker = s[2] == (11, 17);
-    assert!(piper != bonker, "{s:?}");
-    assert!(piper || s[1] == (2, 8));
-    assert!(bonker || s[2] == (7, 14));
+fn nalaa_buffs_one_minion_of_each_type_at_end_of_turn() {
+    // 37.2: at the end of your turn, +3/+3 (+6/+6) to a friendly minion of each type,
+    // improved by each Tavern spell cast this turn.
+    for (id, k, spells) in [(NALAA, 1, 0), (NALAA, 1, 2), ("BG34_Giant_205_G", 2, 1)] {
+        let mut g = game(6);
+        set_board(&mut g, 0, &[id, PIPER, BONKER]);
+        g.players[0].stats.tavern_spells_cast_turn = spells;
+        let before = stats(&g, 0);
+        g.apply(0, Action::EndTurn).unwrap();
+        let s = stats(&g, 0);
+        // Nalaa has no type.
+        assert_eq!(s[0], before[0]);
+        // Exactly one of the two Quilboar gets it.
+        let v = 3 * k * (1 + spells);
+        let got = |i: usize| s[i] == (before[i].0 + v, before[i].1 + v);
+        assert!(got(1) != got(2), "{id} {spells}: {s:?}");
+        assert!(got(1) || s[1] == before[1]);
+        assert!(got(2) || s[2] == before[2]);
+    }
 }
 
 #[test]
@@ -250,7 +255,7 @@ fn lil_quilboar_gems_your_quilboar() {
     let m = c.minion(piper).unwrap();
     assert_eq!((m.atk, m.hp, m.gems), (5, 11, 3));
     let m = c.minion(nalaa).unwrap();
-    assert_eq!((m.atk, m.hp), (12, 12));
+    assert_eq!((m.atk, m.hp), (13, 13));
     // Reborn comes back after the Deathrattle: no gems on it.
     assert_eq!(c.boards[0].len(), 3);
     assert_eq!((c.boards[0][0].atk, c.boards[0][0].hp), (5, 1));
@@ -307,23 +312,32 @@ fn henchman_copies_the_second_kill() {
 }
 
 #[test]
-fn botani_and_tipper_at_end_of_turn() {
+fn botani_at_end_of_turn_and_tipper_on_activate() {
     let mut g = game(10);
     set_board(&mut g, 0, &[BOTANI, TIPPER]);
-    // Turn 1: 3 unspent Gold.
+    // 37.2: Tipper no longer acts at the end of turn.
     end_turn_all(&mut g);
-    assert_eq!(g.players[0].max_gold_bonus, 1);
+    assert_eq!(g.players[0].max_gold_bonus, 0);
     let hand = hand_cards(&g, 0);
     assert_eq!(hand.len(), 1);
     let d = db().get(hand[0]);
     assert!(d.kind == CardKind::Minion && d.tier == 1, "{}", d.name);
-    // No unspent Gold: no extra maximum Gold; the golden Botani gives two minions.
-    g.players[0].gold = 0;
+    // Activate (1): +1 maximum Gold, once a turn.
+    g.players[0].pending.clear();
+    let gold = g.players[0].gold;
+    g.apply(0, Action::Activate(1)).unwrap();
+    assert_eq!(g.players[0].max_gold_bonus, 1);
+    assert_eq!(g.players[0].gold, gold - 1);
+    assert!(g.apply(0, Action::Activate(1)).is_err(), "once a turn");
+    // The golden Botani gives two minions; the golden Tipper +2 maximum Gold.
     g.players[0].hand.clear();
     g.players[0].board[0] = minion(&mut g, 0, "BG34_Giant_594_G");
+    g.players[0].board[1] = minion(&mut g, 0, "BG34_Giant_604_G");
     end_turn_all(&mut g);
-    assert_eq!(g.players[0].max_gold_bonus, 1);
     assert_eq!(g.players[0].hand.len(), 2);
+    g.players[0].pending.clear();
+    g.apply(0, Action::Activate(1)).unwrap();
+    assert_eq!(g.players[0].max_gold_bonus, 3);
 }
 
 #[test]
@@ -440,9 +454,18 @@ fn lucky_egg_hatches_in_two_turns() {
 fn bloodbinder_gives_gems_and_bandit_discards_one() {
     let mut g = game(15);
     set_board(&mut g, 0, &[BLOODBINDER, BANDIT]);
-    end_turn_all(&mut g);
-    // Bloodbinder (left) gives 5 Blood Gems first; Bandit discards one of them and plays 4
-    // Blood Gems on each minion.
+    g.players[0].hand.clear();
+    // 37.2: both are Activate (0). Bloodbinder gives 5 Blood Gems that count as Tavern spells.
+    g.apply(0, Action::Activate(0)).unwrap();
+    assert_eq!(g.players[0].hand.len(), 5);
+    assert!(g.apply(0, Action::Activate(0)).is_err(), "once a turn");
+    // Bandit discards a card (the target) and plays 4 Blood Gems on each minion.
+    g.apply(0, Action::Activate(1)).unwrap();
+    assert!(matches!(
+        g.players[0].pending.last(),
+        Some(Pending::Target { .. })
+    ));
+    g.apply(0, Action::Choose(0)).unwrap();
     let hand = &g.players[0].hand;
     assert_eq!(hand.len(), 4);
     for h in hand {
@@ -454,9 +477,11 @@ fn bloodbinder_gives_gems_and_bandit_discards_one() {
     cast_on(&mut g, 0, 0);
     assert_eq!(stats(&g, 0)[0], (17, 13));
 
-    // No spell in hand: the Bandit does nothing.
+    // An empty hand: nothing to discard, so the Bandit does nothing.
     let mut g = game(15);
     set_board(&mut g, 0, &[BANDIT]);
-    end_turn_all(&mut g);
+    g.players[0].hand.clear();
+    let _ = g.apply(0, Action::Activate(0));
+    assert!(g.players[0].pending.is_empty());
     assert_eq!(stats(&g, 0), vec![(7, 13)]);
 }

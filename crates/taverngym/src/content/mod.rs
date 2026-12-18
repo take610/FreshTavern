@@ -45,6 +45,10 @@ mod murlocs;
 mod murlocs_p1;
 mod naga;
 mod neutral;
+mod new372_a;
+mod new372_b;
+mod new372_c;
+pub mod new372_d;
 mod pirates;
 mod pirates_p1;
 mod quests;
@@ -205,6 +209,10 @@ pub fn all_scripts() -> Vec<(&'static str, Script)> {
     v.extend(tw_murlocs_mechs::scripts());
     v.extend(tw_quilboar_neutral::scripts());
     v.extend(tw_spells::scripts());
+    v.extend(new372_a::scripts());
+    v.extend(new372_b::scripts());
+    v.extend(new372_c::scripts());
+    v.extend(new372_d::scripts());
     #[cfg(test)]
     v.extend(mission_test::scripts());
     v
@@ -341,7 +349,7 @@ pub fn on_discard(c: &mut Ctx, side: Side, card: CardId) {
         }
         // Corrupted Coin: increase max Gold by 2.
         "BG36_303" => c.add_max_gold(side, 2),
-        _ => {}
+        _ => new372_a::on_discard_372(c, side, card),
     }
 }
 
@@ -1111,7 +1119,7 @@ pub fn after_discover(
                 m.doomed_turn = turn;
             }
         }
-        _ => {}
+        _ => new372_d::after_discover_372(c, side, source, card, hid),
     }
 }
 
