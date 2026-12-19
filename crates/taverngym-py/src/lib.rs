@@ -146,6 +146,25 @@ impl PyGame {
             .map_err(PyValueError::new_err)?;
         Ok(PyGame { g })
     }
+    /// A recruit-phase game whose seat 0 is in the position of a replay snapshot (JSON of
+    /// `taverngym::replay::Snapshot`); for observing, not for playing on. ValueError on an
+    /// unknown card.
+    #[staticmethod]
+    #[pyo3(signature = (snapshot_json, seed=0, config_json=None))]
+    fn from_snapshot(
+        py: Python<'_>,
+        snapshot_json: &str,
+        seed: u64,
+        config_json: Option<&str>,
+    ) -> PyResult<Self> {
+        let cfg = parse_config(config_json)?;
+        let snap: taverngym::replay::Snapshot = serde_json::from_str(snapshot_json)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let g = py
+            .detach(|| taverngym::replay::game_from_snapshot(seed, cfg, &snap))
+            .map_err(PyValueError::new_err)?;
+        Ok(PyGame { g })
+    }
     fn log(&self) -> Vec<String> {
         self.g.log.clone()
     }
@@ -317,6 +336,16 @@ impl PyBatchEnv {
             PyBytes::new(py, &places),
             PyBytes::new(py, &rejected),
         ))
+    }
+    /// The scripted bot's action for every ready slot (-1 for the others) as little-endian
+    /// int64 bytes; the games' random streams are not moved.
+    fn bot_actions<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let mut out = vec![0i64; self.env.n_slots()];
+        let env = &mut self.env;
+        py.detach(|| env.bot_actions(&mut out))
+            .map_err(PyRuntimeError::new_err)?;
+        let bytes: Vec<u8> = out.iter().flat_map(|a| a.to_le_bytes()).collect();
+        Ok(PyBytes::new(py, &bytes))
     }
     /// Game `i` and its episode state as JSON (`load` restores it exactly).
     fn save(&self, py: Python<'_>, i: usize) -> PyResult<String> {

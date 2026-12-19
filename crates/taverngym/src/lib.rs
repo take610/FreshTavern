@@ -32,6 +32,7 @@ pub mod guard;
 pub mod invariants;
 pub mod obs;
 pub mod recruit;
+pub mod replay;
 pub mod rng;
 pub mod script;
 pub mod state;
