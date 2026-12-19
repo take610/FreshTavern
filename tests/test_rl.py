@@ -1,0 +1,83 @@
+"""The reinforcement-learning package (`taverngym.rl`); skipped without PyTorch."""
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import taverngym
+from taverngym import BatchEnv
+from taverngym.rl import bc, ppo
+from taverngym.rl.evaluate import evaluate
+from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
+from taverngym.rl.rollout import RolloutCollector
+
+SMALL = {"hidden": 64, "card_dim": 8, "layers": 1}
+
+
+def test_policy_only_picks_legal_actions():
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    env = BatchEnv(4, seed=0)
+    for _ in range(30):
+        obs = env.observe()
+        a, logp, v = model.act(torch.as_tensor(obs["features"]),
+                               torch.as_tensor(obs["cards"], dtype=torch.long),
+                               torch.as_tensor(obs["action_mask"]))
+        assert all(obs["action_mask"][s][a[s]] for s in range(env.n_slots))
+        assert torch.isfinite(logp).all() and torch.isfinite(v).all()
+        env.step(a.numpy())
+
+
+def test_rollout_closes_transitions_and_carries_the_open_one():
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    env = BatchEnv(3, seed=5, controlled=(0, 3, 6))  # self-play: slots act out of step
+    col = RolloutCollector(env, model, gamma=1.0, lam=1.0)
+    n = 0
+    for _ in range(12):
+        batch = col.collect(64)
+        if batch is None:
+            continue
+        n += batch["action"].shape[0]
+        assert np.isfinite(batch["advantage"]).all()
+        assert np.allclose(batch["ret"], batch["advantage"] + batch["value"])
+        assert all(batch["mask"][i][batch["action"][i]] for i in range(len(batch["action"])))
+    # At most one open transition per slot is carried over.
+    assert all(len(t) <= 1 for t in col.traj)
+    assert n > 0
+
+
+def test_checkpoint_round_trip(tmp_path):
+    model = ActorCritic.for_env(**SMALL)
+    save_checkpoint(tmp_path / "m.pt", model, iter=3)
+    loaded, ckpt = load_checkpoint(tmp_path / "m.pt")
+    assert ckpt["iter"] == 3 and ckpt["env"]["n_cards"] == taverngym.N_CARDS
+    for p, q in zip(model.parameters(), loaded.parameters()):
+        assert torch.equal(p, q)
+
+
+def test_checkpoint_from_another_layout_is_refused(tmp_path):
+    model = ActorCritic.for_env(**SMALL)
+    save_checkpoint(tmp_path / "m.pt", model)
+    ckpt = torch.load(tmp_path / "m.pt", weights_only=False)
+    ckpt["env"]["n_cards"] += 1
+    torch.save(ckpt, tmp_path / "m.pt")
+    with pytest.raises(ValueError, match="n_cards"):
+        load_checkpoint(tmp_path / "m.pt")
+
+
+def test_bc_then_ppo_then_eval_run(tmp_path):
+    bc.train(bc.BCConfig(run=str(tmp_path / "bc"), games=4, iters=2, steps=16, minibatch=32,
+                         env_threads=1, torch_threads=1, **SMALL))
+    init = tmp_path / "bc" / "final.pt"
+    assert init.exists()
+    ppo.train(ppo.PPOConfig(run=str(tmp_path / "ppo"), games=4, iters=3, steps=16,
+                            minibatch=32, critic_warmup=1, init=str(init), env_threads=1,
+                            torch_threads=1))
+    assert (tmp_path / "ppo" / "final.pt").exists()
+    lines = (tmp_path / "ppo" / "log.jsonl").read_text().splitlines()
+    assert len(lines) == 3
+    res = evaluate(str(tmp_path / "ppo" / "final.pt"), episodes=2, games=2, env_threads=1,
+                   torch_threads=1)
+    assert res["episodes"] + res["stopped"] == 2

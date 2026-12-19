@@ -89,6 +89,12 @@ class BatchEnv:
             },
         )
 
+    def bot_actions(self):
+        """The scripted bot's action for every ready slot, -1 for the others (int64
+        [n_slots]). Asking does not move the games' random streams: use it as a teacher for
+        imitation learning or as a baseline policy."""
+        return np.frombuffer(self._env.bot_actions(), dtype="<i8").copy()
+
     def save(self, i):
         """Game `i` and its episode state as JSON; `load(i, s)` restores it exactly."""
         return self._env.save(int(i))

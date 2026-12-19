@@ -318,6 +318,16 @@ impl PyBatchEnv {
             PyBytes::new(py, &rejected),
         ))
     }
+    /// The scripted bot's action for every ready slot (-1 for the others) as little-endian
+    /// int64 bytes; the games' random streams are not moved.
+    fn bot_actions<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let mut out = vec![0i64; self.env.n_slots()];
+        let env = &mut self.env;
+        py.detach(|| env.bot_actions(&mut out))
+            .map_err(PyRuntimeError::new_err)?;
+        let bytes: Vec<u8> = out.iter().flat_map(|a| a.to_le_bytes()).collect();
+        Ok(PyBytes::new(py, &bytes))
+    }
     /// Game `i` and its episode state as JSON (`load` restores it exactly).
     fn save(&self, py: Python<'_>, i: usize) -> PyResult<String> {
         py.detach(|| self.env.save(i))

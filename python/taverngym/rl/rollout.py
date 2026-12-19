@@ -1,0 +1,146 @@
+"""Rollout collection on a `BatchEnv` with per-slot trajectories.
+
+Slots do not act in lockstep: in self-play several seats of a game act in turn, and a seat's
+episode can end (it is knocked out in combat) in a step where another seat acted. So each
+slot keeps its own trajectory. A transition is *closed* once its next value is known: the
+slot acts again (bootstrap from that value) or its episode ends. Rewards that arrive between
+two actions of a slot go to its last transition. At the end of a rollout the closed
+transitions are returned with GAE advantages; an open last transition carries over to the
+next rollout, so no reward is lost at a rollout boundary.
+"""
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import torch
+
+
+@dataclass
+class _Step:
+    features: np.ndarray
+    cards: np.ndarray
+    mask: np.ndarray
+    action: int
+    logp: float
+    value: float
+    reward: float = 0.0
+    done: bool = False
+    next_value: float | None = None
+
+
+@dataclass
+class EpisodeStats:
+    placements: list = field(default_factory=list)
+    stopped: int = 0  # episodes a simulator guard stopped (placement 0)
+
+    def add(self, placement):
+        if placement == 0:
+            self.stopped += 1
+        else:
+            self.placements.append(int(placement))
+
+    def summary(self):
+        p = np.asarray(self.placements, dtype=np.float64)
+        if p.size == 0:
+            return {"episodes": 0, "stopped": self.stopped}
+        return {
+            "episodes": int(p.size),
+            "mean_placement": float(p.mean()),
+            "top4": float((p <= 4).mean()),
+            "first": float((p == 1).mean()),
+            "stopped": self.stopped,
+        }
+
+
+def _tensors(obs, idx, device):
+    return (torch.as_tensor(obs["features"][idx], device=device),
+            torch.as_tensor(obs["cards"][idx], dtype=torch.long, device=device),
+            torch.as_tensor(obs["action_mask"][idx], device=device))
+
+
+class RolloutCollector:
+    def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu"):
+        self.env, self.model = env, model
+        self.gamma, self.lam, self.device = gamma, lam, device
+        self.traj = [[] for _ in range(env.n_slots)]
+        self.obs = env.observe()
+        self.env_steps = 0
+
+    def _act_ready(self):
+        obs = self.obs
+        ready = np.flatnonzero(obs["ready"])
+        actions = np.zeros(self.env.n_slots, dtype=np.int64)
+        if ready.size == 0:
+            return actions, ready, None, None
+        f, c, m = _tensors(obs, ready, self.device)
+        a, logp, v = self.model.act(f, c, m)
+        a, logp, v = a.cpu().numpy(), logp.cpu().numpy(), v.cpu().numpy()
+        actions[ready] = a
+        for k, s in enumerate(ready):
+            t = self.traj[s]
+            if t and not t[-1].done and t[-1].next_value is None:
+                t[-1].next_value = float(v[k])
+            t.append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
+                           int(a[k]), float(logp[k]), float(v[k])))
+        return actions, ready, a, v
+
+    def collect(self, n_steps, stats=None):
+        """Step the environment `n_steps` times; returns a dict of flat arrays (features,
+        cards, mask, action, logp, value, advantage, ret) of the closed transitions."""
+        self.model.eval()
+        for _ in range(n_steps):
+            actions, _, _, _ = self._act_ready()
+            rewards, dones, info = self.env.step(actions)
+            self.env_steps += 1
+            for s in np.flatnonzero((rewards != 0) | dones):
+                t = self.traj[s]
+                if t:
+                    t[-1].reward += float(rewards[s])
+                    if dones[s]:
+                        t[-1].done = True
+                if dones[s] and stats is not None:
+                    stats.add(info["placement"][s])
+            self.obs = self.env.observe()
+        # Close the transitions of slots that must act now with their current values.
+        ready = np.flatnonzero(self.obs["ready"])
+        if ready.size:
+            f, c, m = _tensors(self.obs, ready, self.device)
+            _, _, v = self.model.act(f, c, m)
+            for k, s in enumerate(ready):
+                t = self.traj[s]
+                if t and not t[-1].done and t[-1].next_value is None:
+                    t[-1].next_value = float(v[k])
+        return self._drain()
+
+    def _drain(self):
+        out = []
+        for s, t in enumerate(self.traj):
+            n = len(t)
+            if n and not t[-1].done and t[-1].next_value is None:
+                n -= 1  # the open last transition waits for the next rollout
+            closed, self.traj[s] = t[:n], t[n:]
+            adv = 0.0
+            advs = np.zeros(n, dtype=np.float32)
+            for i in range(n - 1, -1, -1):
+                st = closed[i]
+                nonterm = 0.0 if st.done else 1.0
+                nv = 0.0 if st.done else st.next_value
+                delta = st.reward + self.gamma * nv - st.value
+                adv = delta + self.gamma * self.lam * nonterm * adv
+                advs[i] = adv
+            out.extend(zip(closed, advs))
+        if not out:
+            return None
+        steps, advs = zip(*out)
+        advs = np.asarray(advs, dtype=np.float32)
+        values = np.asarray([s.value for s in steps], dtype=np.float32)
+        return {
+            "features": np.stack([s.features for s in steps]),
+            "cards": np.stack([s.cards for s in steps]),
+            "mask": np.stack([s.mask for s in steps]),
+            "action": np.asarray([s.action for s in steps], dtype=np.int64),
+            "logp": np.asarray([s.logp for s in steps], dtype=np.float32),
+            "value": values,
+            "advantage": advs,
+            "ret": advs + values,
+        }

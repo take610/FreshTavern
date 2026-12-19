@@ -67,6 +67,11 @@ while True:
   `(seed, game, episode)`. Results do not depend on `threads`.
 - `env.save(i)` / `env.load(i, s)` save and restore game `i` exactly; `env.game(i)` returns an
   independent copy to inspect or search from.
+- `env.bot_actions()` gives the scripted bot's action for every ready slot (-1 for the others)
+  without moving the games' random streams: a teacher for imitation learning or a baseline.
+
+A baseline training pipeline (behaviour cloning, PPO, evaluation) is in `taverngym.rl`; see
+[Reinforcement learning](RL.md).
 
 **Observation.** A player view with only what the real client shows: `features` (3,497 floats; 3,227 before the 37.2 work:
 global state, warband, hand, Tavern, pending choice, quests, opponents' last seen warbands)

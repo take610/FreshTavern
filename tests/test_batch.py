@@ -100,3 +100,23 @@ def test_bad_arguments():
             BatchEnv(**kwargs)
     with pytest.raises(ValueError, match="hero_choice"):
         BatchEnv(1, config={"hero_choice": 4})
+
+
+def test_bot_actions_are_legal_and_do_not_change_the_games():
+    a, b = BatchEnv(4, seed=3, controlled=(0, 2), threads=2), BatchEnv(4, seed=3, controlled=(0, 2))
+    for _ in range(40):
+        obs = a.observe()
+        teacher = a.bot_actions()
+        assert teacher.dtype == np.int64 and teacher.shape == (a.n_slots,)
+        for s in range(a.n_slots):
+            if obs["ready"][s]:
+                assert obs["action_mask"][s][teacher[s]]
+            else:
+                assert teacher[s] == -1
+        # Asking for the bot's actions leaves the random streams alone: a twin environment
+        # that never asks plays the same game.
+        act = np.maximum(teacher, 0)
+        assert [a.save(i) for i in range(4)] == [b.save(i) for i in range(4)]
+        ra, da, _ = a.step(act)
+        rb, db, _ = b.step(act)
+        assert np.array_equal(ra, rb) and np.array_equal(da, db)
