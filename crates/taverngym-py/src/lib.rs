@@ -146,6 +146,25 @@ impl PyGame {
             .map_err(PyValueError::new_err)?;
         Ok(PyGame { g })
     }
+    /// A recruit-phase game whose seat 0 is in the position of a replay snapshot (JSON of
+    /// `taverngym::replay::Snapshot`); for observing, not for playing on. ValueError on an
+    /// unknown card.
+    #[staticmethod]
+    #[pyo3(signature = (snapshot_json, seed=0, config_json=None))]
+    fn from_snapshot(
+        py: Python<'_>,
+        snapshot_json: &str,
+        seed: u64,
+        config_json: Option<&str>,
+    ) -> PyResult<Self> {
+        let cfg = parse_config(config_json)?;
+        let snap: taverngym::replay::Snapshot = serde_json::from_str(snapshot_json)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let g = py
+            .detach(|| taverngym::replay::game_from_snapshot(seed, cfg, &snap))
+            .map_err(PyValueError::new_err)?;
+        Ok(PyGame { g })
+    }
     fn log(&self) -> Vec<String> {
         self.g.log.clone()
     }

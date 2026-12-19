@@ -81,3 +81,25 @@ def test_bc_then_ppo_then_eval_run(tmp_path):
     res = evaluate(str(tmp_path / "ppo" / "final.pt"), episodes=2, games=2, env_threads=1,
                    torch_threads=1)
     assert res["episodes"] + res["stopped"] == 2
+
+
+def test_bc_from_replay_decisions(tmp_path):
+    from taverngym import replay
+    from taverngym.rl import bc_replay
+    from test_replay import tiny_replay
+
+    paths = []
+    for i in range(4):
+        p = tmp_path / f"g{i}.xml"
+        p.write_bytes(tiny_replay())
+        paths.append(p)
+    d = replay.extract(paths, log=lambda *_: None)
+    d.pop("stats")
+    np.savez(tmp_path / "d.npz", **d)
+    bc_replay.train(bc_replay.ReplayBCConfig(data=str(tmp_path / "d.npz"),
+                                             run=str(tmp_path / "bcr"), epochs=2, minibatch=4,
+                                             val_frac=0.25, torch_threads=1, **SMALL))
+    assert (tmp_path / "bcr" / "final.pt").exists()
+    assert (tmp_path / "bcr" / "best.pt").exists()
+    model, _ = load_checkpoint(tmp_path / "bcr" / "final.pt")
+    assert model.dims["hidden"] == 64

@@ -33,6 +33,35 @@ every controlled seat. `--resume runs/ppo/iter00500.pt` continues a run with its
 Each run directory gets `config.json`, `log.jsonl` (one line per iteration: placements of the
 episodes that finished, losses, KL, explained variance, timings) and checkpoints.
 
+## Imitation from replays
+
+Real games recorded as HSReplay XML (one `.xml` or `.xml.zip` per game, as Hearthstone Deck
+Tracker and Firestone save them) can replace or complement the bot as the teacher:
+
+```bash
+# Decisions of the recording player -> observations, legal masks and actions
+python -m taverngym.replay extract replays/ replays.npz --index replays/index.csv --modes battlegrounds
+
+# Supervised training, a tenth of the games held out for validation accuracy
+python -m taverngym.rl bc-replay --data replays.npz --run runs/bcr --epochs 20
+python -m taverngym.rl eval runs/bcr/best.pt --episodes 500
+python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-warmup 20
+```
+
+[replay.py](../python/taverngym/replay.py) follows the entity tags of the log, takes a snapshot
+of the recording player at each `<Options>` (hero, Health, Tier, Gold, warband, hand, Tavern) and
+reads the decision from what happened before the next one: buy, sell, play (with the position
+the minion landed on), Magnetize, Activate, Refresh, Freeze, upgrade, Hero Power, a warband move,
+or ending the turn. `Game.from_snapshot` rebuilds each snapshot in the engine, so the observation
+and mask are exactly what TavernGym produces; the rest of the lobby (other warbands, the pool)
+comes from a template game. Decisions whose action is not legal in the rebuilt position, or
+whose position holds a card the table lacks, are dropped and counted in the extraction report.
+Discovers, targets of Hero Powers and Battlecries and the hero choice are not extracted.
+
+The 37.2 cards are in the card table under provisional ids (`DBF_<dbf>`); `card_aliases.json`
+(made by [tools/hsbg_ids.py](../tools/hsbg_ids.py) from the hsbg.cards API) maps the client ids
+of replays to them.
+
 ## Components
 
 | Module | Contents |
@@ -40,6 +69,7 @@ episodes that finished, losses, KL, explained variance, timings) and checkpoints
 | [model.py](../python/taverngym/rl/model.py) | `ActorCritic`: a learned embedding per card slot, concatenated in slot order with the symlog-scaled features, an MLP trunk with LayerNorm, a masked policy head (245 logits) and a value head. Checkpoint save and load. |
 | [rollout.py](../python/taverngym/rl/rollout.py) | `RolloutCollector`: per-slot trajectories and GAE. Slots need not act in lockstep (self-play, a seat knocked out while another acts); a reward arriving between two actions goes to the slot's last transition, and an open transition carries over to the next rollout. |
 | [bc.py](../python/taverngym/rl/bc.py) | Behaviour cloning on the labels of `BatchEnv.bot_actions()`. |
+| [bc_replay.py](../python/taverngym/rl/bc_replay.py) | Behaviour cloning on replay decisions, validated on held-out games. |
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 

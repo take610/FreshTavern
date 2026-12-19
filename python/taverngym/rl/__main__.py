@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,ppo,eval} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval} ..."""
 
 import argparse
 import dataclasses
@@ -27,12 +27,15 @@ def _add_config_args(p, cfg_cls):
 
 def main(argv=None):
     from taverngym.rl.bc import BCConfig
+    from taverngym.rl.bc_replay import ReplayBCConfig
     from taverngym.rl.ppo import PPOConfig
 
     ap = argparse.ArgumentParser(prog="python -m taverngym.rl")
     sub = ap.add_subparsers(dest="cmd", required=True)
     _add_config_args(sub.add_parser("bc", help="behaviour cloning from the scripted bot"),
                      BCConfig)
+    _add_config_args(sub.add_parser("bc-replay", help="behaviour cloning from replay decisions"
+                                    " (taverngym.replay extract)"), ReplayBCConfig)
     _add_config_args(sub.add_parser("ppo", help="PPO training"), PPOConfig)
     ev = sub.add_parser("eval", help="mean placement against the scripted bots")
     ev.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
@@ -56,6 +59,10 @@ def main(argv=None):
         from taverngym.rl.bc import train
 
         train(BCConfig(**kw))
+    elif a.cmd == "bc-replay":
+        from taverngym.rl.bc_replay import train
+
+        train(ReplayBCConfig(**kw))
     else:
         from taverngym.rl.ppo import train
 

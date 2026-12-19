@@ -1,0 +1,372 @@
+"""Decisions from Hearthstone Battlegrounds replays (HSReplay XML), for imitation learning.
+
+    python -m taverngym.replay extract REPLAY_DIR out.npz            # every *.xml / *.xml.zip
+    python -m taverngym.replay extract REPLAY_DIR out.npz --index REPLAY_DIR/index.csv \\
+        --modes battlegrounds                                         # solo games only
+
+A replay logs the game state as entity tags and, at each decision of the recording player,
+the options the client offered (`<Options>`). The parser keeps the entity state, takes a
+`Snapshot` of the recording player at each decision (hero, Health, Tier, Gold, warband, hand,
+Tavern) and reads the decision from what happened before the next one:
+
+| replay | TavernGym action |
+| :--- | :--- |
+| `TB_BaconShop_DragBuy[_Spell]` on a Tavern card | buy that Tavern slot |
+| `TB_BaconShop_DragSell` on a minion | sell that warband slot |
+| Refresh / Freeze / Tavern upgrade buttons | refresh / freeze / upgrade |
+| the Hero Power | hero power (slot 0) |
+| a hand card played | play that hand card at the warband position it landed on, or Magnetize |
+| a warband minion played (Activate) | activate it |
+| a warband minion moved, nothing played | move it |
+| the turn ended, nothing done | end turn |
+
+Client card ids that the card table holds under a provisional id (the 37.2 cards, "DBF_<dbf>")
+are mapped through `card_aliases.json`.
+
+Targets of Hero Powers and Battlecries, Discovers and hero choices are pending choices that a
+snapshot does not hold: those decisions are not extracted. Each snapshot is rebuilt in the
+engine (`taverngym.Game.from_snapshot`) to get the observation and legal mask TavernGym uses;
+a decision whose action is not legal there (an effect the engine models differently, a card
+the table lacks) is dropped and counted.
+"""
+
+import csv
+import io
+import json
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+# Hearthstone game tags (GameTag enum).
+ZONE, CONTROLLER, ZONE_POSITION, CARDTYPE = 49, 50, 263, 202
+ATK, HEALTH, DAMAGE, ARMOR, COST, PREMIUM = 47, 45, 44, 292, 48, 12
+RESOURCES, RESOURCES_USED, TEMP_RESOURCES, TURN, HERO_ENTITY = 26, 25, 295, 20, 27
+FROZEN, LEADERBOARD_PLACE, PLAYER_ID = 260, 1373, 30
+KEYWORD_TAGS = {
+    "TAUNT": 190, "DIVINE_SHIELD": 194, "WINDFURY": 189, "STEALTH": 191, "POISONOUS": 363,
+    "REBORN": 1085, "VENOMOUS": 2853, "MEGA_WINDFURY": 1366, "MAGNETIC": 849,
+}
+Z_PLAY, Z_HAND = 1, 3
+T_HERO, T_MINION, T_SPELL, T_HERO_POWER, T_BG_SPELL = 3, 4, 5, 10, 42
+BLOCK_PLAY = "7"
+
+N_POS, N_BOARD = 8, 7
+A_END, A_REFRESH, A_FREEZE, A_UPGRADE, A_HERO_POWER = 0, 1, 2, 3, 4
+A_BUY, A_SELL, A_ACTIVATE, A_PLAY, A_MAGNETIZE, A_MOVE = 8, 16, 23, 46, 126, 196
+
+
+_ALIASES = None
+
+
+def card_id(client_id):
+    """The card table's id for a client card id: the same, or its alias for cards the table
+    holds under a provisional id (`card_aliases.json`, made by tools/hsbg_ids.py)."""
+    global _ALIASES
+    if _ALIASES is None:
+        _ALIASES = json.loads((Path(__file__).with_name("card_aliases.json"))
+                              .read_text(encoding="utf-8"))
+    return _ALIASES.get(client_id, client_id)
+
+
+def read_xml(path):
+    """The XML text of a replay file (`.xml` or a zip holding one)."""
+    path = Path(path)
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as z:
+            name = next(n for n in z.namelist() if n.endswith(".xml"))
+            return z.read(name)
+    return path.read_bytes()
+
+
+class _State:
+    def __init__(self):
+        self.tags = {}
+        self.card = {}
+        self.main_player = None  # (entity id, playerID)
+        self.tiers_bought = 0
+
+    def tag(self, e, t, default=0):
+        return self.tags.get(e, {}).get(t, default)
+
+    def set_entity(self, el):
+        eid = int(el.get("id") or el.get("entity"))
+        d = self.tags.setdefault(eid, {})
+        for x in el:
+            if x.tag == "Tag":
+                d[int(x.get("tag"))] = int(x.get("value"))
+        if el.get("cardID"):
+            self.card[eid] = el.get("cardID")
+
+    def mine(self, zone, kinds):
+        pid = self.main_player[1]
+        es = [e for e, d in self.tags.items()
+              if d.get(ZONE) == zone and d.get(CONTROLLER) == pid and d.get(CARDTYPE) in kinds
+              and e in self.card]
+        return sorted(es, key=lambda e: self.tag(e, ZONE_POSITION))
+
+    def board(self):
+        return self.mine(Z_PLAY, (T_MINION,))
+
+    def hand(self):
+        return self.mine(Z_HAND, (T_MINION, T_SPELL, T_BG_SPELL))
+
+    def shop(self):
+        """Tavern offers: minions left to right, then spells (the order of a snapshot)."""
+        pid = self.main_player[1]
+        offers = [e for e, d in self.tags.items()
+                  if d.get(ZONE) == Z_PLAY and d.get(CONTROLLER) not in (None, pid)
+                  and d.get(CARDTYPE) in (T_MINION, T_BG_SPELL) and e in self.card]
+        return sorted(offers, key=lambda e: (self.tag(e, CARDTYPE) != T_MINION,
+                                             self.tag(e, ZONE_POSITION)))
+
+    def snap_card(self, e):
+        c = {"id": card_id(self.card[e])}
+        if self.tag(e, CARDTYPE) == T_MINION:
+            c["atk"] = self.tag(e, ATK)
+            c["hp"] = self.tag(e, HEALTH) - self.tag(e, DAMAGE)
+            c["golden"] = self.tag(e, PREMIUM) > 0
+            c["keywords"] = [k for k, t in KEYWORD_TAGS.items() if self.tag(e, t)]
+        return c
+
+    def snapshot(self):
+        pe, _ = self.main_player
+        hero = self.tag(pe, HERO_ENTITY)
+        shop = self.shop()
+        return {
+            "turn": max(1, self.tag(pe, TURN)),
+            "hero": card_id(self.card[hero]) if hero in self.card else None,
+            "health": self.tag(hero, HEALTH) - self.tag(hero, DAMAGE),
+            "armor": self.tag(hero, ARMOR),
+            "tier": min(7, 1 + self.tiers_bought),
+            "gold": (self.tag(pe, RESOURCES) - self.tag(pe, RESOURCES_USED)
+                     + self.tag(pe, TEMP_RESOURCES)),
+            "frozen": any(self.tag(e, FROZEN) for e in shop),
+            "board": [self.snap_card(e) for e in self.board()],
+            "hand": [self.snap_card(e) for e in self.hand()],
+            "shop": [self.snap_card(e) for e in shop],
+        }
+
+
+def _first_play_block(window):
+    """The first PLAY block of a window (its element)."""
+    for el in window:
+        if el.tag == "Block" and el.get("type") == BLOCK_PLAY:
+            return el
+    return None
+
+
+def _move(before, after):
+    """(from, to) when exactly one minion changed place between two warband orders."""
+    if before == after or sorted(before) != sorted(after):
+        return None
+    for i, e in enumerate(before):
+        rest = before[:i] + before[i + 1:]
+        if rest == [x for x in after if x != e]:
+            return i, after.index(e)
+    return None
+
+
+def decisions(xml_bytes):
+    """Yield (snapshot dict, action index or None, reason) for each decision of the recording
+    player, plus a final {"placement": n} dict as the last item."""
+    root = ET.parse(io.BytesIO(xml_bytes)).getroot()
+    game = root.find("Game")
+    st = _State()
+    # Flatten the log in order, keeping Blocks as markers with their children after them.
+    events = []
+
+    def flatten(node):
+        for ch in node:
+            events.append(ch)
+            if ch.tag == "Block":
+                flatten(ch)
+                events.append(ET.Element("BlockEnd", {"entity": ch.get("entity")}))
+
+    flatten(game)
+    pending = None  # (snapshot, hand, board, shop, turn) at the last Options
+
+    def close(window, now_board, now_turn):
+        _, hand, board, shop, turn = pending
+        block = _first_play_block(window)
+        if block is not None:
+            return _action_of_block(block, window, st, hand, board, shop)
+        mv = _move(board, now_board)
+        if mv is not None:
+            f, t = mv
+            if f < N_BOARD and t < N_BOARD:
+                return A_MOVE + f * N_BOARD + t, "move"
+            return None, "move_out_of_range"
+        if now_turn != turn:
+            return A_END, "end_turn"
+        return None, "no_action"
+
+    window = []
+    for el in events:
+        t = el.tag
+        if t == "Player":
+            st.set_entity(el)
+            if el.get("isMainPlayer") == "true":
+                st.main_player = (int(el.get("id")), int(el.get("playerID")))
+            continue
+        if t in ("GameEntity", "FullEntity", "ShowEntity", "ChangeEntity"):
+            st.set_entity(el)
+        elif t == "TagChange":
+            st.tags.setdefault(int(el.get("entity")), {})[int(el.get("tag"))] = int(el.get("value"))
+        elif t == "Block" and el.get("type") == BLOCK_PLAY:
+            name = st.card.get(int(el.get("entity")), "")
+            if "TechUp" in name and st.tag(int(el.get("entity")), CONTROLLER) == st.main_player[1]:
+                st.tiers_bought += 1
+        if t == "Options" and st.main_player is not None:
+            if pending is not None:
+                a, why = close(window, st.board(), st.tag(st.main_player[0], TURN))
+                yield pending[0], a, why
+            pending = (st.snapshot(), st.hand(), st.board(), st.shop(),
+                       st.tag(st.main_player[0], TURN))
+            window = []
+        elif pending is not None:
+            window.append(el)
+    if pending is not None:
+        a, why = close(window, st.board(), st.tag(st.main_player[0], TURN))
+        yield pending[0], a, why
+    hero = st.tag(st.main_player[0], HERO_ENTITY)
+    yield {"placement": st.tag(hero, LEADERBOARD_PLACE)}
+
+
+def _action_of_block(block, window, st, hand, board, shop):
+    e = int(block.get("entity"))
+    target = int(block.get("target") or 0)
+    name = st.card.get(e, "")
+    if name.startswith("TB_BaconShop_DragBuy"):
+        return (A_BUY + shop.index(target), "buy") if target in shop else (None, "buy_unknown")
+    if name.startswith("TB_BaconShop_DragSell"):
+        if target in board and board.index(target) < N_BOARD:
+            return A_SELL + board.index(target), "sell"
+        return None, "sell_unknown"
+    if "Reroll_Button" in name:
+        return A_REFRESH, "refresh"
+    if "LockAll_Button" in name:
+        return A_FREEZE, "freeze"
+    if "TechUp" in name:
+        return A_UPGRADE, "upgrade"
+    if st.tag(e, CARDTYPE) == T_HERO_POWER:
+        return A_HERO_POWER, "hero_power"
+    if e in hand:
+        h = hand.index(e)
+        if h >= 10:
+            return None, "hand_out_of_range"
+        if target in board and st.tag(e, KEYWORD_TAGS["MAGNETIC"]):
+            return A_MAGNETIZE + h * N_BOARD + board.index(target), "magnetize"
+        if st.tag(e, CARDTYPE) == T_MINION:
+            pos = _landed_position(window, e, st)
+            return A_PLAY + h * N_POS + min(pos, N_POS - 1), "play_minion"
+        return A_PLAY + h * N_POS, "play_spell"
+    if e in board:
+        return A_ACTIVATE + board.index(e), "activate"
+    return None, "other_block"
+
+
+def _landed_position(window, e, st):
+    """Where a played minion entered the warband (0-based), from its first ZONE_POSITION
+    change in the window, else its final position."""
+    for el in window:
+        if (el.tag == "TagChange" and int(el.get("entity")) == e
+                and int(el.get("tag")) == ZONE_POSITION and int(el.get("value")) > 0):
+            return int(el.get("value")) - 1
+    return max(0, st.tag(e, ZONE_POSITION) - 1)
+
+
+def extract(paths, seed=0, config=None, log=print):
+    """Observation arrays of every extractable decision in `paths`: dict of `features`
+    float32 [n, OBS_FLOATS], `cards` int32 [n, OBS_CARDS], `mask` bool [n, N_ACTIONS],
+    `action` int64 [n], `placement` uint8 [n] (the recording player's final place in that
+    game), `game` int32 [n] (index into `paths`), and `stats` (a Counter of outcomes)."""
+    import taverngym
+
+    cfg = json.dumps(config) if config is not None else None
+    out = {k: [] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    stats = Counter()
+    for gi, path in enumerate(paths):
+        try:
+            items = list(decisions(read_xml(path)))
+        except (ET.ParseError, zipfile.BadZipFile, StopIteration, KeyError, TypeError) as exc:
+            stats["bad_file"] += 1
+            log(f"{path}: {exc}")
+            continue
+        placement = items[-1]["placement"]
+        n0 = len(out["action"])
+        for snap, action, why in items[:-1]:
+            if action is None:
+                stats["skip_" + why] += 1
+                continue
+            try:
+                g = taverngym.Game.from_snapshot(json.dumps(snap), seed, cfg)
+            except ValueError as exc:
+                stats["unknown_card" if "unknown card" in str(exc) else "snapshot_error"] += 1
+                continue
+            mask = np.frombuffer(g.legal_mask(0), dtype=np.uint8).astype(bool)
+            if not mask[action]:
+                stats["illegal_" + why] += 1
+                continue
+            f, c = g.observe(0)
+            out["features"].append(np.frombuffer(f, dtype="<f4"))
+            out["cards"].append(np.frombuffer(c, dtype="<i4"))
+            out["mask"].append(mask)
+            out["action"].append(action)
+            out["placement"].append(placement)
+            out["game"].append(gi)
+            stats["ok_" + why] += 1
+        log(f"[{gi + 1}/{len(paths)}] {Path(path).name}: {len(out['action']) - n0} decisions, "
+            f"placement {placement}")
+    if not out["action"]:
+        raise ValueError(f"no decisions extracted: {dict(stats)}")
+    return {
+        "features": np.stack(out["features"]).astype(np.float32),
+        "cards": np.stack(out["cards"]).astype(np.int32),
+        "mask": np.stack(out["mask"]),
+        "action": np.asarray(out["action"], dtype=np.int64),
+        "placement": np.asarray(out["placement"], dtype=np.uint8),
+        "game": np.asarray(out["game"], dtype=np.int32),
+        "stats": stats,
+    }
+
+
+def replay_files(directory, index=None, modes=None):
+    """Replay files of `directory`; with an `index` CSV (columns reviewId, mode), only those
+    whose mode is in `modes`."""
+    directory = Path(directory)
+    files = sorted([*directory.glob("*.xml"), *directory.glob("*.xml.zip")])
+    if index and modes:
+        with open(index, newline="", encoding="utf-8") as f:
+            keep = {r["reviewId"] for r in csv.DictReader(f) if r["mode"] in modes}
+        files = [p for p in files if p.name.split(".")[0] in keep]
+    return files
+
+
+def main(argv=None):
+    import argparse
+
+    ap = argparse.ArgumentParser(prog="python -m taverngym.replay")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    ex = sub.add_parser("extract", help="replays -> npz of observations and actions")
+    ex.add_argument("replays", help="directory of .xml / .xml.zip replays")
+    ex.add_argument("out", help="output .npz")
+    ex.add_argument("--index", help="CSV with reviewId and mode columns")
+    ex.add_argument("--modes", nargs="+", default=["battlegrounds"])
+    ex.add_argument("--limit", type=int, default=None, help="first N replays only")
+    a = ap.parse_args(argv)
+    files = replay_files(a.replays, a.index, a.modes)[:a.limit]
+    data = extract(files)
+    stats = data.pop("stats")
+    np.savez_compressed(a.out, **data, files=np.asarray([p.name for p in files]))
+    print(json.dumps(dict(sorted(stats.items())), indent=2))
+    print(f"{len(data['action'])} decisions from {len(files)} replays -> {a.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())
