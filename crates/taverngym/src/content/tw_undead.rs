@@ -275,14 +275,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Ghoul-acabra: after you trigger a Deathrattle, give your minions +3/+2
-        // (+6/+4) permanently. Each trigger counts (extra triggers too).
+        // Timewarped Ghoul-acabra: after you trigger a Deathrattle, give your minions +4/+3
+        // (+8/+6) permanently (37.2.2). Each trigger counts (extra triggers too).
         (
             "BG34_Giant_609",
             Script {
                 on_event: Some(|c, me, e| {
                     if matches!(e, Event::DeathrattleTriggered { side, .. } if *side == me.side) {
-                        buff_all_perm(c, me.side, 3 * me.g(), 2 * me.g());
+                        buff_all_perm(c, me.side, 4 * me.g(), 3 * me.g());
                     }
                 }),
                 listens: ev::DEATHRATTLE,
@@ -321,8 +321,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Anub'arak: after you play an Undead, your Undead have an extra +3 (+6)
-        // Attack this game. Playing this one doesn't count.
+        // Timewarped Anub'arak: after you play an Undead, your Undead have an extra +5 (+10)
+        // Attack this game (37.2.2). Playing this one doesn't count.
         (
             "BG34_PreMadeChamp_083",
             Script {
@@ -332,7 +332,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && played.source != me.eid
                         && played.races.intersects(Races::UNDEAD)
                     {
-                        undead_atk(c, me.side, 3 * me.g());
+                        undead_atk(c, me.side, 5 * me.g());
                     }
                 }),
                 listens: ev::PLAYED,

@@ -1,5 +1,6 @@
 """tools/blizzard_cards.py offline: the 37.2 overlay built from the committed card library snapshot."""
 
+import gzip
 import importlib.util
 import json
 from pathlib import Path
@@ -58,8 +59,10 @@ def test_the_overlay_applies_to_the_table(tmp_path):
     base.write_text(json.dumps(bz.base_table(), ensure_ascii=False), encoding="utf-8")
     manual = bz.OVERLAY.with_name("37.2.manual.json")
     text = gen.generate(["--base", str(base), "--overlay", str(bz.OVERLAY), "--overlay", str(manual)])
-    # The committed table is the 37.0.2 table with both 37.2 overlays.
-    assert text == bz.TABLE.read_text(encoding="utf-8")
+    # The 37.2 table kept in tools/snapshots (the base of the 37.2.2 overlay, see
+    # test_hsbg_notes.py) is the 37.0.2 table with both 37.2 overlays.
+    snap = bz.ROOT / "tools" / "snapshots" / "cards_37.2.json.gz"
+    assert text == gzip.decompress(snap.read_bytes()).decode("utf-8")
     db = json.loads(text)
     cards = {c["id"]: c for c in db["cards"]}
     new = list(o["new_cards"])
@@ -106,3 +109,15 @@ def test_chinese_texts_follow_number_changes_or_are_left_empty():
         assert o["cards"][cid]["text_zh"] == ""
     for c in o["new_cards"]:
         assert not bz.has_holes(c["text_zh"])
+
+
+def test_known_cards_take_timewarp_costs_and_hero_armor():
+    ov, o = built()
+    timewarp = ov.pools()["timewarp"]
+    for c in o["new_cards"]:
+        if c["kind"] == "minion":
+            # A Timewarp minion costs its Chronum (1 or 2); others the usual 3 Gold.
+            assert c["cost"] == (ov.lib[c["dbf"]]["en"]["manaCost"] if c["dbf"] in timewarp else 3)
+    # Known cards: Timewarped Goldrinn went from 2 to 1 Chronum, C'Thun from 20 to 12 Armor.
+    assert o["cards"]["BG34_Giant_362"]["cost"] == 1
+    assert o["cards"]["TB_BaconShop_HERO_29"]["armor"] == 12

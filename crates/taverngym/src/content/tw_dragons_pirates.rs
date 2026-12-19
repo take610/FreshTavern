@@ -155,15 +155,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Timewarped Poet: Divine Shield. All your Dragons keep Bonus Keywords and stats
         // (golden: double stats) gained in combat: `Ctx::keep_combat_gain`.
         ("BG34_Giant_314", E),
-        // Timewarped Peggy: whenever a card is added to your hand, give your Pirates +1/+1
-        // (golden: twice).
+        // Timewarped Peggy: whenever a card is added to your hand, give your Pirates +2/+3
+        // (golden: twice; 37.2.2, +1/+1 before).
         (
             "BG34_Giant_327",
             Script {
                 on_event: Some(|c, me, e| {
                     if matches!(e, Event::CardAdded { side, .. } if *side == me.side) {
                         for _ in 0..me.g() {
-                            buff_pirates(c, me.side, 1, 1);
+                            buff_pirates(c, me.side, 2, 3);
                         }
                     }
                 }),
@@ -228,7 +228,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Raider: after you play a card from Tier 4 or above, give your Pirates
-        // +3/+2 (golden: twice). Any card with a Tier counts (minion, Tavern spell), by its
+        // +5/+4 (golden: twice; 37.2.2, +3/+2 before). Any card with a Tier counts (minion, Tavern spell), by its
         // printed Tier; playing the Raider itself doesn't.
         (
             "BG34_PreMadeChamp_065",
@@ -240,7 +240,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && db().get(*card).tier >= 4
                     {
                         for _ in 0..me.g() {
-                            buff_pirates(c, me.side, 3, 2);
+                            buff_pirates(c, me.side, 5, 4);
                         }
                     }
                 }),

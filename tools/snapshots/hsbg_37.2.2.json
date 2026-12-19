@@ -1,0 +1,2160 @@
+{
+ "meta": {
+  "source": "https://hsbg.cards/patch-notes/37.2.2",
+  "fetched": "2026-12-18"
+ },
+ "sections": {
+  "Returning Cards": [
+   {
+    "name": "Leyline Surfacer",
+    "head": "Tier 4 (Elemental) — 4/6",
+    "changes": [],
+    "text": "Battlecry and Deathrattle: Get an Arcane Absorption."
+   },
+   {
+    "name": "Air Baller",
+    "head": "Tier 4 (Elemental) — 6/6",
+    "changes": [],
+    "text": "When you sell this, give your minions +2/+2. Improve your future Ballers."
+   },
+   {
+    "name": "Arcane Absorption",
+    "head": "Tier 4",
+    "changes": [],
+    "text": "Give a friendly Elemental half the stats of the highest-Health minion in the Tavern."
+   }
+  ],
+  "Changed Minions": [
+   {
+    "name": "Sickly Ooze",
+    "head": "Tier 4 (Aberration) — 4/6",
+    "changes": [
+     [
+      "Tier",
+      "3",
+      "4"
+     ],
+     [
+      "Attack",
+      "2",
+      "4"
+     ],
+     [
+      "Health",
+      "4",
+      "6"
+     ]
+    ]
+   },
+   {
+    "name": "Underrot Spawn",
+    "head": "Tier 2 (Aberration) — 2/1",
+    "changes": [
+     [
+      "Health",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "The Shadow of Doubt",
+    "head": "Tier 6 (Aberration) — 10/10",
+    "changes": [
+     [
+      "Attack",
+      "6",
+      "10"
+     ],
+     [
+      "Health",
+      "8",
+      "10"
+     ],
+     [
+      "Text",
+      "Whenever a card is added to your hand, give your Deity +4/+5.",
+      "Whenever a card is added to your hand, give your Deity +5/+5."
+     ]
+    ]
+   },
+   {
+    "name": "Voidpriest Cloner",
+    "head": "Tier 3 (Aberration) — 5/6",
+    "changes": [
+     [
+      "Text",
+      "After you discard a card, Pass a plain copy of it. (Once per turn.)",
+      "After you discard a non-Timewarped card, Pass a plain copy of it. (Once per turn.)"
+     ]
+    ]
+   },
+   {
+    "name": "Ribbiting Magician",
+    "head": "Tier 5 (Beast) — 3/9",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Health",
+      "8",
+      "9"
+     ],
+     [
+      "Text",
+      "Avenge (4): Your Tavern spells give an extra +1/+2 this game.",
+      "Avenge (3): Your Tavern spells give an extra +2/+1 this game."
+     ]
+    ]
+   },
+   {
+    "name": "Elder Moonbeast",
+    "head": "Tier 6 (Beast) — 12/8",
+    "changes": [
+     [
+      "Attack",
+      "9",
+      "12"
+     ],
+     [
+      "Health",
+      "9",
+      "8"
+     ],
+     [
+      "Text",
+      "Whenever you cast a spell on this, give your Beasts +2/+2 this game (wherever they are).",
+      "Whenever you cast a spell on this, give your Beasts +3/+3 this game (wherever they are)."
+     ]
+    ]
+   },
+   {
+    "name": "Goldrinn, the Great Wolf",
+    "head": "Tier 6 (Beast) — 6/6",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "6"
+     ],
+     [
+      "Health",
+      "5",
+      "6"
+     ],
+     [
+      "Text",
+      "Deathrattle: Your Beasts have +5/+5 this game (wherever they are).",
+      "Deathrattle: Your Beasts have +6/+6 this game (wherever they are)."
+     ]
+    ]
+   },
+   {
+    "name": "Lurking Leviathan",
+    "head": "Tier 5 (Beast) — 3/9",
+    "changes": [
+     [
+      "Health",
+      "8",
+      "9"
+     ],
+     [
+      "Text",
+      "Whenever you summon a Beast, give it +2 Attack and improve this permanently.",
+      "Whenever you summon a Beast, give it +3 Attack and improve this permanently."
+     ]
+    ]
+   },
+   {
+    "name": "Monstrous Macaw",
+    "head": "Tier 4 (Beast) — 4/3",
+    "changes": [
+     [
+      "Tier",
+      "3",
+      "4"
+     ]
+    ]
+   },
+   {
+    "name": "Loti, Devilsaur Form",
+    "head": "Tier 5 (Beast) — 10/10",
+    "changes": [
+     [
+      "Text",
+      "Mission: Once this deals 60 damage, get a random Tier 7 minion. (60 left!)",
+      "Mission: Once this deals 40 damage, get a random Tier 7 minion. (40 left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Humming Bird",
+    "head": "Tier 2 (Beast) — 1/3",
+    "changes": [
+     [
+      "Health",
+      "4",
+      "3"
+     ],
+     [
+      "Text",
+      "Start of Combat: For the rest of this combat, your Beasts have +1 Attack.",
+      "Start of Combat: For the rest of this combat, your minions have +1 Attack."
+     ]
+    ]
+   },
+   {
+    "name": "Treasure Parrot",
+    "head": "Tier 3 (Beast, Pirate) — 5/5",
+    "changes": [
+     [
+      "Text",
+      "Mission: Once this deals 35 damage, get a Golden Touch. (35 left!)",
+      "Mission: Once this deals 30 damage, get a Golden Touch. (30 left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Hardy Felhound",
+    "head": "Tier 2 (Demon) — 2/4",
+    "changes": [
+     [
+      "Attack",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Imp-erial",
+    "head": "Tier 3 (Demon) — 3/5",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Health",
+      "6",
+      "5"
+     ]
+    ]
+   },
+   {
+    "name": "Ashen Corruptor",
+    "head": "Tier 4 (Demon) — 8/8",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "8"
+     ],
+     [
+      "Text",
+      "After your hero takes damage, rewind it and give minions in the Tavern +1/+2 this turn.",
+      "After your hero takes damage, rewind it and give minions in the Tavern +1/+1 this turn."
+     ]
+    ]
+   },
+   {
+    "name": "Void Pup Trainer",
+    "head": "Tier 5 (Demon) — 5/5",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "5"
+     ],
+     [
+      "Health",
+      "7",
+      "5"
+     ],
+     [
+      "Text",
+      "Battlecry: Give minions in the Tavern from Tier 3 and below +3/+3 this game.",
+      "Battlecry: Give minions in the Tavern from Tier 3 and below +5/+5 this game."
+     ]
+    ]
+   },
+   {
+    "name": "Devilish Distractor",
+    "head": "Tier 5 (Demon) — 4/8",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "4"
+     ],
+     [
+      "Text",
+      "Whenever you cast a spell on this, give minions in the Tavern +1/+1 this game.",
+      "Whenever you cast a spell on this, give minions in the Tavern +1/+2 this game."
+     ]
+    ]
+   },
+   {
+    "name": "Nether Drake",
+    "head": "Tier 5 (Dragon) — 4/12",
+    "changes": [
+     [
+      "Text",
+      "At the end of your turn, give your Dragons +2/+2 and improve this.",
+      "At the end of your turn, give your Dragons +2/+1 and improve this."
+     ]
+    ]
+   },
+   {
+    "name": "Reverber Drake",
+    "head": "Tier 3 (Dragon) — 2/2",
+    "changes": [
+     [
+      "Text",
+      "Battlecry: Cast Echoing Roar on a friendly Dragon.",
+      "Battlecry: Cast Echoing Roar on a friendly minion."
+     ]
+    ]
+   },
+   {
+    "name": "Kalecgos, Arcane Aspect",
+    "head": "Tier 5 (Dragon) — 4/12",
+    "changes": [
+     [
+      "Text",
+      "After you trigger a Battlecry, give your Dragons +2/+2.",
+      "After you trigger a Battlecry, give your Dragons +3/+3."
+     ]
+    ]
+   },
+   {
+    "name": "Land Upheaver",
+    "head": "Tier 6 (Elemental) — 9/3",
+    "changes": [
+     [
+      "Attack",
+      "8",
+      "9"
+     ],
+     [
+      "Text",
+      "Deathrattle: Give your Elementals +2/+2. (Improved by each Elemental you played this game!)",
+      "Deathrattle: Give your Elementals +3/+2. (Improved by each Elemental you played this game!)"
+     ]
+    ]
+   },
+   {
+    "name": "Wave Watcher",
+    "head": "Tier 5 (Elemental) — 4/9",
+    "changes": [
+     [
+      "Health",
+      "8",
+      "9"
+     ],
+     [
+      "Text",
+      "At the end of your turn, give your Elementals +3/+3. Repeat for each different Bonus Keyword in your warband.",
+      "At the end of your turn, give your Elementals +4/+3. Repeat for each different Bonus Keyword in your warband."
+     ]
+    ]
+   },
+   {
+    "name": "Waveling",
+    "head": "Tier 3 (Elemental) — 3/1",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "3"
+     ],
+     [
+      "Text",
+      "Deathrattle: After the Tavern is Refreshed this game, give a random minion in it +4/+4.",
+      "Deathrattle: After the Tavern is Refreshed this game, give a random minion in it +6/+6."
+     ]
+    ]
+   },
+   {
+    "name": "Stone Age Slab",
+    "head": "Tier 7 (Elemental) — 10/10",
+    "changes": [
+     [
+      "Text",
+      "Activate (0): Give the next minion you buy this turn +20/+20 and double its stats.",
+      "Activate (0): Give the next minion you buy this turn +30/+30 and double its stats."
+     ]
+    ]
+   },
+   {
+    "name": "Light Generator",
+    "head": "Tier 6 (Mech) — 6/6",
+    "changes": [
+     [
+      "Text",
+      "After a friendly minion loses Divine Shield, your Tavern spells give an extra +1 Attack this game.",
+      "After a friendly minion loses Divine Shield, your Tavern spells give an extra +2 Attack this game."
+     ]
+    ]
+   },
+   {
+    "name": "Surging Sanctifier",
+    "head": "Tier 6 (Mech) — 4/8",
+    "changes": [
+     [
+      "Text",
+      "After you cast a spell on this, cast Sanctify.",
+      "Divine Shield. After you cast a spell on this, cast Sanctify."
+     ],
+     [
+      "Keywords",
+      "none",
+      "Divine Shield"
+     ]
+    ]
+   },
+   {
+    "name": "Prototype Builder",
+    "head": "Tier 4 (Mech) — 2/6",
+    "changes": [
+     [
+      "Tier",
+      "3",
+      "4"
+     ],
+     [
+      "Attack",
+      "1",
+      "2"
+     ],
+     [
+      "Health",
+      "1",
+      "6"
+     ]
+    ]
+   },
+   {
+    "name": "Auto Assembler",
+    "head": "Tier 3 (Mech) — 2/2",
+    "changes": [
+     [
+      "Tier",
+      "4",
+      "3"
+     ]
+    ]
+   },
+   {
+    "name": "Ancestral Automaton",
+    "head": "Tier 2 (Mech) — 3/4",
+    "changes": [
+     [
+      "Text",
+      "Has +3/+2 for each other Ancestral Automaton you've summoned this game (wherever this is).",
+      "Has +4/+2 for each other Ancestral Automaton you've summoned this game (wherever this is)."
+     ]
+    ]
+   },
+   {
+    "name": "Greymist Infiltrator",
+    "head": "Tier 4 (Murloc) — 5/6",
+    "changes": [
+     [
+      "Tier",
+      "3",
+      "4"
+     ],
+     [
+      "Attack",
+      "4",
+      "5"
+     ],
+     [
+      "Text",
+      "Mission: Once this takes 20 damage, get a Big Brann Play. (20 left!)",
+      "Mission: Once this deals 15 damage, get a Big Brann Play. (15 left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Gormling Gourmet",
+    "head": "Tier 3 (Murloc) — 3/3",
+    "changes": [
+     [
+      "Tier",
+      "4",
+      "3"
+     ],
+     [
+      "Attack",
+      "4",
+      "3"
+     ]
+    ]
+   },
+   {
+    "name": "Sky Admiral Rogers",
+    "head": "Tier 6 (Pirate) — 6/10",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "6"
+     ],
+     [
+      "Health",
+      "5",
+      "10"
+     ],
+     [
+      "Text",
+      "After you spend 9 Gold, get a random Bounty. (9 Gold left!)",
+      "After you spend 10 Gold, get a random Bounty. (10 Gold left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Ambitious Cannoneer",
+    "head": "Tier 2 (Pirate) — 1/7",
+    "changes": [
+     [
+      "Text",
+      "Mission: End your turn with this at 7 Attack or higher to increase your maximum Gold by 1.",
+      "Mission: End your turn with this at 6 Attack or higher to increase your maximum Gold by 1."
+     ]
+    ]
+   },
+   {
+    "name": "Surfing Sylvar",
+    "head": "Tier 3 (Pirate) — 3/5",
+    "changes": [
+     [
+      "Attack",
+      "2",
+      "3"
+     ],
+     [
+      "Health",
+      "4",
+      "5"
+     ]
+    ]
+   },
+   {
+    "name": "Freedom Fighter",
+    "head": "Tier 5 (Pirate) — 6/6",
+    "changes": [
+     [
+      "Text",
+      "Whenever you buy a card that costs (2) or less, give your Pirates +4/+4.",
+      "Whenever you buy a card that costs (2) or less, give your Pirates +5/+5."
+     ]
+    ]
+   },
+   {
+    "name": "Tenacious Thorn-witch",
+    "head": "Tier 3 (Quilboar) — 5/6",
+    "changes": [
+     [
+      "Attack",
+      "3",
+      "5"
+     ],
+     [
+      "Health",
+      "3",
+      "6"
+     ],
+     [
+      "Text",
+      "Mission: Once 8 spells are cast on this, your Blood Gems give an extra +2/+3 this game. (8 left!)",
+      "Mission: Once 8 spells are cast on this, your Blood Gems give an extra +2/+2 this game. (8 left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Voidtouched Geopriestess",
+    "head": "Tier 5 (Quilboar) — 6/7",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "6"
+     ],
+     [
+      "Text",
+      "Whenever a friendly minion gains a Bonus Keyword, this plays 2 Blood Gems on all your minions.",
+      "Whenever a friendly minion gains a Bonus Keyword, this plays 2 Blood Gems on your other minions."
+     ]
+    ]
+   },
+   {
+    "name": "Earthsong Shaman",
+    "head": "Tier 6 (Quilboar) — 4/8",
+    "changes": [
+     [
+      "Health",
+      "5",
+      "8"
+     ],
+     [
+      "Text",
+      "Windfury. At the end of your turn, this plays a Blood Gem on your minions. Repeat for each Bonus Keyword this has.",
+      "Windfury. At the end of your turn, this plays a Blood Gem on your other minions. Repeat for each Bonus Keyword this has."
+     ]
+    ]
+   },
+   {
+    "name": "Dauntless Adventurer",
+    "head": "Tier 4 (Quilboar) — 5/5",
+    "changes": [
+     [
+      "Tier",
+      "5",
+      "4"
+     ],
+     [
+      "Attack",
+      "4",
+      "5"
+     ],
+     [
+      "Health",
+      "4",
+      "5"
+     ],
+     [
+      "Text",
+      "Battlecry: This plays 2 Blood Gems on a friendly Quilboar. (Improved by each different Bonus Keyword in your warband!)",
+      "Activate (1): This plays 2 Blood Gems on another friendly minion. (Improved by each different Bonus Keyword in your warband!)"
+     ],
+     [
+      "Keywords",
+      "Battlecry",
+      "Activate"
+     ]
+    ]
+   },
+   {
+    "name": "Bristleback Bully",
+    "head": "Tier 2 (Quilboar) — 4/3",
+    "changes": [
+     [
+      "Attack",
+      "3",
+      "4"
+     ],
+     [
+      "Health",
+      "2",
+      "3"
+     ]
+    ]
+   },
+   {
+    "name": "Roadboar",
+    "head": "Tier 2 (Quilboar) — 2/5",
+    "changes": [
+     [
+      "Health",
+      "4",
+      "5"
+     ]
+    ]
+   },
+   {
+    "name": "Crypt Crawler",
+    "head": "Tier 3 (Undead) — 5/6",
+    "changes": [
+     [
+      "Text",
+      "Mission: Once 18 friendly minions die, your Undead have +10 Attack this game, wherever they are. (18 left!)",
+      "Mission: Once 15 friendly minions die, your Undead have +10 Attack this game, wherever they are. (15 left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Shackled Shade",
+    "head": "Tier 5 (Undead) — 4/8",
+    "changes": [
+     [
+      "Text",
+      "Whenever a friendly Deathrattle minion dies, your Undead have +2 Attack this game (wherever they are).",
+      "Whenever a friendly Deathrattle minion dies, your Undead have +3 Attack this game (wherever they are)."
+     ]
+    ]
+   },
+   {
+    "name": "Plaguerunner",
+    "head": "Tier 4 (Undead) — 6/3",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "6"
+     ],
+     [
+      "Health",
+      "2",
+      "3"
+     ],
+     [
+      "Text",
+      "Deathrattle: Your Undead have +2 Attack this game, wherever they are. (+4 if triggered outside combat!)",
+      "Deathrattle: Your Undead have +3 Attack this game, wherever they are. (+6 if triggered outside combat!)"
+     ]
+    ]
+   },
+   {
+    "name": "Catacomb Crasher",
+    "head": "Tier 6 (Undead) — 4/10",
+    "changes": [
+     [
+      "Text",
+      "Whenever you would summon an excess minion, give your minions +2/+2 permanently.",
+      "Whenever you would summon an excess minion, give your minions +3/+2 permanently."
+     ]
+    ]
+   },
+   {
+    "name": "Saronite Colossus",
+    "head": "Tier 4 (Undead) — 4/6",
+    "changes": [
+     [
+      "Text",
+      "Whenever you would summon an excess minion, give your highest-Health minion +10/+10.",
+      "Whenever you would summon an excess minion, give your highest-Health minion +12/+12."
+     ]
+    ]
+   },
+   {
+    "name": "Thundering Abomination",
+    "head": "Tier 5 (Undead) — 2/6",
+    "changes": [
+     [
+      "Text",
+      "Whenever you summon an Undead, gain +2/+2 permanently. (+6/+6 if it doesn't fit!)",
+      "Whenever you summon an Undead, gain +3/+3 permanently. (+9/+9 if it doesn't fit!)"
+     ]
+    ]
+   },
+   {
+    "name": "The Last One Standing",
+    "head": "Tier 7 (All) — 8/8",
+    "changes": [
+     [
+      "Attack",
+      "10",
+      "8"
+     ],
+     [
+      "Health",
+      "10",
+      "8"
+     ],
+     [
+      "Text",
+      "Rally: Give a friendly minion of each type +10/+10 permanently and improve this.",
+      "Rally: Give a friendly minion of each type +8/+8 permanently and improve this."
+     ]
+    ]
+   },
+   {
+    "name": "Obsessive Artisan",
+    "head": "Tier 2 — 3/3",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Health",
+      "4",
+      "3"
+     ]
+    ]
+   },
+   {
+    "name": "Sin'dorei Straight Shot",
+    "head": "Tier 4 — 3/4",
+    "changes": [
+     [
+      "Text",
+      "Divine Shield, Windfury Rally: Remove all Bonus Keywords from the target.",
+      "Divine Shield, Windfury Rally: Remove Taunt, Reborn, and Resilient from the target."
+     ]
+    ]
+   },
+   {
+    "name": "Temple Keeper",
+    "head": "Tier 5 — 6/8",
+    "changes": [
+     [
+      "Tier",
+      "4",
+      "5"
+     ],
+     [
+      "Attack",
+      "3",
+      "6"
+     ],
+     [
+      "Health",
+      "5",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Eclectic Musician",
+    "head": "Tier 5 — 8/6",
+    "changes": [
+     [
+      "Attack",
+      "6",
+      "8"
+     ],
+     [
+      "Text",
+      "At the end of your turn, give a friendly minion of each type +3/+3 and improve this.",
+      "At the end of your turn, give a friendly minion of each type +4/+3 and improve this."
+     ]
+    ]
+   }
+  ],
+  "Changed Tavern Spells": [
+   {
+    "name": "Unholy Ritual",
+    "head": "Tier 3",
+    "changes": [
+     [
+      "Text",
+      "Give an Undead \"Deathrattle: Summon two 1/1 Skeletons.\"",
+      "Give an Undead \"Deathrattle: Summon one 1/1 Skeleton.\""
+     ]
+    ]
+   },
+   {
+    "name": "Goldrinn's Blessing",
+    "head": "Tier 4",
+    "changes": [
+     [
+      "Text",
+      "Your Beasts have +1/+1 this game (wherever they are).",
+      "Your Beasts have +2/+2 this game (wherever they are)."
+     ]
+    ]
+   },
+   {
+    "name": "Sanctify",
+    "head": "Tier 4",
+    "changes": [
+     [
+      "Text",
+      "Give your minions with Divine Shield +4 Attack.",
+      "Give your minions with Divine Shield +4/+2."
+     ]
+    ]
+   },
+   {
+    "name": "Eyes of the Earth Mother",
+    "head": "Tier 6",
+    "changes": [
+     [
+      "Cost",
+      "4",
+      "5"
+     ]
+    ]
+   },
+   {
+    "name": "Easterly Winds",
+    "head": "Tier 4",
+    "changes": [
+     [
+      "Text",
+      "After the Tavern is Refreshed this game, give a random minion in it +9/+9.",
+      "After the Tavern is Refreshed this game, give a random minion in it +10/+10."
+     ]
+    ]
+   }
+  ],
+  "Hero Armor Changes": [
+   {
+    "name": "Drest'agath",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "12",
+      "10"
+     ],
+     [
+      "Duos Armor",
+      "10",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Thorim, Stormlord",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "15"
+     ],
+     [
+      "Duos Armor",
+      "15",
+      "12"
+     ]
+    ]
+   },
+   {
+    "name": "Sylvanas Windrunner",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "10",
+      "8"
+     ],
+     [
+      "Duos Armor",
+      "8",
+      "6"
+     ]
+    ]
+   },
+   {
+    "name": "Morchie",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "8",
+      "7"
+     ],
+     [
+      "Duos Armor",
+      "6",
+      "5"
+     ]
+    ]
+   },
+   {
+    "name": "Eternus",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "15"
+     ],
+     [
+      "Duos Armor",
+      "18",
+      "13"
+     ]
+    ]
+   },
+   {
+    "name": "Galakrond",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "16"
+     ],
+     [
+      "Duos Armor",
+      "16",
+      "14"
+     ]
+    ]
+   },
+   {
+    "name": "A. F. Kay",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "15",
+      "13"
+     ],
+     [
+      "Duos Armor",
+      "13",
+      "11"
+     ]
+    ]
+   },
+   {
+    "name": "C'Thun",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "12",
+      "10"
+     ],
+     [
+      "Duos Armor",
+      "10",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Reno Jackson",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "12",
+      "10"
+     ],
+     [
+      "Duos Armor",
+      "10",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Pyramad",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "14",
+      "18"
+     ],
+     [
+      "Duos Armor",
+      "12",
+      "16"
+     ]
+    ]
+   },
+   {
+    "name": "Artanis",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "20"
+     ],
+     [
+      "Duos Armor",
+      "15",
+      "18"
+     ]
+    ]
+   },
+   {
+    "name": "Jim Raynor",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "16",
+      "20"
+     ],
+     [
+      "Duos Armor",
+      "14",
+      "18"
+     ]
+    ]
+   },
+   {
+    "name": "Alexstrasza",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "8",
+      "10"
+     ],
+     [
+      "Duos Armor",
+      "6",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Lich Baz'hial",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "20"
+     ],
+     [
+      "Duos Armor",
+      "15",
+      "18"
+     ]
+    ]
+   },
+   {
+    "name": "Kerrigan, Queen of Blades",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "14",
+      "18"
+     ],
+     [
+      "Duos Armor",
+      "12",
+      "16"
+     ]
+    ]
+   },
+   {
+    "name": "Rokara",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "18",
+      "20"
+     ],
+     [
+      "Duos Armor",
+      "16",
+      "18"
+     ]
+    ]
+   },
+   {
+    "name": "Edwin VanCleef",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "15",
+      "18"
+     ],
+     [
+      "Duos Armor",
+      "15",
+      "16"
+     ]
+    ]
+   },
+   {
+    "name": "Tamsin Roame",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "10",
+      "15"
+     ],
+     [
+      "Duos Armor",
+      "8",
+      "13"
+     ]
+    ]
+   },
+   {
+    "name": "Aranna Starseeker",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "12",
+      "16"
+     ],
+     [
+      "Duos Armor",
+      "10",
+      "14"
+     ]
+    ]
+   },
+   {
+    "name": "Onyxia",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "10",
+      "15"
+     ],
+     [
+      "Duos Armor",
+      "8",
+      "13"
+     ]
+    ]
+   },
+   {
+    "name": "Greybough",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "16",
+      "18"
+     ],
+     [
+      "Duos Armor",
+      "14",
+      "16"
+     ]
+    ]
+   },
+   {
+    "name": "Forest Lord Cenarius",
+    "head": "",
+    "changes": [
+     [
+      "Armor",
+      "13",
+      "17"
+     ],
+     [
+      "Duos Armor",
+      "11",
+      "15"
+     ]
+    ]
+   }
+  ],
+  "Timewarp Pool Changes": [
+   {
+    "note": "Timewarped Voidpriest is now banned in Duos."
+   },
+   {
+    "note": "Timewarped Clan Trainer and Timewarped Skipper are now banned if your Hero Power is from Voone, Reno, Zerek, Eternus, Morchie, or Sylvanas."
+   },
+   {
+    "note": "Timewarped Future Fighter is now banned if your Hero Power is from Voone, Reno, Zerek, Sylvanas, Gallywix, Millhouse, Flurgl, Kael'thas, or Sindragosa."
+   },
+   {
+    "note": "Double Time can no longer be offered if you already have that Hero Power equipped."
+   }
+  ],
+  "Changed Minor Timewarp Cards": [
+   {
+    "name": "Timewarped Rot",
+    "head": "Tier 3 (Aberration) — 3/4",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "3"
+     ],
+     [
+      "Health",
+      "6",
+      "4"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Soldier",
+    "head": "Tier 3 (Aberration) — 5/7",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ],
+     [
+      "Attack",
+      "4",
+      "5"
+     ],
+     [
+      "Health",
+      "6",
+      "7"
+     ],
+     [
+      "Text",
+      "Whenever this gains stats, also give the stats to your Deity.",
+      "Whenever this gains stats outside combat, also give the stats to your Deity."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Duke",
+    "head": "Tier 3 (Aberration) — 3/3",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Health",
+      "4",
+      "3"
+     ],
+     [
+      "Text",
+      "Has +4/+4 for each card you've discarded this game (wherever this is).",
+      "Has +3/+3 for each card you've discarded this game (wherever this is)."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Necromancer",
+    "head": "Tier 3 (Aberration) — 4/2",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Tumor",
+    "head": "Tier 3 (Aberration) — 2/8",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Saurolisk",
+    "head": "Tier 3 (Beast) — 5/4",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "5"
+     ],
+     [
+      "Health",
+      "3",
+      "4"
+     ],
+     [
+      "Text",
+      "After you trigger a Deathrattle, gain +4/+3 permanently.",
+      "After you trigger a Deathrattle, gain +5/+4 permanently."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Hyena",
+    "head": "Tier 3 (Beast) — 3/4",
+    "changes": [
+     [
+      "Health",
+      "5",
+      "4"
+     ],
+     [
+      "Text",
+      "Whenever a friendly Beast dies, gain +2/+3 permanently.",
+      "Whenever a friendly Beast dies, gain +3/+4 permanently."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Nellie's Ship",
+    "head": "Tier 3 (Beast, Pirate) — 8/4",
+    "changes": [
+     [
+      "Attack",
+      "2",
+      "8"
+     ],
+     [
+      "Health",
+      "6",
+      "4"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Rewinder",
+    "head": "Tier 3 (Demon) — 6/7",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "6"
+     ],
+     [
+      "Health",
+      "6",
+      "7"
+     ],
+     [
+      "Text",
+      "After your hero takes damage, rewind it and give your Demons +2 Health.",
+      "After your hero takes damage, rewind it and give your Demons +1 Health."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Picky Eater",
+    "head": "Tier 3 (Demon) — 3/3",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Traverser",
+    "head": "Tier 3 (Dragon) — 6/8",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Whelp Smuggler",
+    "head": "Tier 3 (Dragon) — 3/8",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Reverber Drake",
+    "head": "Tier 3 (Dragon) — 4/4",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Recyclebot",
+    "head": "Tier 3 (Mech) — 6/8",
+    "changes": [
+     [
+      "Attack",
+      "8",
+      "6"
+     ],
+     [
+      "Health",
+      "10",
+      "8"
+     ],
+     [
+      "Text",
+      "When you sell this, get a Magnetic Satellite with this minion's Bonus Keywords and stats.",
+      "When you sell this, get 2 Magnetic Satellites with this minion's Bonus Keywords and stats."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Muscle-o-Tron",
+    "head": "Tier 3 (Mech) — 6/6",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "6"
+     ],
+     [
+      "Health",
+      "4",
+      "6"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Mycologist",
+    "head": "Tier 3 (Murloc) — 5/7",
+    "changes": [
+     [
+      "Text",
+      "Activate (1): Discover a Tavern spell and get a 1/1 Murloc to teach that spell.",
+      "Activate (2): Discover a Tavern spell and get a 1/1 Murloc to teach that spell."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Contortionist",
+    "head": "Tier 3 (Murloc) — 4/8",
+    "changes": [
+     [
+      "Attack",
+      "3",
+      "4"
+     ],
+     [
+      "Health",
+      "5",
+      "8"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Murcules",
+    "head": "Tier 3 (Murloc) — 9/5",
+    "changes": [
+     [
+      "Attack",
+      "10",
+      "9"
+     ],
+     [
+      "Text",
+      "Divine Shield Whenever this kills a minion, give the left-most minion in your hand +4/+4.",
+      "Divine Shield Whenever this kills a minion, give the left-most minion in your hand +6/+6."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Scourfin",
+    "head": "Tier 3 (Murloc) — 5/5",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "5"
+     ],
+     [
+      "Health",
+      "7",
+      "5"
+     ],
+     [
+      "Text",
+      "Taunt. Deathrattle: Give a random minion in your hand +7/+7 and summon it for this combat only.",
+      "Taunt. Deathrattle: Give a random minion in your hand +10/+10 and summon it for this combat only."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Jazzer",
+    "head": "Tier 3 (Quilboar) — 6/3",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "6"
+     ],
+     [
+      "Text",
+      "Deathrattle: Your Blood Gems give an extra +2 Health this game.",
+      "Deathrattle: Your Blood Gems give an extra +3 Health this game."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Piper",
+    "head": "Tier 3 (Quilboar) — 2/10",
+    "changes": [
+     [
+      "Health",
+      "8",
+      "10"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Scrapsmith",
+    "head": "Tier 3 (Quilboar) — 7/3",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Geomancer",
+    "head": "Tier 3 (Quilboar) — 2/9",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Clan Trainer",
+    "head": "Tier 3 — 4/4",
+    "changes": [
+     [
+      "Text",
+      "Activate (2): Double the stats of your two lowest-Attack minions.",
+      "Activate (3): Double the stats of your two lowest-Attack minions."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Morchie",
+    "head": "Tier 3 — 3/6",
+    "changes": [
+     [
+      "Text",
+      "Activate (4): Discover a 2-Cost minion from the Minor Timewarp.",
+      "Activate (2): Discover a 2-Cost minion from the Minor Timewarp."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Traveler",
+    "head": "Tier 3 — 3/8",
+    "changes": [
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Text",
+      "Avenge (4): Get a random 1-Cost card from the Minor Timewarp.",
+      "Avenge (3): Get a random 1-Cost card from the Minor Timewarp."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Lei",
+    "head": "Tier 3 — 5/7",
+    "changes": [
+     [
+      "Attack",
+      "3",
+      "5"
+     ],
+     [
+      "Health",
+      "5",
+      "7"
+     ]
+    ]
+   }
+  ],
+  "Changed Major Timewarp Cards": [
+   {
+    "name": "Timewarped Spawn of N'Zoth",
+    "head": "Tier 5 (Aberration) — 8/8",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "8"
+     ],
+     [
+      "Health",
+      "7",
+      "8"
+     ],
+     [
+      "Text",
+      "Deathrattle: Give this minion's maximum stats to your Deity.",
+      "Deathrattle: Give this minion's maximum Attack to your Deity."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Converter",
+    "head": "Tier 5 (Aberration) — 8/6",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "8"
+     ],
+     [
+      "Health",
+      "5",
+      "6"
+     ],
+     [
+      "Text",
+      "Deathrattle: Give your Deity +4/+4. (Improved by each card you've discarded this game!)",
+      "Deathrattle: Give your Deity +3/+3. (Improved by each card you've discarded this game!)"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped K'Thir",
+    "head": "Tier 5 (Aberration) — 7/8",
+    "changes": [
+     [
+      "Attack",
+      "6",
+      "7"
+     ],
+     [
+      "Health",
+      "7",
+      "8"
+     ],
+     [
+      "Text",
+      "Activate (0): Discard all cards in your hand. Give your minions +5/+5 for each discarded.",
+      "Activate (0): Discard all cards in your hand. Give your minions +3/+3 for each discarded."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Cage Gnawer",
+    "head": "Tier 5 (Beast) — 3/12",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ],
+     [
+      "Attack",
+      "4",
+      "3"
+     ],
+     [
+      "Text",
+      "Whenever another friendly Beast attacks, cast Goldrinn's Blessing.",
+      "Avenge (3): Cast Goldrinn's Blessing."
+     ],
+     [
+      "Keywords",
+      "none",
+      "Avenge"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Sabercat",
+    "head": "Tier 5 (Beast) — 10/7",
+    "changes": [
+     [
+      "Health",
+      "6",
+      "7"
+     ],
+     [
+      "Text",
+      "Whenever a friendly Deathrattle minion dies, your Tavern spells give an extra +1 Attack this game.",
+      "Whenever a friendly Deathrattle minion dies, your Tavern spells give an extra +2 Attack this game."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Jungle King",
+    "head": "Tier 5 (Beast) — 8/11",
+    "changes": [
+     [
+      "Health",
+      "12",
+      "11"
+     ],
+     [
+      "Text",
+      "Stealth After you summon a Beast, give it +4/+3. Improves after you cast a spell.",
+      "Stealth After you summon a Beast, give it +4/+4. Improves after you cast a spell."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Goldrinn",
+    "head": "Tier 5 (Beast) — 12/12",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Mosher",
+    "head": "Tier 5 (Demon) — 10/12",
+    "changes": [
+     [
+      "Health",
+      "11",
+      "12"
+     ],
+     [
+      "Text",
+      "Resilient Activate (1): Give another Demon +15 Health and Resilient.",
+      "Resilient Activate (1): Give another Demon +30 Health and Resilient."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Kil'jaeden",
+    "head": "Tier 5 (Demon) — 11/11",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "11"
+     ],
+     [
+      "Health",
+      "7",
+      "11"
+     ],
+     [
+      "Text",
+      "The Tavern offers two extra Demons with +7/+7 whenever it is Refreshed. (Upgrades each turn!)",
+      "The Tavern offers two extra Demons with +11/+11 whenever it is Refreshed. (Upgrades each turn!)"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Imp-filtrator",
+    "head": "Tier 5 (Demon) — 13/8",
+    "changes": [
+     [
+      "Health",
+      "7",
+      "8"
+     ],
+     [
+      "Text",
+      "After you spend 7 Gold, give minions in the Tavern +3/+3 this game. (7 Gold left!)",
+      "After you spend 7 Gold, give minions in the Tavern +4/+4 this game. (7 Gold left!)"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Overfiend",
+    "head": "Tier 5 (Demon) — 5/13",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "5"
+     ],
+     [
+      "Text",
+      "After you buy a card, give your Demons +4/+4.",
+      "After you buy a card, give your Demons +5/+5."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Future Fighter",
+    "head": "Tier 5 (Dragon) — 6/6",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Sea Glass",
+    "head": "Tier 5 (Elemental) — 10/8",
+    "changes": [
+     [
+      "Text",
+      "Divine Shield Rally: Double this minion's stats. (2 times per combat.)",
+      "Rally: Double this minion's stats. (2 times per combat.)"
+     ],
+     [
+      "Keywords",
+      "Divine Shield, Rally",
+      "Rally"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Nomi",
+    "head": "Tier 5 (Elemental) — 9/9",
+    "changes": [
+     [
+      "Attack",
+      "10",
+      "9"
+     ],
+     [
+      "Health",
+      "10",
+      "9"
+     ],
+     [
+      "Text",
+      "After you play an Elemental, give minions in the Tavern +5/+5 this game.",
+      "After you play an Elemental, give minions in the Tavern +6/+6 this game."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Thunder Knight",
+    "head": "Tier 5 (Elemental) — 5/5",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Substrate",
+    "head": "Tier 5 (Elemental) — 8/8",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Nether Construct",
+    "head": "Tier 5 (Elemental, Demon) — 8/8",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Interpreter",
+    "head": "Tier 5 (Mech) — 6/6",
+    "changes": [
+     [
+      "Health",
+      "8",
+      "6"
+     ],
+     [
+      "Text",
+      "Whenever you play or Magnetize a Mech, give your Mechs +3/+3.",
+      "Whenever you play or Magnetize a Mech, give your Mechs +6/+6."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Squallfin",
+    "head": "Tier 5 (Murloc) — 5/14",
+    "changes": [
+     [
+      "Attack",
+      "6",
+      "5"
+     ],
+     [
+      "Text",
+      "After you play a Murloc, give minions in your hand and board +2/+2.",
+      "After you play a Murloc, give minions in your hand and board +3/+2."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Peggy",
+    "head": "Tier 5 (Pirate) — 8/4",
+    "changes": [
+     [
+      "Attack",
+      "9",
+      "8"
+     ],
+     [
+      "Health",
+      "5",
+      "4"
+     ],
+     [
+      "Text",
+      "Whenever a card is added to your hand, give your Pirates +1/+1.",
+      "Whenever a card is added to your hand, give your Pirates +2/+3."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Raider",
+    "head": "Tier 5 (Pirate) — 13/6",
+    "changes": [
+     [
+      "Attack",
+      "14",
+      "13"
+     ],
+     [
+      "Text",
+      "After you play a card from Tier 4 or above, give your Pirates +3/+2.",
+      "After you play a card from Tier 4 or above, give your Pirates +5/+4."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Bandit",
+    "head": "Tier 5 (Quilboar) — 8/14",
+    "changes": [
+     [
+      "Attack",
+      "7",
+      "8"
+     ],
+     [
+      "Health",
+      "13",
+      "14"
+     ],
+     [
+      "Text",
+      "Activate (0): Discard a card for this to play 4 Blood Gems on all your minions.",
+      "Activate (0): Discard a card for this to play 3 Blood Gems on all your minions."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Endurer",
+    "head": "Tier 5 (Quilboar) — 6/13",
+    "changes": [
+     [
+      "Attack",
+      "5",
+      "6"
+     ],
+     [
+      "Health",
+      "9",
+      "13"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Anub'arak",
+    "head": "Tier 5 (Undead) — 10/8",
+    "changes": [
+     [
+      "Attack",
+      "12",
+      "10"
+     ],
+     [
+      "Text",
+      "After you play an Undead, your Undead have an extra +3 Attack this game.",
+      "After you play an Undead, your Undead have an extra +5 Attack this game."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Warghoul",
+    "head": "Tier 5 (Undead) — 9/3",
+    "changes": [
+     [
+      "Cost",
+      "1",
+      "2"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Ghoul-acabra",
+    "head": "Tier 5 (Undead, Beast) — 6/14",
+    "changes": [
+     [
+      "Health",
+      "15",
+      "14"
+     ],
+     [
+      "Text",
+      "After you trigger a Deathrattle, give your minions +3/+2 permanently.",
+      "After you trigger a Deathrattle, give your minions +4/+3 permanently."
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Amalgadon",
+    "head": "Tier 5 (All) — 8/8",
+    "changes": [
+     [
+      "Cost",
+      "2",
+      "1"
+     ]
+    ]
+   },
+   {
+    "name": "Timewarped Evolution",
+    "head": "Tier 5",
+    "changes": [
+     [
+      "Text",
+      "Choose a minion. Discover a Tier 6 minion to transform it into. Set its stats to 30/30.",
+      "Choose a minion. Discover a Tier 6 minion to transform it into. Set its stats to 40/40."
+     ]
+    ]
+   }
+  ],
+  "Bug Fixes": [
+   {
+    "name": "Timewarped Engineer",
+    "head": "Tier 5 (Dragon) — 8/10",
+    "changes": [
+     [
+      "Text",
+      "Activate (3): Trigger all friendly end of turn effects.",
+      "Activate (3): Trigger all your minions' end of turn effects."
+     ]
+    ]
+   },
+   {
+    "name": "Demon Fodder",
+    "head": "Tier 1 (Demon) — 2/2",
+    "changes": []
+   },
+   {
+    "note": "Timewarped Engineer: Corrected wording to \"All your minions' end of turn effects.\""
+   },
+   {
+    "note": "Demon Fodder: \"Demon\" is now capitalized in the card text."
+   },
+   {
+    "note": "Timewarped Amalgam of the Deep now works with Hooktusk, Master Marauder."
+   },
+   {
+    "note": "Timewarped Huhuran now works if the minion has both Rally and Deathrattle."
+   },
+   {
+    "note": "Timewarped Ghoul-acabra visual effects have been sped up."
+   },
+   {
+    "note": "Ruthless Pursuer: Discounts on Bounties no longer disappear after being Frozen."
+   },
+   {
+    "note": "Efficient Engineer can now trigger Timewarped Murk-Eye."
+   }
+  ]
+ }
+}

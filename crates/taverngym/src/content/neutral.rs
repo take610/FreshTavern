@@ -88,14 +88,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Sin'dorei Straight Shot: Rally: remove all Bonus Keywords from the target (37.2;
-        // Reborn and Taunt before).
+        // Sin'dorei Straight Shot: Rally: remove Taunt, Reborn and Resilient from the target
+        // (37.2.2; all Bonus Keywords in 37.2, Reborn and Taunt before).
         (
             "BG25_016",
             Script {
                 rally: Some(|c, _, t| {
                     if let Some(m) = c.minion_mut(t) {
-                        for k in Kw::BONUS {
+                        for k in [Kw::TAUNT, Kw::REBORN, Kw::RESILIENT] {
                             m.remove(k);
                         }
                     }

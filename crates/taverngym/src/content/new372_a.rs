@@ -241,21 +241,21 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Eclectic Musician: at the end of your turn, give a friendly minion of each type
-        // +3/+3 (+6/+6) and improve this (counter = improvements).
+        // +4/+3 (+8/+6) and improve this (counter = improvements; 37.2.2).
         (
             "DBF_136346",
             Script {
                 end_of_turn: Some(|c, me| {
                     let n = c.minion(me.eid).map_or(0, |m| m.counter);
-                    let v = 3 * me.g() * (1 + n);
+                    let (a, h) = (4 * me.g() * (1 + n), 3 * me.g() * (1 + n));
                     for (eid, _) in one_minion_per_type(c, me.side, |_| true) {
-                        c.buff(eid, v, v);
+                        c.buff(eid, a, h);
                     }
                     c.counter_perm(me.side, me.eid, 1);
                 }),
                 shown: Some(|_, sh| {
-                    let v = 3 * sh.g() * (1 + sh.counter());
-                    vec![v, v]
+                    let k = sh.g() * (1 + sh.counter());
+                    vec![4 * k, 3 * k]
                 }),
                 flags: flag::IMPROVES,
                 ..E
@@ -534,23 +534,23 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Ribbiting Magician: Avenge (4): your Tavern spells give an extra +1/+2 (+2/+4) this
-        // game.
+        // Ribbiting Magician: Avenge (3): your Tavern spells give an extra +2/+1 (+4/+2) this
+        // game (37.2.2).
         (
             "DBF_136110",
             Script {
-                avenge: Some((4, 4, |c, me| {
+                avenge: Some((3, 3, |c, me| {
                     let g = me.g();
                     c.bump_player_stat(me.side, |s| {
-                        s.spell_atk = s.spell_atk.saturating_add(g);
-                        s.spell_hp = s.spell_hp.saturating_add(2 * g);
+                        s.spell_atk = s.spell_atk.saturating_add(2 * g);
+                        s.spell_hp = s.spell_hp.saturating_add(g);
                     });
                 })),
                 ..E
             },
         ),
-        // Loti, Devilsaur Form: Mission: once this deals 60 damage, get 1 (2) random Tier 7
-        // minions.
+        // Loti, Devilsaur Form: Mission: once this deals 40 damage (37.2.2), get 1 (2) random
+        // Tier 7 minions.
         (
             "DBF_136112",
             Script {
@@ -563,19 +563,19 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                 }),
                 listens: ev::DAMAGED,
-                mission: Some((60, |c, me| {
+                mission: Some((40, |c, me| {
                     for _ in 0..me.g() {
                         if let Some(x) = c.random_minion(|d| d.pools.tier7) {
                             c.give_card(me.side, x);
                         }
                     }
                 })),
-                shown: Some(|_, sh| vec![60, 7, mission_left(sh, 60)]),
+                shown: Some(|_, sh| vec![40, 7, mission_left(sh, 40)]),
                 ..E
             },
         ),
-        // Elder Moonbeast: whenever you cast a spell on this, give your Beasts +2/+2 (+4/+4)
-        // this game (wherever they are).
+        // Elder Moonbeast: whenever you cast a spell on this, give your Beasts +3/+3 (+6/+6)
+        // this game (wherever they are; 37.2.2).
         (
             "DBF_136129",
             Script {
@@ -583,7 +583,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     if matches!(e, Event::SpellCast { side, target, .. }
                         if *side == me.side && *target == me.eid)
                     {
-                        let v = 2 * me.g();
+                        let v = 3 * me.g();
                         c.bump_player_stat(me.side, |s| {
                             s.beast_atk = s.beast_atk.saturating_add(v);
                             s.beast_hp = s.beast_hp.saturating_add(v);
@@ -651,13 +651,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Void Pup Trainer: Battlecry: give minions in the Tavern from Tier 3 and below +3/+3
-        // (+6/+6) this game.
+        // Void Pup Trainer: Battlecry: give minions in the Tavern from Tier 3 and below +5/+5
+        // (+10/+10) this game (37.2.2).
         (
             "BG35_152",
             Script {
                 battlecry: Some(|c, me, _| {
-                    let v = 3 * me.g();
+                    let v = 5 * me.g();
                     let Some(p) = c.owner[me.side] else { return };
                     let pl = &mut c.g.players[p];
                     pl.stats.tavern_low_atk = pl.stats.tavern_low_atk.saturating_add(v);

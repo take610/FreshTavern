@@ -1,8 +1,8 @@
 //! 37.2 Tavern spells and the spells new or returning cards give.
 
-use super::new372_a::random_tavern_spell;
 use super::new372_b::INVOCATIONS;
 use super::*;
+use crate::cards::CardKind;
 
 const SKELETON: &str = "BG_ICC_026t";
 
@@ -58,7 +58,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Unholy Ritual: give an Undead "Deathrattle: Summon two 1/1 Skeletons."
+        // Unholy Ritual: give an Undead "Deathrattle: Summon one 1/1 Skeleton." (37.2.2; two
+        // Skeletons before)
         (
             "DBF_135260",
             Script {
@@ -68,33 +69,36 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                 }),
                 spell_target: TargetSpec::FriendlyRace(Races::UNDEAD),
-                deathrattle: Some(|c, me| summon_n(c, me, SKELETON, 2, false)),
+                deathrattle: Some(|c, me| summon_n(c, me, SKELETON, 1, false)),
                 ..E
             },
         ),
-        // Goldrinn's Blessing: your Beasts have +1/+1 this game (wherever they are).
+        // Goldrinn's Blessing: your Beasts have +2/+2 this game (wherever they are; 37.2.2).
         (
             "DBF_136104",
             Script {
                 spell: Some(|c, me, _| {
                     c.bump_player_stat(me.side, |s| {
-                        s.beast_atk = s.beast_atk.saturating_add(1);
-                        s.beast_hp = s.beast_hp.saturating_add(1);
+                        s.beast_atk = s.beast_atk.saturating_add(2);
+                        s.beast_hp = s.beast_hp.saturating_add(2);
                     });
                 }),
                 ..E
             },
         ),
-        // Sanctify: give your minions with Divine Shield +4 Attack.
+        // Sanctify: give your minions with Divine Shield +4/+2 (37.2.2; +4 Attack before).
         (
             "BG33_817",
             Script {
                 spell: Some(|c, me, _| {
                     for t in c.friendly_where(me.side, |m| m.has(Kw::DIVINE_SHIELD)) {
-                        spell_buff(c, me, t, 4, 0);
+                        spell_buff(c, me, t, 4, 2);
                     }
                 }),
-                shown: Some(|c, sh| vec![c.spell_extra(sh.side).0.saturating_add(4)]),
+                shown: Some(|c, sh| {
+                    let (a, h) = c.spell_extra(sh.side);
+                    vec![a.saturating_add(4), h.saturating_add(2)]
+                }),
                 ..E
             },
         ),
@@ -161,14 +165,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Tumultuous Growth: choose a minion; cast 2 random Tavern spells (targeting it if
-        // possible).
+        // possible). Never itself: since 37.2.1 effects that cast random Tavern spells can't
+        // cast it (`castable_at_random`).
         (
-            "DBF_136070",
+            TUMULTUOUS_GROWTH,
             Script {
                 spell: Some(|c, me, t| {
                     let tier = c.tier(me.side);
                     for _ in 0..2 {
-                        let Some(s) = random_tavern_spell(c, me.side, tier) else {
+                        let Some(s) = c.random_spell(|d| {
+                            d.kind == CardKind::TavernSpell
+                                && d.pools.spell
+                                && d.tier <= tier
+                                && castable_at_random(d)
+                        }) else {
                             return;
                         };
                         let targeted =

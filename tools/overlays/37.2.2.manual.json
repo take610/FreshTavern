@@ -1,0 +1,125 @@
+{
+ "_comment": "Golden texts of 37.2.2 changes that tools/hsbg_notes.py can't derive (listed in 37.2.2.review.json): the normal form's new text with the Golden amounts of the old Golden text. Timewarped Recyclebot's 4 Satellites is a guess (double the normal form's 2). Chinese texts are left empty.",
+ "cards": {
+  "BG25_016_G": {
+   "text": "Divine Shield, Windfury Rally: Remove Taunt, Reborn, and Resilient from the target.",
+   "text_zh": ""
+  },
+  "BG26_805_G": {
+   "text": "Start of Combat: For the rest of this combat, your minions have +2 Attack.",
+   "text_zh": ""
+  },
+  "BG31_300_G": {
+   "text": "Battlecry: Cast Echoing Roar on a friendly minion twice.",
+   "text_zh": ""
+  },
+  "BG33_823_G": {
+   "text": "After you spend 10 Gold, get two random Bounties. (10 Gold left!)",
+   "text_zh": ""
+  },
+  "BG34_320_G": {
+   "text": "Rally: Give a friendly minion of each type +8/+8 permanently and improve this, twice.",
+   "text_zh": ""
+  },
+  "BG34_856_G": {
+   "text": "Deathrattle: After the Tavern is Refreshed this game, give a random minion in it +6/+6 twice.",
+   "text_zh": ""
+  },
+  "BG34_950_G": {
+   "text": "Activate (0): Give the next minion you buy this turn +30/+30 and triple its stats.",
+   "text_zh": ""
+  },
+  "BG34_Giant_110_G": {
+   "text": "Rally: Triple this minion's stats. (2 times per combat.)",
+   "text_zh": ""
+  },
+  "BG34_Giant_327_G": {
+   "text": "Whenever a card is added to your hand, give your Pirates +2/+3 twice.",
+   "text_zh": ""
+  },
+  "BG34_Giant_605_G": {
+   "text": "Avenge (3): Get two random 1-Cost cards from the Minor Timewarp.",
+   "text_zh": ""
+  },
+  "BG34_PreMadeChamp_065_G": {
+   "text": "After you play a card from Tier 4 or above, give your Pirates +5/+4 twice.",
+   "text_zh": ""
+  },
+  "BG35_431_G": {
+   "text": "Windfury. At the end of your turn, this plays 2 Blood Gems on your other minions. Repeat for each Bonus Keyword this has.",
+   "text_zh": ""
+  },
+  "BG36_763_G": {
+   "text": "Mission: Once this deals 30 damage, get two Golden Touches. (30 left!)",
+   "text_zh": ""
+  },
+  "BGDUO_700_G": {
+   "text": "After you discard a non-Timewarped card, Pass a plain copy of it. (Twice per turn.)",
+   "text_zh": ""
+  },
+  "DBF_134540": {
+   "text": "Deathrattle: Give your Elementals +3/+2 twice. (Improved by each Elemental you played this game!)",
+   "text_zh": ""
+  },
+  "DBF_134578": {
+   "text": "Whenever you buy a card that costs (2) or less, give your Pirates +5/+5 twice.",
+   "text_zh": ""
+  },
+  "DBF_134580": {
+   "text": "Whenever a friendly minion gains a Bonus Keyword, this plays 4 Blood Gems on your other minions.",
+   "text_zh": ""
+  },
+  "DBF_134582": {
+   "text": "Activate (1): This plays 4 Blood Gems on another friendly minion. (Improved by each different Bonus Keyword in your warband!)",
+   "text_zh": ""
+  },
+  "DBF_135014": {
+   "text": "Divine Shield. After you cast a spell on this, cast Sanctify twice.",
+   "text_zh": ""
+  },
+  "DBF_135216": {
+   "text": "At the end of your turn, give your Elementals +4/+3 twice. Repeat for each different Bonus Keyword in your warband.",
+   "text_zh": ""
+  },
+  "DBF_135474": {
+   "text": "Mission: Once this deals 15 damage, get two Big Brann Plays. (15 left!)",
+   "text_zh": ""
+  },
+  "DBF_135909": {
+   "text": "Activate (3): Triple the stats of your two lowest-Attack minions.",
+   "text_zh": ""
+  },
+  "DBF_136065": {
+   "text": "Activate (2): Discover two 2-Cost minions from the Minor Timewarp.",
+   "text_zh": ""
+  },
+  "DBF_136113": {
+   "text": "Mission: Once this deals 40 damage, get two random Tier 7 minions. (40 left!)",
+   "text_zh": ""
+  },
+  "DBF_136239": {
+   "text": "Avenge (3): Cast Goldrinn's Blessing twice.",
+   "text_zh": ""
+  },
+  "DBF_136267": {
+   "text": "Whenever this gains stats outside combat, also give double the stats to your Deity.",
+   "text_zh": ""
+  },
+  "DBF_136277": {
+   "text": "When you sell this, get 4 Magnetic Satellites with this minion's Bonus Keywords and stats.",
+   "text_zh": ""
+  },
+  "DBF_136291": {
+   "text": "Deathrattle: Give double this minion's maximum Attack to your Deity.",
+   "text_zh": ""
+  },
+  "DBF_136343": {
+   "text": "Activate (2): Discover a Tavern spell and get a 1/1 Murloc to teach that spell, twice.",
+   "text_zh": ""
+  },
+  "DBF_136408": {
+   "text": "Activate (3): Trigger all your minions' end of turn effects twice.",
+   "text_zh": ""
+  }
+ }
+}

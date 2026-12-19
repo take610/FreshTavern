@@ -6,7 +6,8 @@ Run:    python tools/gen_carddb.py          (write)
 
 Two sources for the base table:
   --bundle DIR (or TAVERNGYM_BUNDLE): build from the read-only resource bundle, then apply
-      the overlays (by default 37.0.2, 37.2 and 37.2.manual: the committed table).
+      the overlays (by default 37.0.2, 37.2, 37.2.manual, 37.2.2 and 37.2.2.manual: the
+      committed table).
   --base FILE: start from an already generated table (normally the committed cards.json)
       and apply only the given overlays on top. No bundle is needed; this is how patches
       after 37.0.2 are added.
@@ -38,9 +39,9 @@ OUT = ROOT / "crates" / "taverngym" / "data" / "cards.json"
 # Patch overlay (37.0.2) on top of the read-only 253216 / 36.6.1 resource pack.
 OVERLAY = ROOT / "tools" / "overlays" / "37.0.2.json"
 # Overlays applied by default, in order: 37.0.2, then 37.2 (tools/blizzard_cards.py) and its
-# hand-written fixes.
-OVERLAYS = [OVERLAY, ROOT / "tools" / "overlays" / "37.2.json",
-            ROOT / "tools" / "overlays" / "37.2.manual.json"]
+# hand-written fixes, then 37.2.2 (tools/hsbg_notes.py) and its hand-written Golden texts.
+OVERLAYS = [OVERLAY] + [ROOT / "tools" / "overlays" / f"{name}.json"
+                        for name in ("37.2", "37.2.manual", "37.2.2", "37.2.2.manual")]
 # CardId keeps the table index in its low 16 bits (crates/taverngym/src/cards.rs).
 MAX_CARDS = 1 << 16
 

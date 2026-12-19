@@ -172,8 +172,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // The Last One Standing: Rally: give a friendly minion of each type +15/+15
-        // permanently (golden: twice).
+        // The Last One Standing: Rally: give a friendly minion of each type +8/+8 permanently
+        // and improve this (golden: twice; 37.2.2, +10/+10 in 37.2).
         (
             "BG34_320",
             Script {
@@ -181,7 +181,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     let targets = one_minion_per_type(c, me.side, |_| true);
                     for _ in 0..me.g() {
                         let n = c.minion(me.eid).map_or(0, |m| m.counter);
-                        let amount = n.saturating_add(1).saturating_mul(10);
+                        let amount = n.saturating_add(1).saturating_mul(8);
                         for &(t, _) in &targets {
                             c.buff_perm(me.side, t, amount, amount);
                         }
@@ -196,7 +196,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 }),
                 flags: flag::IMPROVES,
                 shown: Some(|_, sh| {
-                    let amount = sh.counter().saturating_add(1).saturating_mul(10);
+                    let amount = sh.counter().saturating_add(1).saturating_mul(8);
                     vec![amount, amount]
                 }),
                 ..E
@@ -234,9 +234,9 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Stone Age Slab: Activate (0): give the next minion you buy this turn +20/+20 and
-        // double (triple) its stats (37.2; counter = 1 while armed, cleared at the start of
-        // the turn).
+        // Stone Age Slab: Activate (0): give the next minion you buy this turn +30/+30 and
+        // double (triple) its stats (37.2.2, +20/+20 in 37.2; counter = 1 while armed, cleared
+        // at the start of the turn).
         (
             "BG34_950",
             Script {
@@ -261,7 +261,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                     let mult = if me.golden { 3 } else { 2 };
                     let extra = |v: i32| {
-                        20i32.saturating_add(v.saturating_add(20).saturating_mul(mult - 1))
+                        30i32.saturating_add(v.saturating_add(30).saturating_mul(mult - 1))
                     };
                     c.buff(*eid, extra(a), extra(h));
                 }),

@@ -357,12 +357,12 @@ fn gem_smuggler(c: &mut Ctx, me: Me) {
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // ------------------------------------------------------------------ Minor (3)
-        // Timewarped Clan Trainer: Activate (2): double the stats of your two (three)
-        // lowest-Attack minions.
+        // Timewarped Clan Trainer: Activate (3; 2 before 37.2.2): double the stats of your two
+        // (three) lowest-Attack minions.
         (
             "DBF_135908",
             Script {
-                activate: Some((2, TargetSpec::None, |c, me, _| {
+                activate: Some((3, TargetSpec::None, |c, me, _| {
                     let mut v: Vec<(EntityId, i32)> = c.boards[me.side]
                         .iter()
                         .filter(|m| m.alive())
@@ -475,7 +475,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Sr. Scout: when you sell this, Discover a Tier 2 minion with a Dark Gift.
-        // Improves each turn (+1 Tier, counter = improvements, up to Tier 6).
+        // Improves each turn (+1 Tier, counter = improvements, up to Tier 6; Tier 7 when it is
+        // unlocked, 37.2.1).
         (
             "DBF_135968",
             Script {
@@ -483,7 +484,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     c.counter_perm(me.side, me.eid, 1);
                 }),
                 on_sell: Some(|c, me| {
-                    let t = (2 + me.data.max(0)).min(6) as u8;
+                    let top = if c.player_ref(me.side).is_some_and(|p| p.tier7) {
+                        7
+                    } else {
+                        6
+                    };
+                    let t = (2 + me.data.max(0)).min(top) as u8;
                     for _ in 0..me.g() {
                         discover_gifted(c, me.side, me.card, |d| d.tier == t);
                     }
@@ -586,11 +592,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Morchie: Activate (4): Discover a 2-Cost minion from the Minor Timewarp.
+        // Timewarped Morchie: Activate (2; 4 before 37.2.2): Discover a 2-Cost minion from the
+        // Minor Timewarp.
         (
             "DBF_136064",
             Script {
-                activate: Some((4, TargetSpec::None, |c, me, _| {
+                activate: Some((2, TargetSpec::None, |c, me, _| {
                     let cards = super::timewarp::discover_minions(c, me.side, false, 2, 3);
                     let options = cards
                         .into_iter()
@@ -718,11 +725,15 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Soldier: whenever this gains stats, also give the stats to your Deity.
+        // Timewarped Soldier: whenever this gains stats outside combat (37.2.2), also give the
+        // stats to your Deity.
         (
             "DBF_136266",
             Script {
                 on_stats: Some(|c, me| {
+                    if c.combat {
+                        return;
+                    }
                     let (a, h) = c.stat_gain;
                     if a > 0 || h > 0 {
                         buff_deity(c, me.side, a.max(0) * me.g(), h.max(0) * me.g());
@@ -748,7 +759,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Duke: has +4/+4 (+8/+8) for each card you've discarded this game
+        // Timewarped Duke: has +3/+3 (+6/+6) for each card you've discarded this game (37.2.2)
         // (`engine::bonus_of`).
         (DUKE, E),
         // Timewarped Rot: after you cast a spell on this, get a Growing Ooze (2 times per
@@ -772,21 +783,24 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Timewarped Tumor: whenever you discard a minion, gain its Bonus Keywords and stats
         // (`on_discard_item`).
         (TUMOR, E),
-        // Timewarped Recyclebot: when you sell this, get a Magnetic Satellite with this
-        // minion's Bonus Keywords and stats.
+        // Timewarped Recyclebot: when you sell this, get 2 (Golden: 4, a guess: the notes have
+        // no Golden text) Magnetic Satellites with this minion's Bonus Keywords and stats
+        // (37.2.2; one Satellite before).
         (
             "DBF_136276",
             Script {
                 on_sell: Some(|c, me| {
                     let Some((a, h, kw)) = c.selling else { return };
-                    let mut m = c.new_minion(me.side, cid(SATELLITE));
-                    m.set_stats(a, h);
-                    for k in BONUS_KWS {
-                        if kw.has(k) {
-                            m.give(k);
+                    for _ in 0..2 * me.g() {
+                        let mut m = c.new_minion(me.side, cid(SATELLITE));
+                        m.set_stats(a, h);
+                        for k in BONUS_KWS {
+                            if kw.has(k) {
+                                m.give(k);
+                            }
                         }
+                        c.add_to_hand(me.side, Item::Minion(m));
                     }
-                    c.add_to_hand(me.side, Item::Minion(m));
                 }),
                 ..E
             },
@@ -802,12 +816,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Mycologist: Activate (1): Discover a Tavern spell and get a 1/1 Murloc
-        // to teach that spell (`after_discover_372`).
+        // Timewarped Mycologist: Activate (2; 1 before 37.2.2): Discover a Tavern spell and get
+        // a 1/1 Murloc to teach that spell (`after_discover_372`).
         (
             MYCOLOGIST,
             Script {
-                activate: Some((1, TargetSpec::None, |c, me, _| {
+                activate: Some((2, TargetSpec::None, |c, me, _| {
                     let tier = c.tier(me.side);
                     c.discover_spell(me.side, me.card, 3, |d| {
                         d.kind == CardKind::TavernSpell && d.pools.spell && d.tier <= tier
@@ -1153,7 +1167,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Sabercat: whenever a friendly Deathrattle minion dies, your Tavern spells
-        // give an extra +1 (+2) Attack this game.
+        // give an extra +2 (+4) Attack this game (37.2.2).
         (
             "DBF_136024",
             Script {
@@ -1162,7 +1176,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         return;
                     };
                     if *side == me.side && db().get(*card).mech.has(Mech::DEATHRATTLE) {
-                        let g = me.g();
+                        let g = 2 * me.g();
                         c.bump_player_stat(me.side, |s| {
                             s.spell_atk = s.spell_atk.saturating_add(g)
                         });
@@ -1298,7 +1312,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped K'Thir: Activate (0): discard all cards in your hand; give your minions
-        // +5/+5 (+10/+10) for each discarded.
+        // +3/+3 (+6/+6) for each discarded (37.2.2).
         (
             "DBF_136280",
             Script {
@@ -1307,7 +1321,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         .into_iter()
                         .filter(|h| crate::recruit::discard_card(c, me.side, *h).is_some())
                         .count() as i32;
-                    let v = 5 * me.g() * n;
+                    let v = 3 * me.g() * n;
                     if v > 0 {
                         for t in c.friendly(me.side) {
                             c.buff(t, v, v);
@@ -1317,20 +1331,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Converter: Deathrattle: give your Deity +4/+4 (+8/+8), improved by
+        // Timewarped Converter: Deathrattle: give your Deity +3/+3 (+6/+6; 37.2.2), improved by
         // +1/+1 (+2/+2) for each card you've discarded this game.
         (
             "DBF_136284",
             Script {
                 deathrattle: Some(|c, me| {
                     let n = c.player_ref(me.side).map_or(0, |p| p.stats.cards_discarded);
-                    let v = me.g() * (4 + n);
+                    let v = me.g() * (3 + n);
                     buff_deity(c, me.side, v, v);
                 }),
                 shown: Some(|c, sh| {
                     let n = c.player_ref(sh.side).map_or(0, |p| p.stats.cards_discarded);
                     let g = if sh.golden { 2 } else { 1 };
-                    vec![g * (4 + n), g * (4 + n)]
+                    vec![g * (3 + n), g * (3 + n)]
                 }),
                 ..E
             },
@@ -1344,22 +1358,22 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Spawn of N'Zoth: Deathrattle: give this minion's maximum stats to your
-        // Deity.
+        // Timewarped Spawn of N'Zoth: Deathrattle: give this minion's maximum Attack to your
+        // Deity (37.2.2; its maximum stats before).
         (
             "DBF_136290",
             Script {
                 deathrattle: Some(|c, me| {
-                    let Some((a, h)) = c.cs[me.side]
+                    let Some(a) = c.cs[me.side]
                         .dead
                         .iter()
                         .rev()
                         .find(|d| d.eid == me.eid)
-                        .map(|d| (d.peak_atk, d.peak_hp))
+                        .map(|d| d.peak_atk)
                     else {
                         return;
                     };
-                    buff_deity(c, me.side, a.max(0), h.max(0));
+                    buff_deity(c, me.side, a.max(0), 0);
                 }),
                 ..E
             },
@@ -1503,7 +1517,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Engineer: Activate (3): trigger all friendly end of turn effects.
+        // Timewarped Engineer: Activate (3): trigger all your minions' end of turn effects
+        // (37.2.2 wording).
         (
             "DBF_136407",
             Script {
@@ -1552,8 +1567,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Mosher: Resilient. Activate (1): give another Demon +15 (+30) Health and
-        // Resilient.
+        // Timewarped Mosher: Resilient. Activate (1): give another Demon +30 (+60) Health and
+        // Resilient (37.2.2).
         (
             "DBF_136433",
             Script {
@@ -1561,7 +1576,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     1,
                     TargetSpec::FriendlyRaceOther(Races::DEMON),
                     |c, me, t| {
-                        c.buff(t, 0, 15 * me.g());
+                        c.buff(t, 0, 30 * me.g());
                         c.give_kw(t, Kw::RESILIENT);
                     },
                 )),
@@ -1583,26 +1598,16 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
-        // Timewarped Cage Gnawer: whenever another friendly Beast attacks, cast Goldrinn's
-        // Blessing.
+        // Timewarped Cage Gnawer: Avenge (3): cast Goldrinn's Blessing (Golden: twice; 37.2.2,
+        // "whenever another friendly Beast attacks" before).
         (
             "DBF_136238",
             Script {
-                on_event: Some(|c, me, e| {
-                    let Event::Attacks { side, attacker, .. } = e else {
-                        return;
-                    };
-                    if *side != me.side
-                        || *attacker == me.eid
-                        || !c.minion(*attacker).is_some_and(|m| m.is(Races::BEAST))
-                    {
-                        return;
-                    }
+                avenge: Some((3, 3, |c, me| {
                     for _ in 0..me.g() {
                         c.you_cast(me.side, cid(GOLDRINNS_BLESSING), 0, 0, 0);
                     }
-                }),
-                listens: ev::ATTACKS,
+                })),
                 ..E
             },
         ),

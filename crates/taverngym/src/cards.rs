@@ -551,9 +551,10 @@ mod tests {
 
     #[test]
     fn pool_counts_match_current_ruleset() {
-        // 37.2 (official card library and patch notes; tools/overlays/37.2.json).
+        // 37.2 (official card library and patch notes; tools/overlays/37.2.json), then 37.2.2
+        // (Leyline Surfacer and Air Baller return; tools/overlays/37.2.2.json).
         let d = db();
-        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 239);
+        assert_eq!(d.iter().filter(|c| c.pools.minion).count(), 241);
         assert_eq!(d.iter().filter(|c| c.pools.hero).count(), 118);
         assert_eq!(d.iter().filter(|c| c.pools.spell).count(), 70);
         assert_eq!(d.iter().filter(|c| c.pools.trinket).count(), 213);

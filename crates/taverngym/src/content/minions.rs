@@ -541,12 +541,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Deathly Striker: Avenge (4) get random Undead (golden 2); Deathrattle summons them
         // from hand for this combat only.
         // Waveling: Deathrattle: after the Tavern is Refreshed this game, give a random
-        // minion in it +4/+4 (golden: twice) -> persistent player effect.
+        // minion in it +6/+6 (golden: twice; 37.2.2) -> persistent player effect.
         (
             "BG34_856",
             Script {
                 deathrattle: Some(|c, me| c.add_player_effect(me.side, me.card, me.g())),
-                ..refresh_effect(|c, me, e| refresh_random_tavern_minion(c, me, e, 4, 4))
+                ..refresh_effect(|c, me, e| refresh_random_tavern_minion(c, me, e, 6, 6))
             },
         ),
         // En-Djinn Blazer: Battlecry: same, +10/+10 (golden: twice).
@@ -759,11 +759,11 @@ fn scarlet_skull(c: &mut Ctx, me: Me) {
     }
 }
 
-/// Humming Bird: a combat-wide aura (`SideState::beast_atk_aura`), so Beasts summoned later
-/// get it too, once, even after the Bird dies.
+/// Humming Bird (37.2.2: all your minions, not only Beasts): a combat-wide aura
+/// (`SideState::atk_aura`), so minions summoned later get it too, once, even after the Bird dies.
 fn humming_bird(c: &mut Ctx, me: Me) {
-    c.cs[me.side].beast_atk_aura += me.g();
-    for e in c.friendly_where(me.side, |m| m.is(Races::BEAST)) {
+    c.cs[me.side].atk_aura += me.g();
+    for e in c.friendly_where(me.side, |_| true) {
         c.buff(e, me.g(), 0);
     }
 }
@@ -924,8 +924,9 @@ fn boom_in_a_box(c: &mut Ctx, me: Me) {
     }
 }
 
+/// Plaguerunner (37.2.2): Undead +3 (+6 outside combat) Attack this game; Golden twice.
 fn plaguerunner(c: &mut Ctx, me: Me) {
-    let v = if c.combat { 2 } else { 4 } * me.g();
+    let v = if c.combat { 3 } else { 6 } * me.g();
     c.bump_player_stat(me.side, |st| {
         st.undead_atk = st.undead_atk.saturating_add(v)
     });
@@ -966,9 +967,9 @@ fn cutthroat_kthir(c: &mut Ctx, me: Me, e: &Event) {
 
 /// Goldrinn: Beasts have +7/+7 until next turn -- in combat a combat-wide aura, so Beasts summoned
 /// later get it too (33.2.2 wording "rest of this combat").
-/// Goldrinn (37.2): "Your Beasts have +5/+5 (+10/+10) this game (wherever they are)".
+/// Goldrinn (37.2.2): "Your Beasts have +6/+6 (+12/+12) this game (wherever they are)".
 fn goldrinn(c: &mut Ctx, me: Me) {
-    beasts_this_game(c, me.side, 5 * me.g());
+    beasts_this_game(c, me.side, 6 * me.g());
 }
 
 /// "Your Beasts have +k/+k this game (wherever they are)": Goldrinn, Goldrinn's Blessing.
@@ -1034,8 +1035,9 @@ fn kalecgos(c: &mut Ctx, me: Me, e: &Event) {
     if e.side() != me.side {
         return;
     }
+    // +3/+3 (+6/+6) since 37.2.2.
     for x in c.friendly_where(me.side, |m| m.is(Races::DRAGON)) {
-        c.buff(x, 2 * me.g(), 2 * me.g());
+        c.buff(x, 3 * me.g(), 3 * me.g());
     }
 }
 

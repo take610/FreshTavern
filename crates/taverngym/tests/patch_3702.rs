@@ -215,7 +215,7 @@ fn ashen_and_living_nightmare_mix_asymmetric_bonuses_without_losing_purchase_sta
     g.apply(0, Action::Buy(0)).unwrap(); // Living Nightmare triggers on a purchase.
     g.with_recruit(0, |c| c.refresh_shop(0));
     for m in g.players[0].shop.iter().filter_map(|s| s.item.as_minion()) {
-        assert_eq!((m.temp_atk, m.temp_hp), (3, 4));
+        assert_eq!((m.temp_atk, m.temp_hp), (3, 3)); // Ashen +1/+1 since 37.2.2
     }
     let bought = g.players[0].shop[0].item.as_minion().unwrap().clone();
     g.apply(0, Action::Buy(0)).unwrap();
@@ -658,7 +658,7 @@ fn golden_last_one_repeats_on_one_target_group_and_does_not_keep_combat_improvem
             taverngym::combat::attack_now(&mut c, 0, eid);
             let mut gains: Vec<_> = (1..3).map(|i| c.boards[0][i].atk - initial[i]).collect();
             gains.sort();
-            assert_eq!(gains, [0, 30]);
+            assert_eq!(gains, [0, 24]); // +8/+8, then +16/+16 (37.2.2)
             assert_eq!(c.boards[0][0].counter, 2);
             assert_eq!(c.g.players[0].board[0].counter, 0);
         }
@@ -691,10 +691,11 @@ fn last_one_recruit_improvement_survives_triple_and_turn_but_combat_growth_does_
         let eid = c.boards[0][0].eid;
         taverngym::combat::attack_now(&mut c, 0, eid);
         assert_eq!(c.boards[0][0].counter, 4);
-        assert_eq!(c.boards[0][0].atk, initial + 70);
+        // 3 x 8 + 4 x 8: +8/+8 per step since 37.2.2.
+        assert_eq!(c.boards[0][0].atk, initial + 56);
     }
     assert_eq!(g.players[0].board[0].counter, 2);
-    assert_eq!(g.players[0].board[0].atk, initial + 70);
+    assert_eq!(g.players[0].board[0].atk, initial + 56);
     g.start_turn();
     assert_eq!(g.players[0].board[0].counter, 2);
     g.players[0].board[0].counter = i32::MAX;
