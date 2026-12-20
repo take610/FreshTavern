@@ -2289,7 +2289,8 @@ impl Game {
 
     pub fn can_dark_gift(&self, p: PlayerId) -> bool {
         let pl = &self.players[p];
-        self.turn >= self.cfg.dark_gift_unlock_turn
+        self.cfg.dark_gift_button
+            && self.turn >= self.cfg.dark_gift_unlock_turn
             && pl.dark_gift_uses < self.cfg.dark_gift_uses
             && !pl.dark_gift_used_turn
             && pl.gold >= self.cfg.dark_gift_cost

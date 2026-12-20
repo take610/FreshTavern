@@ -423,6 +423,7 @@ fn dark_gift_offers_distinct_gifts() {
         }
     }
     g.players[0].gold = 10;
+    g.cfg.dark_gift_button = true; // removed in 37.2
     assert!(g.can_dark_gift(0));
     g.apply(0, Action::DarkGift).unwrap();
     let Some(Pending::Discover { options, .. }) = g.players[0].pending.last() else {
@@ -4220,6 +4221,7 @@ fn dark_gift_compatibility() {
         let mut g = game(500 + seed);
         g.turn = 3 + (seed as u32 % 8);
         g.players[0].gold = 10;
+        g.cfg.dark_gift_button = true; // removed in 37.2
         g.apply(0, Action::DarkGift).unwrap();
         let Some(Pending::Discover { options, .. }) = g.players[0].pending.last().cloned() else {
             panic!("seed {seed}: no offer")
@@ -4983,6 +4985,7 @@ fn buddy_guards_and_golden_uses() {
     assert_eq!(hand_ids(&g, 0).len(), 4);
     // Golden Relic Squire: once per turn, 2 copies.
     let mut g = game(710);
+    g.cfg.dark_gift_button = true; // removed in 37.2
     let sq = "BG28_HERO_800_Buddy";
     let b = vec![g.with_recruit(0, |c| c.new_minion(0, db().golden_of(cid(sq))))];
     g.players[0].board = b;
@@ -7258,6 +7261,7 @@ fn dark_gift_button_follows_the_client_slots() {
     let murloc = |m: &Minion| taverngym::content::goes_with_type(db().get(m.card), Races::PIRATE);
     let offer = |seed: u64, turn: u32| {
         let mut g = pirate_game(seed, turn, RulesConfig::default());
+        g.cfg.dark_gift_button = true; // removed in 37.2
         g.apply(0, Action::DarkGift).unwrap();
         discover_options(&g)
     };
@@ -7310,6 +7314,7 @@ fn dark_gift_button_follows_the_client_slots() {
             ..RulesConfig::default()
         };
         let mut g = murloc_game(7, turn, cfg);
+        g.cfg.dark_gift_button = true; // removed in 37.2
         g.apply(0, Action::DarkGift).unwrap();
         discover_options(&g).iter().map(tier).collect::<Vec<_>>()
     };
@@ -7331,6 +7336,7 @@ fn dark_gift_button_follows_the_client_slots() {
         give(&mut g, 0, "BGS_034");
         give(&mut g, 0, "BG35_814");
         g.players[0].pending.clear(); // what the hero opened on the gain
+        g.cfg.dark_gift_button = true; // removed in 37.2
         g.apply(0, Action::DarkGift).unwrap();
         let first = db().get(discover_options(&g)[0].card);
         assert!(
@@ -7348,6 +7354,7 @@ fn dark_gift_button_follows_the_client_slots() {
         let mut g = game(9000 + seed);
         g.turn = turn;
         g.players[0].gold = 10;
+        g.cfg.dark_gift_button = true; // removed in 37.2
         g.apply(0, Action::DarkGift).unwrap();
         let o = discover_options(&g);
         assert_eq!(o.len(), 3, "seed {seed}");

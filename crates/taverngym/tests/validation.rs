@@ -102,10 +102,29 @@ fn t05_t06_damage_caps_and_top_four() {
     );
 }
 
+/// 37.2 removed the Dark Gift button: off by default, `dark_gift_button` turns it back on.
+#[test]
+fn t10_dark_gift_button_off_by_default() {
+    assert!(!RulesConfig::default().dark_gift_button);
+    let mut g = game(711);
+    while g.turn < 3 {
+        end_turn_all(&mut g);
+    }
+    g.players[0].gold = 10;
+    assert!(!g.can_dark_gift(0));
+    assert!(!g.legal_mask(0)[taverngym::actions::A_DARK_GIFT]);
+    assert!(g.apply(0, Action::DarkGift).is_err());
+    g.cfg.dark_gift_button = true;
+    assert!(g.can_dark_gift(0));
+    let on = RulesConfig::from_json(r#"{"dark_gift_button": true}"#).unwrap();
+    assert!(on.dark_gift_button);
+}
+
 /// The Dark Gift button unlocks on turn 3, costs 3 Gold, once a turn, 3 per game.
 #[test]
 fn t10_dark_gift_button_limits() {
     let mut g = game(710);
+    g.cfg.dark_gift_button = true; // removed in 37.2
     g.players[0].gold = 10;
     assert!(!g.can_dark_gift(0), "turn 1");
     end_turn_all(&mut g);
