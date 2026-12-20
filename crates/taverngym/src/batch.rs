@@ -281,6 +281,32 @@ impl BatchEnv {
         Ok(())
     }
 
+    /// The scripted bot's choice ([`bot::choose_action`]) for every slot that must act now,
+    /// -1 for the others. The games' random streams are not moved, so asking changes
+    /// nothing (teacher actions for imitation learning, or a baseline policy).
+    pub fn bot_actions(&mut self, out: &mut [i64]) -> Result<(), String> {
+        let n = self.n_slots();
+        if out.len() != n {
+            return Err(format!("{} entries, expected {n}", out.len()));
+        }
+        let k = self.controlled.len();
+        let controlled = &self.controlled;
+        par_chunks(self.threads, &mut self.episodes, out, k, |_, eps, out| {
+            for (e, out) in eps.iter_mut().zip(out.chunks_mut(k)) {
+                for (j, a) in out.iter_mut().enumerate() {
+                    let p = controlled[j];
+                    *a = -1;
+                    if !e.finished[j] && !over(&e.game) && e.game.needs_action(p) {
+                        let rng = e.game.rng.clone();
+                        *a = bot::choose_action(&mut e.game, p).encode() as i64;
+                        e.game.rng = rng;
+                    }
+                }
+            }
+        });
+        Ok(())
+    }
+
     /// Apply one action per slot (see the module documentation); `out` gets one result per
     /// slot.
     pub fn step(&mut self, actions: &[i64], out: &mut [SlotResult]) -> Result<(), String> {

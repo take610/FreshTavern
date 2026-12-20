@@ -1,0 +1,131 @@
+"""Behaviour cloning from replay decisions (offline, supervised).
+
+    python -m taverngym.replay extract REPLAYS data.npz --index REPLAYS/index.csv
+    python -m taverngym.rl bc-replay --data data.npz --run runs/bcr --epochs 20
+    python -m taverngym.rl eval runs/bcr/final.pt --episodes 500
+
+The data are the decisions `taverngym.replay` extracts: TavernGym observations and legal
+masks rebuilt from each replay position, and the action the player took. A tenth of the games
+(`--val-frac`, split by game, not by decision) is held out to report accuracy on games the
+model has not seen. `--max-placement 4` keeps only decisions from games the player finished in
+the top four. The checkpoint is a normal `ActorCritic` one: evaluate it against the bots, or
+start PPO from it (`ppo --init`).
+"""
+
+import json
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
+
+
+@dataclass
+class ReplayBCConfig:
+    data: str = "replays.npz"
+    run: str = "runs/bc_replay"
+    seed: int = 0
+    torch_threads: int = 4
+    epochs: int = 20
+    minibatch: int = 256
+    lr: float = 3e-4
+    weight_decay: float = 1e-4
+    val_frac: float = 0.1
+    max_placement: int = 8
+    init: str | None = None
+    hidden: int = 512
+    card_dim: int = 32
+    layers: int = 3
+    device: str = "cpu"
+
+
+def load_data(path, max_placement=8):
+    d = np.load(path)
+    keep = d["placement"] <= max_placement
+    return {k: d[k][keep] for k in ("features", "cards", "mask", "action", "placement", "game")}
+
+
+def split_by_game(game, val_frac, seed):
+    """Boolean train mask: whole games go to validation."""
+    games = np.unique(game)
+    rng = np.random.default_rng(seed)
+    n_val = round(len(games) * val_frac)
+    val_games = rng.choice(games, size=n_val, replace=False) if n_val else np.array([], int)
+    return ~np.isin(game, val_games)
+
+
+@torch.no_grad()
+def accuracy(model, t, idx, bs=2048):
+    model.eval()
+    correct, loss, n = 0, 0.0, 0
+    for i in range(0, len(idx), bs):
+        j = idx[i:i + bs]
+        logits, _ = model(t["features"][j], t["cards"][j], t["mask"][j])
+        y = t["action"][j]
+        correct += (logits.argmax(-1) == y).sum().item()
+        loss += F.cross_entropy(logits, y, reduction="sum").item()
+        n += len(j)
+    return (correct / n, loss / n) if n else (float("nan"), float("nan"))
+
+
+def train(cfg: ReplayBCConfig):
+    torch.set_num_threads(cfg.torch_threads)
+    torch.manual_seed(cfg.seed)
+    run = Path(cfg.run)
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "config.json").write_text(json.dumps(asdict(cfg), indent=2))
+    d = load_data(cfg.data, cfg.max_placement)
+    if len(d["action"]) == 0:
+        raise ValueError(f"no decisions in {cfg.data} with placement <= {cfg.max_placement}")
+    tr = split_by_game(d["game"], cfg.val_frac, cfg.seed)
+    dev = cfg.device
+    t = {
+        "features": torch.as_tensor(d["features"], device=dev),
+        "cards": torch.as_tensor(d["cards"], dtype=torch.long, device=dev),
+        "mask": torch.as_tensor(d["mask"], device=dev),
+        "action": torch.as_tensor(d["action"], device=dev),
+    }
+    tr_idx = torch.as_tensor(np.flatnonzero(tr), device=dev)
+    va_idx = torch.as_tensor(np.flatnonzero(~tr), device=dev)
+    if cfg.init:
+        model, _ = load_checkpoint(cfg.init)
+    else:
+        model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
+    model.to(dev)
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    print(f"{len(tr_idx)} train / {len(va_idx)} validation decisions "
+          f"({len(np.unique(d['game'][tr]))} / {len(np.unique(d['game'][~tr]))} games)",
+          flush=True)
+    best = None
+    t0 = time.time()
+    with open(run / "log.jsonl", "a") as logf:
+        for ep in range(cfg.epochs):
+            model.train()
+            perm = tr_idx[torch.randperm(len(tr_idx), device=dev)]
+            losses = []
+            for i in range(0, len(perm), cfg.minibatch):
+                j = perm[i:i + cfg.minibatch]
+                logits, _ = model(t["features"][j], t["cards"][j], t["mask"][j])
+                loss = F.cross_entropy(logits, t["action"][j])
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                opt.step()
+                losses.append(loss.item())
+            tr_acc, _ = accuracy(model, t, tr_idx)
+            va_acc, va_loss = accuracy(model, t, va_idx)
+            rec = {"epoch": ep + 1, "train_loss": float(np.mean(losses)), "train_acc": tr_acc,
+                   "val_loss": va_loss, "val_acc": va_acc, "elapsed_s": round(time.time() - t0, 1)}
+            logf.write(json.dumps(rec) + "\n")
+            logf.flush()
+            print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}"
+                           for k, v in rec.items()), flush=True)
+            if len(va_idx) and (best is None or va_loss < best):
+                best = va_loss
+                save_checkpoint(run / "best.pt", model, epoch=ep + 1, config=asdict(cfg))
+    save_checkpoint(run / "final.pt", model, epoch=cfg.epochs, config=asdict(cfg))
+    return model

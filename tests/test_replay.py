@@ -1,0 +1,108 @@
+"""Decisions from HSReplay XML (`taverngym.replay`) and snapshots (`Game.from_snapshot`)."""
+
+import json
+
+import numpy as np
+import pytest
+
+import taverngym
+from taverngym import replay
+
+
+def ent(eid, card, **kv):
+    body = "".join(f'<Tag tag="{t}" value="{v}" />' for t, v in kv.items())
+    return f'<FullEntity id="{eid}" cardID="{card}">{body}</FullEntity>'
+
+
+def change(e, tag, value):
+    return f'<TagChange entity="{e}" tag="{tag}" value="{value}" />'
+
+
+R = replay
+
+
+def tiny_replay():
+    """A recruit turn: buy the second Tavern minion, play it, end the turn."""
+    player = lambda eid, pid, main, extra: (
+        f'<Player id="{eid}" playerID="{pid}" isMainPlayer="{main}">'
+        + "".join(f'<Tag tag="{k}" value="{v}" />' for k, v in extra.items()) + "</Player>")
+    head = (player(2, 1, "true", {R.CONTROLLER: 1, R.HERO_ENTITY: 10, R.RESOURCES: 3,
+                                  R.RESOURCES_USED: 0, R.TURN: 1})
+            + player(3, 9, "false", {R.CONTROLLER: 9}))
+    ents = (
+        ent(10, "TB_BaconShop_HERO_01", **{str(R.CONTROLLER): 1, str(R.ZONE): 1,
+                                           str(R.CARDTYPE): R.T_HERO, str(R.HEALTH): 30})
+        + ent(20, "BG20_100", **{str(R.CONTROLLER): 9, str(R.ZONE): 1, str(R.CARDTYPE): R.T_MINION,
+                                 str(R.ZONE_POSITION): 1, str(R.ATK): 2, str(R.HEALTH): 1})
+        + ent(21, "BG25_001", **{str(R.CONTROLLER): 9, str(R.ZONE): 1, str(R.CARDTYPE): R.T_MINION,
+                                 str(R.ZONE_POSITION): 2, str(R.ATK): 2, str(R.HEALTH): 1})
+        + ent(30, "TB_BaconShop_DragBuy", **{str(R.CONTROLLER): 1, str(R.ZONE): 6,
+                                             str(R.CARDTYPE): 5})
+    )
+    opts = '<Options id="{}"><Option index="0" type="2" entity="0" error="-1" /></Options>'
+    log = (
+        opts.format(1)
+        + '<Block entity="30" type="7" target="21">'
+        + change(21, R.CONTROLLER, 1) + change(21, R.ZONE, R.Z_HAND)
+        + change(21, R.ZONE_POSITION, 1) + change(2, R.RESOURCES_USED, 3) + "</Block>"
+        + opts.format(2)
+        + '<Block entity="21" type="7">' + change(21, R.ZONE, R.Z_PLAY)
+        + change(21, R.ZONE_POSITION, 1) + "</Block>"
+        + opts.format(3)
+        + change(2, R.TURN, 2)
+        + opts.format(4)
+        + change(10, R.LEADERBOARD_PLACE, 3)
+    )
+    xml = f'<HSReplay><Game buildNumber="258741">{head}{ents}{log}</Game></HSReplay>'
+    return xml.encode()
+
+
+def test_decisions_are_read_from_the_log():
+    items = list(replay.decisions(tiny_replay()))
+    assert items[-1] == {"placement": 3}
+    got = [(a, why) for _, a, why in items[:-1]]
+    assert got == [(R.A_BUY + 1, "buy"), (R.A_PLAY + 0, "play_minion"), (R.A_END, "end_turn"),
+                   (None, "no_action")]
+    first = items[0][0]
+    assert first["gold"] == 3 and first["health"] == 30 and first["tier"] == 1
+    assert [c["id"] for c in first["shop"]] == ["BG20_100", "BG25_001"]
+    assert items[1][0]["hand"][0]["id"] == "BG25_001" and items[1][0]["gold"] == 0
+
+
+def test_extract_rebuilds_observations_with_legal_actions(tmp_path):
+    p = tmp_path / "game.xml"
+    p.write_bytes(tiny_replay())
+    d = replay.extract([p], log=lambda *_: None)
+    assert list(d["action"]) == [R.A_BUY + 1, R.A_PLAY + 0, R.A_END]
+    assert d["features"].shape == (3, taverngym.OBS_FLOATS)
+    assert d["cards"].shape == (3, taverngym.OBS_CARDS)
+    assert all(d["mask"][i][a] for i, a in enumerate(d["action"]))
+    assert set(d["placement"]) == {3}
+    assert d["stats"]["skip_no_action"] == 1
+
+
+def test_snapshot_game_shows_the_position():
+    snap = {"turn": 4, "hero": "TB_BaconShop_HERO_01", "health": 21, "armor": 3, "tier": 3,
+            "gold": 5, "board": [{"id": "BG25_013", "atk": 10, "hp": 12,
+                                  "keywords": ["TAUNT"]}],
+            "hand": [{"id": "BG20_100"}], "shop": [{"id": "BG25_001"}, {"id": "BG20_100"}]}
+    g = taverngym.Game.from_snapshot(json.dumps(snap))
+    mask = np.frombuffer(g.legal_mask(0), dtype=np.uint8).astype(bool)
+    assert mask[R.A_SELL] and not mask[R.A_SELL + 1]
+    assert mask[R.A_BUY] and mask[R.A_BUY + 1] and not mask[R.A_BUY + 2]
+    assert mask[R.A_PLAY] and mask[R.A_PLAY + 1] and not mask[R.A_PLAY + 2]
+    f, c = g.observe(0)
+    assert len(f) == 4 * taverngym.OBS_FLOATS and len(c) == 4 * taverngym.OBS_CARDS
+
+
+def test_unknown_cards_are_refused():
+    with pytest.raises(ValueError, match="unknown card"):
+        taverngym.Game.from_snapshot(json.dumps(
+            {"turn": 1, "health": 30, "tier": 1, "gold": 3, "hand": [{"id": "NOPE_1"}]}))
+
+
+def test_new_cards_are_aliased():
+    aliased = replay.card_id("BG37_871")
+    assert aliased != "BG37_871"
+    taverngym.Game.from_snapshot(json.dumps(
+        {"turn": 1, "health": 30, "tier": 1, "gold": 3, "hand": [{"id": aliased}]}))
