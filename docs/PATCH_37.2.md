@@ -47,6 +47,10 @@ spells, Timewarp cards) has a script (`tests/cards_372.rs` checks this).
   review file instead of added. Removals and new cards are applied.
 - The snapshot of 2026-11-29: 301 new cards, 149 changed ones; minion pool +41/-114 (as the
   patch notes list it) plus the new minions; spell -9, trinket -21, timewarp -46.
+- 37.2 removed the Dark Gift button. `RulesConfig::dark_gift_button` is off by default, so
+  action 6 is never legal and its observation feature is 0; set it to `true` for the 37.0.2
+  rules. Dark Gifts that cards and heroes give (Timewarp cards, Xavius, ...) are unchanged. A
+  saved game whose configuration lacks the key loads with the button off.
 - 37.2 removed Dark Paradox: a lobby whose pool has none of its forms has no Paradox
   (`Game::paradox` is `None`).
 

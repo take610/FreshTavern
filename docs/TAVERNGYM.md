@@ -88,7 +88,7 @@ one):
 | --- | --- |
 | 0 / 1 / 2 / 3 | end turn / refresh / freeze / upgrade the Tavern |
 | 4-5 | hero power (slot 0, 1) |
-| 6 / 7 | Dark Gift button / back out of a spell, hero power or Activate target choice |
+| 6 / 7 | Dark Gift button (never legal unless `dark_gift_button` is on; removed in 37.2) / back out of a spell, hero power or Activate target choice |
 | 8-15 | buy Tavern card 0-7 |
 | 16-22 | sell warband minion 0-6 |
 | 23-29 | activate warband minion 0-6 |

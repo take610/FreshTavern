@@ -138,6 +138,12 @@ pub struct RulesConfig {
     /// casts from hand trigger "after you cast" and count.
     #[serde(default)]
     pub effect_casts_count: bool,
+    /// The Dark Gift button (pay `dark_gift_cost` to Discover a minion with a Dark Gift). Removed
+    /// from the game in 37.2 (Season 15), so off by default; on for the 37.0.2 rules and older.
+    /// Only the button: Dark Gifts that cards and heroes give (Timewarp cards, Xavius, ...) are
+    /// unaffected. A config without this key (an older save) gets the default, off.
+    #[serde(default)]
+    pub dark_gift_button: bool,
     pub dark_gift_unlock_turn: u32,
     /// Offer weight (percent of a normal gift's) of the 4 rare gifts: Gilding, Persisting Horror,
     /// Titanic Strength, Invulnerability (50 is a guess).
@@ -267,6 +273,7 @@ impl Default for RulesConfig {
             trinket_pivot_discount: 2,
             trinket_likely_pct: trinket_likely_pct(),
             effect_casts_count: false,
+            dark_gift_button: false,
             dark_gift_unlock_turn: 3,
             dark_gift_rare_pct: 50,
             harpy_rally_mult: 2,

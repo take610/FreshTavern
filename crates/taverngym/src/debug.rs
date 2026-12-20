@@ -866,6 +866,7 @@ fn view_for(g: &Game, p: PlayerId, public: bool, combats: bool) -> Value {
             "turn_events": pl.turn_events,
             "cancellable": cancellable,
             "dark_gift": {
+                "enabled": g.cfg.dark_gift_button,
                 "available": g.can_dark_gift(p),
                 "uses": pl.dark_gift_uses,
                 "max_uses": g.cfg.dark_gift_uses,

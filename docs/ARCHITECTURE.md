@@ -240,7 +240,7 @@ to their scripts in `content/`; Timewarp rules are in `docs/TIMEWARP.md`. Engine
 | Trigger multipliers | "An extra time" adds up per copy; "twice" / "three times" take the maximum | `Ctx::deathrattle_mult`, `battlecry_mult`, `end_of_turn_mult` |
 | Stealth-only defenders | Not attackable; when nobody can attack, the fight is a tie | `combat::pick_target` |
 | Trinkets | Lesser turn 6, Greater turn 9, 4 options, blocking, paid on pick; per-trinket conditions | `Game::trinket_offer`, `content::trinket_offers` |
-| Dark Gifts | Unlock turn 3, cost 3, 3 uses, 3 options; compatibility rules | `dark_gift_*`, `content::gift_fits` |
+| Dark Gifts | The button is off (removed in 37.2; `dark_gift_button` restores it): unlock turn 3, cost 3, 3 uses, 3 options; compatibility rules | `dark_gift_*`, `content::gift_fits` |
 | Optional systems | Timewarped Tavern off; experimental mode adds a turn-four Quest, Buddies and Timewarp | `timewarp_enabled`, `experimental_mode`, `Game::extra_action` |
 
 ## Safety limits and debugging
