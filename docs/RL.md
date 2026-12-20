@@ -111,6 +111,25 @@ On Windows, keep the PC awake during a long run (Settings > System > Power, or
 `powercfg /change standby-timeout-ac 0` while plugged in) and leave Windows Update's active
 hours covering it; a stop costs at most `--save-every` iterations.
 
+## Watching a game
+
+`trace` records one game of a policy, decision by decision, for
+[Tavern Workbench](https://github.com/take610/tavern-workbench)'s agent tab:
+
+```bash
+python -m taverngym.rl trace runs/ppo/final.pt --seed 7 --out traces/ppo-seed7.json
+python -m taverngym.rl trace runs/ppo/final.pt --seed 7 --greedy --out traces/ppo-seed7-greedy.json
+python -m taverngym.rl trace bot --seed 7 --out traces/bot-seed7.json   # the scripted bot, for comparison
+```
+
+The policy plays `--seat` (0) against seven scripted bots. The trace holds the seed, the rules
+and the journal of every seat's actions, so the game can be rebuilt at any decision, and for
+each decision of the policy: the turn, Health, Tier and Gold, the action with a readable label,
+the probability of every legal action, the value estimate (as an expected placement), the
+policy's entropy, and the action the scripted bot would have taken in the same position.
+Sampling is seeded (`--policy-seed`, default `--seed`), so a trace is reproducible. See
+[trace.py](../python/taverngym/rl/trace.py) for the format.
+
 ## Imitation from replays
 
 Real games recorded as HSReplay XML (one `.xml` or `.xml.zip` per game, as Hearthstone Deck
@@ -151,6 +170,7 @@ of replays to them.
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
+| [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
 
 `BatchEnv.bot_actions()` returns the scripted bot's choice for every ready slot (-1 for the
 others) without moving the games' random streams, so asking for it never changes a game.

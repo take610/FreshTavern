@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,bench,device} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device} ..."""
 
 import argparse
 import dataclasses
@@ -81,7 +81,23 @@ def main(argv=None):
     bn.add_argument("--device", default="auto")
     bn.add_argument("--torch-threads", type=int, default=4)
     sub.add_parser("device", help="which device training would use, and why")
+    tr = sub.add_parser("trace", help="record one game of a policy for Tavern Workbench")
+    tr.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
+    tr.add_argument("--out", required=True, help="the trace file to write (.json)")
+    tr.add_argument("--seed", type=int, default=1, help="the game's seed")
+    tr.add_argument("--seat", type=int, default=0, help="the seat the policy plays")
+    tr.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
+    tr.add_argument("--policy-seed", type=int, default=None,
+                    help="seed of the policy's sampling (default: --seed)")
+    tr.add_argument("--top", type=int, default=0,
+                    help="keep only this many of the most probable actions (0: all legal ones)")
+    tr.add_argument("--rules", type=json.loads, default=None)
     a = ap.parse_args(argv)
+    if a.cmd == "trace":
+        from taverngym.rl.trace import main as trace
+
+        trace(a.policy, a.out, a.seed, a.seat, a.rules, a.greedy, a.top, a.policy_seed)
+        return 0
     if a.cmd == "eval":
         from taverngym.rl.evaluate import evaluate
 

@@ -150,3 +150,36 @@ def test_bench_reports_throughput():
     out = bench(games=(2,), env_threads=[1], steps=8, rollouts=1, device="cpu",
                 torch_threads=1, log=lambda *_: None)
     assert out[0]["games"] == 2 and out[0]["decisions_per_s"] > 0
+
+
+def test_trace_replays_to_the_same_game(tmp_path):
+    from taverngym.rl.trace import describe, record
+
+    torch.manual_seed(0)
+    path = tmp_path / "small.pt"
+    save_checkpoint(path, ActorCritic.for_env(**SMALL))
+    tr = record(str(path), seed=3)
+    assert tr["kind"] == "agent_trace" and tr["finished"]
+    ds = tr["decisions"]
+    assert ds and all(tr["journal"][d["j"]] == {"op": "step", "p": 0, "action": d["action"]}
+                      for d in ds)
+    for d in ds:
+        assert abs(sum(p for _, p in d["probs"]) - 1) < 1e-3
+        assert d["probs"][0][1] >= d["probs"][-1][1]
+        assert len(d["probs"]) == d["legal"] and "verb" in d["label"] and "bot" in d
+    # The journal alone rebuilds the game.
+    import json
+
+    g = taverngym.Game(tr["seed"])
+    for op in tr["journal"]:
+        g.step(op["p"], op["action"])
+    assert list(g.placements()) == tr["placements"]
+    view = json.loads(g.view(0))
+    assert describe(view, view["actions"]["END"]) == {"verb": "end"}
+
+
+def test_trace_of_the_bot_has_no_probabilities():
+    from taverngym.rl.trace import record
+
+    tr = record("bot", seed=4)
+    assert tr["decisions"] and all("probs" not in d and "bot" not in d for d in tr["decisions"])
