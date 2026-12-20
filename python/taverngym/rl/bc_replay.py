@@ -21,7 +21,14 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
+from taverngym.rl.model import (
+    ActorCritic,
+    device_info,
+    load_checkpoint,
+    resolve_device,
+    save_checkpoint,
+    setup_torch,
+)
 
 
 @dataclass
@@ -40,7 +47,7 @@ class ReplayBCConfig:
     hidden: int = 512
     card_dim: int = 32
     layers: int = 3
-    device: str = "cpu"
+    device: str = "auto"
 
 
 def load_data(path, max_placement=8):
@@ -73,7 +80,9 @@ def accuracy(model, t, idx, bs=2048):
 
 
 def train(cfg: ReplayBCConfig):
-    torch.set_num_threads(cfg.torch_threads)
+    dev = resolve_device(cfg.device)
+    setup_torch(dev, cfg.torch_threads)
+    print(f"device {device_info(dev)}", flush=True)
     torch.manual_seed(cfg.seed)
     run = Path(cfg.run)
     run.mkdir(parents=True, exist_ok=True)
@@ -82,7 +91,6 @@ def train(cfg: ReplayBCConfig):
     if len(d["action"]) == 0:
         raise ValueError(f"no decisions in {cfg.data} with placement <= {cfg.max_placement}")
     tr = split_by_game(d["game"], cfg.val_frac, cfg.seed)
-    dev = cfg.device
     t = {
         "features": torch.as_tensor(d["features"], device=dev),
         "cards": torch.as_tensor(d["cards"], dtype=torch.long, device=dev),

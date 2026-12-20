@@ -28,10 +28,88 @@ Every option of a command is a field of `BCConfig` or `PPOConfig`
 ([bc.py](../python/taverngym/rl/bc.py), [ppo.py](../python/taverngym/rl/ppo.py)) and a flag of
 the same name (`--games`, `--steps`, `--lr`, `--ent-coef`...). `--rules '{"...": ...}'` passes
 `RulesConfig` fields. `--controlled 0 1 2 3 4 5 6 7` trains by self-play, one network playing
-every controlled seat. `--resume runs/ppo/iter00500.pt` continues a run with its optimizer.
+every controlled seat. `--resume runs/ppo/latest.pt` (or `--resume auto`) continues a run with
+its optimizer.
 
 Each run directory gets `config.json`, `log.jsonl` (one line per iteration: placements of the
-episodes that finished, losses, KL, explained variance, timings) and checkpoints.
+episodes that finished, losses, KL, explained variance, timings) and checkpoints: `latest.pt`
+every `--save-every` iterations, a kept `iterNNNNN.pt` every `--keep-every`, `best.pt` (with
+`--eval-every`) and `final.pt`.
+
+Every command takes `--device`: `auto` (the default) uses the first CUDA GPU when PyTorch sees
+one and the CPU otherwise; `cpu`, `cuda` or `cuda:1` choose explicitly.
+
+## Long runs on a GPU
+
+The simulator always runs on the CPU (`--env-threads` Rust threads); the GPU runs the network,
+for the actions of the rollout and for the PPO update. On a 4-core CPU without a GPU the
+update of the default network takes about twice as long as the rollout that fed it
+(`python -m taverngym.rl bench`), so moving the network to a GPU can cut an iteration to
+between a half and a third of its time there, and the batch can then grow with the CPU's
+cores.
+
+### Windows with an NVIDIA GPU
+
+Install once: Python 3.10+, the NVIDIA driver, Rust (`winget install Rustlang.Rustup`) and the
+Visual Studio C++ build tools (`winget install Microsoft.VisualStudio.2022.BuildTools --override
+"--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`). Then, from
+the repository root in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\setup_windows_gpu.ps1
+.venv\Scripts\Activate.ps1
+python -m taverngym.rl device      # names the GPU; exits with 1 if PyTorch cannot use it
+```
+
+[setup_windows_gpu.ps1](../tools/setup_windows_gpu.ps1) makes `.venv`, installs the CUDA build
+of PyTorch that matches the driver (PyPI's Windows wheel is CPU-only, so a plain
+`pip install -e ".[rl]"` gives a PyTorch without CUDA), builds the engine and checks the GPU.
+`-Cuda cu128` forces a CUDA variant; the list is at <https://pytorch.org/get-started/locally/>.
+
+### Choosing the batch
+
+```bash
+python -m taverngym.rl bench --games 64 128 256 512
+```
+
+prints decisions per second for each `--games` and `--env-threads` (default: half and all of
+the logical CPUs) and the time of one PPO update on the same batch. Take an `--env-threads`
+near the number of physical cores and the smallest `--games` past which decisions per second
+stop growing; one iteration then holds `games x steps` transitions. Keep `--minibatch` near a
+sixteenth of that, so an epoch is still sixteen gradient steps.
+
+### A run
+
+```bash
+# 1. Imitation, larger batches than the CPU default
+python -m taverngym.rl bc --run runs/bc-gpu --iters 400 --games 256 --env-threads 12 --minibatch 4096
+
+# 2. PPO: evaluation against the bots every 50 iterations on fixed lobbies, best.pt kept,
+#    learning rate falling linearly to 0
+python -m taverngym.rl ppo --run runs/ppo-gpu --init runs/bc-gpu/final.pt --critic-warmup 20 \
+    --iters 5000 --games 256 --env-threads 12 --steps 128 --minibatch 2048 \
+    --eval-every 50 --eval-episodes 512 --anneal-lr
+
+# 3. After a stop (Ctrl+C, a reboot, Windows Update): the same command with --resume auto
+python -m taverngym.rl ppo --run runs/ppo-gpu --resume auto --iters 5000 --games 256 \
+    --env-threads 12 --steps 128 --minibatch 2048 --eval-every 50 --eval-episodes 512 --anneal-lr
+
+# 4. The final comparison, on more lobbies than the periodic evaluation
+python -m taverngym.rl eval runs/ppo-gpu/best.pt --episodes 2000
+python -m taverngym.rl eval bot --episodes 2000
+```
+
+The scripted bot places 4.5 on average by symmetry, so `eval_mean_placement` under about 4.4
+on 512 episodes (the standard error is about 0.1) is the first sign of a policy that beats it.
+Follow a run with `Get-Content runs\ppo-gpu\log.jsonl -Wait -Tail 3` in PowerShell (or
+`tail -f`); the lines also carry `rollout_s` and `update_s`, which say which half to speed up.
+`--resume auto` takes the run's `latest.pt` (written every `--save-every` iterations, 50 by
+default) with its optimizer, iteration count and best evaluation; the learning-rate schedule
+follows the iteration count, so give the same `--iters`.
+
+On Windows, keep the PC awake during a long run (Settings > System > Power, or
+`powercfg /change standby-timeout-ac 0` while plugged in) and leave Windows Update's active
+hours covering it; a stop costs at most `--save-every` iterations.
 
 ## Imitation from replays
 
@@ -70,8 +148,9 @@ of replays to them.
 | [rollout.py](../python/taverngym/rl/rollout.py) | `RolloutCollector`: per-slot trajectories and GAE. Slots need not act in lockstep (self-play, a seat knocked out while another acts); a reward arriving between two actions goes to the slot's last transition, and an open transition carries over to the next rollout. |
 | [bc.py](../python/taverngym/rl/bc.py) | Behaviour cloning on the labels of `BatchEnv.bot_actions()`. |
 | [bc_replay.py](../python/taverngym/rl/bc_replay.py) | Behaviour cloning on replay decisions, validated on held-out games. |
-| [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up. |
+| [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
+| [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 
 `BatchEnv.bot_actions()` returns the scripted bot's choice for every ready slot (-1 for the
 others) without moving the games' random streams, so asking for it never changes a game.

@@ -8,6 +8,17 @@ several seats (`--controlled 0 1 2 3 4 5 6 7`) for self-play, where one network 
 controlled seat. The reward is the placement reward at the end of the game (1st = 1,
 8th = -1). Each iteration collects `--steps` environment steps from every game, then runs
 `--epochs` passes of clipped PPO over the closed transitions.
+
+For long runs (see docs/RL.md, "Long runs on a GPU"):
+
+    python -m taverngym.rl ppo --run runs/ppo-long --init runs/bc/final.pt --critic-warmup 20 \
+        --iters 20000 --games 256 --env-threads 12 --eval-every 50 --anneal-lr
+    python -m taverngym.rl ppo --run runs/ppo-long --resume auto   # after a stop or a crash
+
+`--eval-every N` plays `--eval-episodes` games against the scripted bots on fixed lobbies every
+N iterations, logs the result and keeps the best checkpoint as `best.pt`. `latest.pt` is
+rewritten at every save, and `--resume auto` continues from it (or starts fresh when the run
+has none), with the settings given on the command line.
 """
 
 import json
@@ -18,7 +29,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
+from taverngym.rl.model import (
+    ActorCritic,
+    device_info,
+    load_checkpoint,
+    resolve_device,
+    save_checkpoint,
+    setup_torch,
+)
 from taverngym.rl.rollout import EpisodeStats, RolloutCollector
 
 
@@ -50,13 +68,19 @@ class PPOConfig:
     card_dim: int = 32
     layers: int = 3
     save_every: int = 50
-    device: str = "cpu"
+    keep_every: int = 500
+    anneal_lr: bool = False
+    eval_every: int = 0
+    eval_episodes: int = 256
+    eval_games: int = 64
+    eval_seed: int = 12345
+    device: str = "auto"
 
 
 def ppo_update(model, opt, batch, cfg, critic_only=False):
     """Clipped PPO epochs over `batch`; returns mean statistics."""
     model.train()
-    dev = cfg.device
+    dev = next(model.parameters()).device
     t = {k: torch.as_tensor(v, device=dev) for k, v in batch.items()}
     t["cards"] = t["cards"].long()
     n = t["action"].shape[0]
@@ -111,52 +135,89 @@ def ppo_update(model, opt, batch, cfg, critic_only=False):
     return out
 
 
+def _resume_path(cfg, run):
+    if cfg.resume != "auto":
+        return cfg.resume
+    latest = run / "latest.pt"
+    return str(latest) if latest.exists() else None
+
+
 def train(cfg: PPOConfig):
     from taverngym import BatchEnv
+    from taverngym.rl.evaluate import evaluate
 
-    torch.set_num_threads(cfg.torch_threads)
+    dev = resolve_device(cfg.device)
+    setup_torch(dev, cfg.torch_threads)
     torch.manual_seed(cfg.seed)
     run = Path(cfg.run)
     run.mkdir(parents=True, exist_ok=True)
     (run / "config.json").write_text(json.dumps(asdict(cfg), indent=2))
 
-    start_iter = 0
-    if cfg.resume:
-        model, ckpt = load_checkpoint(cfg.resume)
+    start_iter, best, ckpt = 0, None, {}
+    resume = _resume_path(cfg, run)
+    if resume:
+        model, ckpt = load_checkpoint(resume)
         start_iter = ckpt.get("iter", 0)
+        best = ckpt.get("best_eval")
+        print(f"resuming from {resume} at iteration {start_iter}", flush=True)
     elif cfg.init:
         model, _ = load_checkpoint(cfg.init)
     else:
         model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
-    model.to(cfg.device)
+    model.to(dev)
+    print(f"device {device_info(dev)}; {sum(p.numel() for p in model.parameters())} "
+          f"parameters", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
-    if cfg.resume and ckpt.get("optimizer"):
+    if ckpt.get("optimizer"):
         opt.load_state_dict(ckpt["optimizer"])
+
+    def lr_at(it):
+        return cfg.lr * (1 - it / cfg.iters) if cfg.anneal_lr else cfg.lr
+
+    def save(path, it):
+        save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg))
 
     env = BatchEnv(cfg.games, seed=cfg.seed + start_iter * 7919, controlled=cfg.controlled,
                    config=cfg.rules, threads=cfg.env_threads)
-    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, cfg.device)
+    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
+            for g in opt.param_groups:
+                g["lr"] = lr_at(it)
             stats = EpisodeStats()
             t_roll = time.time()
             batch = collector.collect(cfg.steps, stats)
             t_roll = time.time() - t_roll
             if batch is None:
                 continue
-            warm = it - start_iter < cfg.critic_warmup
+            warm = it < cfg.critic_warmup  # counted from the run's start, not a resume
+            t_upd = time.time()
             upd = ppo_update(model, opt, batch, cfg, critic_only=warm)
+            t_upd = time.time() - t_upd
             rec = {"iter": it + 1, "transitions": int(batch["action"].shape[0]),
                    "env_steps": collector.env_steps * env.n_slots, "rollout_s": round(t_roll, 2),
-                   "elapsed_s": round(time.time() - t0, 1), "critic_only": warm,
-                   **stats.summary(), **upd}
+                   "update_s": round(t_upd, 2), "elapsed_s": round(time.time() - t0, 1),
+                   "lr": lr_at(it), "critic_only": warm, **stats.summary(), **upd}
+            if cfg.eval_every and (it + 1) % cfg.eval_every == 0:
+                t_ev = time.time()
+                ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed, cfg.rules,
+                              env_threads=cfg.env_threads)
+                rec.update({f"eval_{k}": v for k, v in ev.items()})
+                rec["eval_s"] = round(time.time() - t_ev, 1)
+                score = ev.get("mean_placement")
+                if score is not None and (best is None or score < best):
+                    best = score
+                    save(run / "best.pt", it + 1)
+                rec["eval_best"] = best
             logf.write(json.dumps(rec) + "\n")
             logf.flush()
             print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}"
                            for k, v in rec.items()), flush=True)
             if (it + 1) % cfg.save_every == 0:
-                save_checkpoint(run / f"iter{it + 1:05d}.pt", model, opt, iter=it + 1,
-                                config=asdict(cfg))
-        save_checkpoint(run / "final.pt", model, opt, iter=cfg.iters, config=asdict(cfg))
+                save(run / "latest.pt", it + 1)
+            if cfg.keep_every and (it + 1) % cfg.keep_every == 0:
+                save(run / f"iter{it + 1:05d}.pt", it + 1)
+        save(run / "final.pt", cfg.iters)
+        save(run / "latest.pt", cfg.iters)
     return model

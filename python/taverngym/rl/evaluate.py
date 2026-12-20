@@ -16,20 +16,35 @@ from taverngym.rl.rollout import EpisodeStats
 
 
 def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=False,
-             env_threads=4, torch_threads=4):
+             env_threads=4, torch_threads=None, device="auto"):
     """`policy` is a checkpoint path, an `ActorCritic`, "bot" or "random". Returns the
-    episode summary (mean placement, top-4 and first-place rates)."""
-    from taverngym import BatchEnv
-    from taverngym.rl.model import load_checkpoint
+    episode summary (mean placement, top-4 and first-place rates). A checkpoint is loaded on
+    `device`; a model passed in stays on its own device and its train/eval mode is restored
+    afterwards, so a training run can call this between iterations."""
+    from taverngym.rl.model import load_checkpoint, resolve_device
 
-    torch.set_num_threads(torch_threads)
-    model = None
+    if torch_threads is not None:
+        torch.set_num_threads(torch_threads)
+    model, was_training, dev = None, False, None
     if isinstance(policy, str) and policy not in ("bot", "random"):
         model, _ = load_checkpoint(policy)
+        model.to(resolve_device(device))
     elif not isinstance(policy, str):
         model = policy
+        was_training = model.training
     if model is not None:
         model.eval()
+        dev = next(model.parameters()).device
+    try:
+        return _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev)
+    finally:
+        if was_training:
+            model.train()
+
+
+def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev):
+    from taverngym import BatchEnv
+
     rng = np.random.default_rng(seed)
     env = BatchEnv(games, seed=seed, controlled=(0,), config=rules, threads=env_threads)
     stats = EpisodeStats()
@@ -48,10 +63,11 @@ def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=Fals
                 for s in ready:
                     actions[s] = rng.choice(np.flatnonzero(obs["action_mask"][s]))
             else:
-                a, _, _ = model.act(torch.as_tensor(obs["features"][ready]),
-                                    torch.as_tensor(obs["cards"][ready], dtype=torch.long),
-                                    torch.as_tensor(obs["action_mask"][ready]), greedy=greedy)
-                actions[ready] = a.numpy()
+                a, _, _ = model.act(
+                    torch.as_tensor(obs["features"][ready], device=dev),
+                    torch.as_tensor(obs["cards"][ready], dtype=torch.long, device=dev),
+                    torch.as_tensor(obs["action_mask"][ready], device=dev), greedy=greedy)
+                actions[ready] = a.cpu().numpy()
         _, dones, info = env.step(actions)
         for s in np.flatnonzero(dones):
             if counted[s] < per_game:

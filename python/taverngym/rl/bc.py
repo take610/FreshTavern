@@ -20,7 +20,14 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
+from taverngym.rl.model import (
+    ActorCritic,
+    device_info,
+    load_checkpoint,
+    resolve_device,
+    save_checkpoint,
+    setup_torch,
+)
 from taverngym.rl.rollout import EpisodeStats
 
 
@@ -45,13 +52,15 @@ class BCConfig:
     card_dim: int = 32
     layers: int = 3
     save_every: int = 50
-    device: str = "cpu"
+    device: str = "auto"
 
 
 def train(cfg: BCConfig):
     from taverngym import BatchEnv
 
-    torch.set_num_threads(cfg.torch_threads)
+    dev = resolve_device(cfg.device)
+    setup_torch(dev, cfg.torch_threads)
+    print(f"device {device_info(dev)}", flush=True)
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
     run = Path(cfg.run)
@@ -61,11 +70,10 @@ def train(cfg: BCConfig):
         model, _ = load_checkpoint(cfg.init)
     else:
         model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
-    model.to(cfg.device)
+    model.to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr)
     env = BatchEnv(cfg.games, seed=cfg.seed, controlled=cfg.controlled, config=cfg.rules,
                    threads=cfg.env_threads)
-    dev = cfg.device
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(cfg.iters):
