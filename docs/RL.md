@@ -52,11 +52,12 @@ python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-war
 of the recording player at each `<Options>` (hero, Health, Tier, Gold, warband, hand, Tavern) and
 reads the decision from what happened before the next one: buy, sell, play (with the position
 the minion landed on), Magnetize, Activate, Refresh, Freeze, upgrade, Hero Power, a warband move,
-or ending the turn. `Game.from_snapshot` rebuilds each snapshot in the engine, so the observation
+or ending the turn; Discover, hero, Hero Power and trinket picks; and the target of a played
+card or Hero Power, as a second decision after the play. `Game.from_snapshot` rebuilds each snapshot in the engine, so the observation
 and mask are exactly what TavernGym produces; the rest of the lobby (other warbands, the pool)
 comes from a template game. Decisions whose action is not legal in the rebuilt position, or
 whose position holds a card the table lacks, are dropped and counted in the extraction report.
-Discovers, targets of Hero Powers and Battlecries and the hero choice are not extracted.
+Choose One modes and offers of several picks are not extracted.
 
 The 37.2 cards are in the card table under provisional ids (`DBF_<dbf>`); `card_aliases.json`
 (made by [tools/hsbg_ids.py](../tools/hsbg_ids.py) from the hsbg.cards API) maps the client ids

@@ -19,12 +19,17 @@ Tavern) and reads the decision from what happened before the next one:
 | a warband minion played (Activate) | activate it |
 | a warband minion moved, nothing played | move it |
 | the turn ended, nothing done | end turn |
+| the card or entity picked at a `<Choices>` (Discover, hero, Hero Power or trinket offer) | choose that option |
+| the target of a played card or Hero Power | choose that target, after the play |
 
 Client card ids that the card table holds under a provisional id (the 37.2 cards, "DBF_<dbf>")
 are mapped through `card_aliases.json`.
 
-Targets of Hero Powers and Battlecries, Discovers and hero choices are pending choices that a
-snapshot does not hold: those decisions are not extracted. Each snapshot is rebuilt in the
+A Choices decision rebuilds the offer as the snapshot's pending choice, in the replay's order.
+A target is the second half of a play: the engine plays the card or uses the Hero Power on the
+rebuilt position, asks for the target as a pending choice, and the replay's target is found
+among the offered ids (snapshot cards carry their replay entity ids). Choose One modes and
+offers of several picks are not extracted. Each snapshot is rebuilt in the
 engine (`taverngym.Game.from_snapshot`) to get the observation and legal mask TavernGym uses;
 a decision whose action is not legal there (an effect the engine models differently, a card
 the table lacks) is dropped and counted.
@@ -55,6 +60,8 @@ BLOCK_PLAY = "7"
 
 N_POS, N_BOARD = 8, 7
 A_END, A_REFRESH, A_FREEZE, A_UPGRADE, A_HERO_POWER = 0, 1, 2, 3, 4
+A_CHOOSE = 30
+ENTITY_OFFSET = 1 << 30  # taverngym::replay::ENTITY_OFFSET
 A_BUY, A_SELL, A_ACTIVATE, A_PLAY, A_MAGNETIZE, A_MOVE = 8, 16, 23, 46, 126, 196
 
 
@@ -69,6 +76,33 @@ def card_id(client_id):
         _ALIASES = json.loads((Path(__file__).with_name("card_aliases.json"))
                               .read_text(encoding="utf-8"))
     return _ALIASES.get(client_id, client_id)
+
+
+_KINDS = None
+
+
+def card_kind(card):
+    """The card table's kind of a card id ("minion", "hero", "trinket_lesser"...), or None."""
+    global _KINDS
+    if _KINDS is None:
+        import taverngym
+
+        _KINDS = {c["id"]: c["kind"] for c in json.loads(taverngym.catalog_json())}
+    return _KINDS.get(card)
+
+
+def choice_kind(cards):
+    """The snapshot pending kind of an offer of `cards` (table ids), or None."""
+    kinds = {card_kind(c) for c in cards}
+    if kinds == {"hero"}:
+        return "hero"
+    if kinds == {"hero_power"}:
+        return "hero_power"
+    if kinds and all(k and k.startswith("trinket") for k in kinds):
+        return "trinket"
+    if kinds and kinds <= {"minion", "tavern_spell", "spell"}:
+        return "discover"
+    return None
 
 
 def read_xml(path):
@@ -123,7 +157,7 @@ class _State:
                                              self.tag(e, ZONE_POSITION)))
 
     def snap_card(self, e):
-        c = {"id": card_id(self.card[e])}
+        c = {"id": card_id(self.card[e]), "entity": e}
         if self.tag(e, CARDTYPE) == T_MINION:
             c["atk"] = self.tag(e, ATK)
             c["hp"] = self.tag(e, HEALTH) - self.tag(e, DAMAGE)
@@ -170,8 +204,13 @@ def _move(before, after):
 
 
 def decisions(xml_bytes):
-    """Yield (snapshot dict, action index or None, reason) for each decision of the recording
-    player, plus a final {"placement": n} dict as the last item."""
+    """Yield (snapshot dict, action index or None, reason, target entity or None) for each
+    decision of the recording player, plus a final {"placement": n} dict as the last item.
+
+    A target entity is the replay entity a played card or Hero Power targeted: the engine asks
+    for it as a pending choice after the action, which `extract` turns into a second
+    decision. Choices (Discover, hero, Hero Power and trinket offers) are decisions whose
+    snapshot holds the offer as `pending` and whose action chooses the picked option."""
     root = ET.parse(io.BytesIO(xml_bytes)).getroot()
     game = root.find("Game")
     st = _State()
@@ -189,6 +228,15 @@ def decisions(xml_bytes):
     pending = None  # (snapshot, hand, board, shop, turn) at the last Options
 
     def close(window, now_board, now_turn):
+        """(action, reason, target entity) of a window."""
+        a, why = _close(window, now_board, now_turn)
+        block = _first_play_block(window)
+        target = None
+        if block is not None and why in ("play_minion", "play_spell", "hero_power"):
+            target = int(block.get("target") or 0) or None
+        return a, why, target
+
+    def _close(window, now_board, now_turn):
         _, hand, board, shop, turn = pending
         block = _first_play_block(window)
         if block is not None:
@@ -204,6 +252,7 @@ def decisions(xml_bytes):
         return None, "no_action"
 
     window = []
+    last_choice = None  # (snapshot, option entities, kind) of the open offer
     for el in events:
         t = el.tag
         if t == "Player":
@@ -219,18 +268,40 @@ def decisions(xml_bytes):
             name = st.card.get(int(el.get("entity")), "")
             if "TechUp" in name and st.tag(int(el.get("entity")), CONTROLLER) == st.main_player[1]:
                 st.tiers_bought += 1
+        if t == "Choices" and st.main_player is not None \
+                and el.get("playerID") == str(st.main_player[0]):
+            opts = [int(c.get("entity")) for c in el if c.tag == "Choice"]
+            cards = [card_id(st.card.get(e, "")) for e in opts]
+            kind = choice_kind(cards)
+            if el.get("max") == "1" and kind is not None:
+                snap = st.snapshot()
+                src = st.card.get(int(el.get("source") or 0))
+                snap["pending"] = {"kind": kind, "options": [{"id": c} for c in cards],
+                                   "source": card_id(src) if src else None}
+                last_choice = (snap, opts, kind)
+            else:
+                yield None, None, "choice_unsupported", None
+        elif t == "ChosenEntities" and last_choice is not None \
+                and el.get("playerID") == str(st.main_player[0]):
+            # Choices ids repeat; a pick answers the player's latest open offer.
+            (snap, opts, kind), last_choice = last_choice, None
+            picked = [int(c.get("entity")) for c in el if c.tag == "Choice"]
+            if len(picked) == 1 and picked[0] in opts and opts.index(picked[0]) < 16:
+                yield snap, A_CHOOSE + opts.index(picked[0]), "choose_" + kind, None
+            else:
+                yield snap, None, "choose_unmatched", None
         if t == "Options" and st.main_player is not None:
             if pending is not None:
-                a, why = close(window, st.board(), st.tag(st.main_player[0], TURN))
-                yield pending[0], a, why
+                a, why, target = close(window, st.board(), st.tag(st.main_player[0], TURN))
+                yield pending[0], a, why, target
             pending = (st.snapshot(), st.hand(), st.board(), st.shop(),
                        st.tag(st.main_player[0], TURN))
             window = []
         elif pending is not None:
             window.append(el)
     if pending is not None:
-        a, why = close(window, st.board(), st.tag(st.main_player[0], TURN))
-        yield pending[0], a, why
+        a, why, target = close(window, st.board(), st.tag(st.main_player[0], TURN))
+        yield pending[0], a, why, target
     hero = st.tag(st.main_player[0], HERO_ENTITY)
     yield {"placement": st.tag(hero, LEADERBOARD_PLACE)}
 
@@ -297,19 +368,12 @@ def extract(paths, seed=0, config=None, log=print):
             continue
         placement = items[-1]["placement"]
         n0 = len(out["action"])
-        for snap, action, why in items[:-1]:
-            if action is None:
-                stats["skip_" + why] += 1
-                continue
-            try:
-                g = taverngym.Game.from_snapshot(json.dumps(snap), seed, cfg)
-            except ValueError as exc:
-                stats["unknown_card" if "unknown card" in str(exc) else "snapshot_error"] += 1
-                continue
+
+        def add(g, action, why, placement=placement, gi=gi):
             mask = np.frombuffer(g.legal_mask(0), dtype=np.uint8).astype(bool)
             if not mask[action]:
                 stats["illegal_" + why] += 1
-                continue
+                return False
             f, c = g.observe(0)
             out["features"].append(np.frombuffer(f, dtype="<f4"))
             out["cards"].append(np.frombuffer(c, dtype="<i4"))
@@ -318,6 +382,32 @@ def extract(paths, seed=0, config=None, log=print):
             out["placement"].append(placement)
             out["game"].append(gi)
             stats["ok_" + why] += 1
+            return True
+
+        for snap, action, why, target in items[:-1]:
+            if action is None:
+                stats["skip_" + why] += 1
+                continue
+            try:
+                g = taverngym.Game.from_snapshot(json.dumps(snap), seed, cfg)
+            except ValueError as exc:
+                stats["unknown_card" if "unknown card" in str(exc) else "snapshot_error"] += 1
+                continue
+            if not add(g, action, why):
+                continue
+            if target is None:
+                continue
+            # The target choice the engine asks for after the action.
+            g.step(0, action)
+            top = json.loads(g.view(0))["me"].get("pending")
+            if not isinstance(top, dict) or top.get("kind") != "target":
+                stats["target_not_asked"] += 1
+                continue
+            options = top.get("targets", [])
+            if ENTITY_OFFSET + target not in options:
+                stats["target_unmatched"] += 1
+                continue
+            add(g, A_CHOOSE + options.index(ENTITY_OFFSET + target), "target")
         log(f"[{gi + 1}/{len(paths)}] {Path(path).name}: {len(out['action']) - n0} decisions, "
             f"placement {placement}")
     if not out["action"]:

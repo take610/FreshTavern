@@ -51,6 +51,13 @@ def tiny_replay():
         + opts.format(3)
         + change(2, R.TURN, 2)
         + opts.format(4)
+        + '<Block entity="21" type="5">'
+        + ent(40, "BG20_100", **{str(R.CARDTYPE): R.T_MINION, str(R.ZONE): 6})
+        + ent(41, "BG25_013", **{str(R.CARDTYPE): R.T_MINION, str(R.ZONE): 6})
+        + '<Choices id="0" max="1" min="1" playerID="2" source="21" type="2">'
+        + '<Choice entity="40" index="0" /><Choice entity="41" index="1" /></Choices>'
+        + '<ChosenEntities entity="1" playerID="2" count="1"><Choice entity="41" index="0" />'
+        + "</ChosenEntities></Block>"
         + change(10, R.LEADERBOARD_PLACE, 3)
     )
     xml = f'<HSReplay><Game buildNumber="258741">{head}{ents}{log}</Game></HSReplay>'
@@ -60,9 +67,12 @@ def tiny_replay():
 def test_decisions_are_read_from_the_log():
     items = list(replay.decisions(tiny_replay()))
     assert items[-1] == {"placement": 3}
-    got = [(a, why) for _, a, why in items[:-1]]
+    got = [(a, why) for _, a, why, _ in items[:-1]]
     assert got == [(R.A_BUY + 1, "buy"), (R.A_PLAY + 0, "play_minion"), (R.A_END, "end_turn"),
-                   (None, "no_action")]
+                   (R.A_CHOOSE + 1, "choose_discover"), (None, "no_action")]
+    discover = items[3][0]["pending"]
+    assert discover["kind"] == "discover"
+    assert [o["id"] for o in discover["options"]] == ["BG20_100", "BG25_013"]
     first = items[0][0]
     assert first["gold"] == 3 and first["health"] == 30 and first["tier"] == 1
     assert [c["id"] for c in first["shop"]] == ["BG20_100", "BG25_001"]
@@ -73,9 +83,11 @@ def test_extract_rebuilds_observations_with_legal_actions(tmp_path):
     p = tmp_path / "game.xml"
     p.write_bytes(tiny_replay())
     d = replay.extract([p], log=lambda *_: None)
-    assert list(d["action"]) == [R.A_BUY + 1, R.A_PLAY + 0, R.A_END]
-    assert d["features"].shape == (3, taverngym.OBS_FLOATS)
-    assert d["cards"].shape == (3, taverngym.OBS_CARDS)
+    assert list(d["action"]) == [R.A_BUY + 1, R.A_PLAY + 0, R.A_END, R.A_CHOOSE + 1]
+    assert d["features"].shape == (4, taverngym.OBS_FLOATS)
+    assert d["cards"].shape == (4, taverngym.OBS_CARDS)
+    # At the Discover only the options can be chosen.
+    assert list(np.flatnonzero(d["mask"][3])) == [R.A_CHOOSE, R.A_CHOOSE + 1]
     assert all(d["mask"][i][a] for i, a in enumerate(d["action"]))
     assert set(d["placement"]) == {3}
     assert d["stats"]["skip_no_action"] == 1
@@ -93,6 +105,21 @@ def test_snapshot_game_shows_the_position():
     assert mask[R.A_PLAY] and mask[R.A_PLAY + 1] and not mask[R.A_PLAY + 2]
     f, c = g.observe(0)
     assert len(f) == 4 * taverngym.OBS_FLOATS and len(c) == 4 * taverngym.OBS_CARDS
+
+
+def test_snapshot_hero_choice_and_target_ids():
+    heroes = ["TB_BaconShop_HERO_01", "TB_BaconShop_HERO_02"]
+    g = taverngym.Game.from_snapshot(json.dumps(
+        {"turn": 0, "health": 30, "tier": 1, "gold": 0,
+         "pending": {"kind": "hero", "options": [{"id": h} for h in heroes]}}))
+    me = json.loads(g.view(0))["me"]
+    assert me["pending"]["kind"] == "hero"
+    assert [o["id"] for o in me["pending"]["options"]] == heroes
+    g = taverngym.Game.from_snapshot(json.dumps(
+        {"turn": 2, "health": 30, "tier": 1, "gold": 3,
+         "board": [{"id": "BG25_013", "entity": 55}]}))
+    board = json.loads(g.view(0))["me"]["board"]
+    assert board[0]["eid"] == replay.ENTITY_OFFSET + 55
 
 
 def test_unknown_cards_are_refused():
