@@ -5,6 +5,7 @@
 - `bc_replay`: behaviour cloning from replay decisions (`taverngym.replay`).
 - `ppo`: PPO with action masking on `BatchEnv` (learner vs bots, or self-play).
 - `evaluate`: mean placement against the scripted bots on fixed seeds.
+- `trace`: one game of a policy, decision by decision, for Tavern Workbench.
 
-Command line: `python -m taverngym.rl {bc,bc-replay,ppo,eval} --help`. See docs/RL.md.
+Command line: `python -m taverngym.rl {bc,bc-replay,ppo,eval,trace} --help`. See docs/RL.md.
 """
