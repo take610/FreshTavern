@@ -108,7 +108,11 @@ python -m taverngym.rl eval bot --episodes 2000
 
 The scripted bot places 4.5 on average by symmetry, so `eval_mean_placement` under about 4.4
 on 512 episodes (the standard error is about 0.1) is the first sign of a policy that beats it.
-Follow a run with `Get-Content runs\ppo-gpu\log.jsonl -Wait -Tail 3` in PowerShell (or
+`python -m taverngym.rl plot runs/ppo-gpu` draws the log as `runs/ppo-gpu/plot.png` (evaluation
+against the bots, training placement, entropy, KL, explained variance, seconds per iteration);
+`--watch 60` shows it in a window redrawn every minute, and several run directories are drawn
+on the same panels for a comparison. Follow a run with
+`Get-Content runs\ppo-gpu\log.jsonl -Wait -Tail 3` in PowerShell (or
 `tail -f`); the lines also carry `rollout_s` and `update_s`, which say which half to speed up.
 `--resume auto` takes the run's `latest.pt` (written every `--save-every` iterations, 50 by
 default) with its optimizer, iteration count and best evaluation; the learning-rate schedule
@@ -177,6 +181,7 @@ of replays to them.
 | [bc_replay.py](../python/taverngym/rl/bc_replay.py) | Behaviour cloning on replay decisions, validated on held-out games. |
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
+| [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 | [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
 

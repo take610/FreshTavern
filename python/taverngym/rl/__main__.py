@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot} ..."""
 
 import argparse
 import dataclasses
@@ -81,6 +81,13 @@ def main(argv=None):
     bn.add_argument("--device", default="auto")
     bn.add_argument("--torch-threads", type=int, default=4)
     sub.add_parser("device", help="which device training would use, and why")
+    pl = sub.add_parser("plot", help="plot the log.jsonl of one or more runs")
+    pl.add_argument("runs", nargs="+", help="run directories (or log.jsonl files)")
+    pl.add_argument("--out", default=None, help="the PNG to write (default: <run>/plot.png)")
+    pl.add_argument("--smooth", type=int, default=20,
+                    help="rolling mean over this many iterations for the noisy measures")
+    pl.add_argument("--watch", type=float, default=0,
+                    help="show a window redrawn every this many seconds")
     tr = sub.add_parser("trace", help="record one game of a policy for Tavern Workbench")
     tr.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
     tr.add_argument("--out", required=True, help="the trace file to write (.json)")
@@ -112,6 +119,11 @@ def main(argv=None):
         return 0
     if a.cmd == "device":
         return _device_report()
+    if a.cmd == "plot":
+        from taverngym.rl.plot import plot
+
+        plot(a.runs, a.out, a.smooth, a.watch)
+        return 0
     kw = {k: v for k, v in vars(a).items() if k != "cmd"}
     if a.cmd == "bc":
         from taverngym.rl.bc import train
