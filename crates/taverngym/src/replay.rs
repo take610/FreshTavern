@@ -6,6 +6,11 @@
 //! seat 0 has exactly those: the observation ([`crate::obs::observe`]) and legal mask of seat 0
 //! then follow the engine's own encoding, so a model trained on them plays the simulator.
 //!
+//! A snapshot can also hold a pending choice (a Discover, a hero, Hero Power or trinket offer),
+//! and its cards can carry their replay entity ids: a card with `entity: e` gets the engine id
+//! [`ENTITY_OFFSET`]` + e` (as minion, hand or Tavern id), so the targets a later pending
+//! target choice offers can be matched with the replay's target.
+//!
 //! What a replay does not show comes from a template game (seeded bots played up to the first
 //! recruit turn): the other lobbies' warbands, the pool, "this game" effects. The rebuilt game
 //! is for observing, not for playing on: its pool is not conserved.
@@ -17,12 +22,24 @@ use crate::cards::{CardId, CardKind, db};
 use crate::config::RulesConfig;
 use crate::engine::{Game, Phase};
 use crate::state::{HandCard, Item, Minion, Pending, ShopSlot};
-use crate::types::Kw;
+
+/// The engine id for a snapshot card: its replay entity id moved past [`ENTITY_OFFSET`], or a
+/// fresh id.
+fn eid_for(g: &mut Game, c: &SnapCard) -> EntityId {
+    match c.entity {
+        Some(e) => ENTITY_OFFSET.saturating_add(e),
+        None => g.alloc_eid(),
+    }
+}
+use crate::types::{EntityId, Kw};
 
 /// One card of a snapshot. Stats and keywords default to the card's printed ones.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct SnapCard {
     pub id: String,
+    /// The card's entity id in the replay (see [`ENTITY_OFFSET`]).
+    #[serde(default)]
+    pub entity: Option<EntityId>,
     #[serde(default)]
     pub atk: Option<i32>,
     #[serde(default)]
@@ -32,6 +49,22 @@ pub struct SnapCard {
     /// Keyword names (`Kw::NAMES`); when given, they replace the printed keywords.
     #[serde(default)]
     pub keywords: Option<Vec<String>>,
+}
+
+/// Engine ids of snapshot cards that carry a replay entity id `e` are `ENTITY_OFFSET + e`, far
+/// above the ids the template game uses.
+pub const ENTITY_OFFSET: EntityId = 1 << 30;
+
+/// A choice the player faces in the snapshot.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SnapPending {
+    /// "discover" (cards to add to the hand), "hero" (the hero choice at the start),
+    /// "hero_power" (a Hero Power offer) or "trinket" (a trinket offer).
+    pub kind: String,
+    pub options: Vec<SnapCard>,
+    /// The card that offers the Discover, when known.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 /// What an opponent's portrait shows.
@@ -80,6 +113,9 @@ pub struct Snapshot {
     /// Up to seven opponents, in any fixed order.
     #[serde(default)]
     pub opponents: Vec<SnapOpponent>,
+    /// A choice to make now.
+    #[serde(default)]
+    pub pending: Option<SnapPending>,
 }
 
 fn card(id: &str) -> Result<CardId, String> {
@@ -103,7 +139,8 @@ fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
     if db().get(id).kind != CardKind::Minion {
         return Err(format!("{} is not a minion", c.id));
     }
-    let mut m = Minion::new(g.alloc_eid(), id);
+    let eid = eid_for(g, c);
+    let mut m = Minion::new(eid, id);
     if let Some(a) = c.atk {
         m.atk = a;
     }
@@ -136,6 +173,19 @@ fn item(g: &mut Game, c: &SnapCard) -> Result<Item, String> {
 pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Result<Game, String> {
     let hero = snap.hero.as_deref().map(card).transpose()?;
     let mut g = Game::new(seed, cfg);
+    if let Some(p) = snap.pending.as_ref().filter(|p| p.kind == "hero") {
+        // The hero choice: the game's own first decision, with the replay's offer.
+        let options = p
+            .options
+            .iter()
+            .map(|c| card(&c.id))
+            .collect::<Result<Vec<_>, _>>()?;
+        match g.players[0].pending.last_mut() {
+            Some(Pending::HeroSelect { options: o }) => *o = options,
+            _ => return Err("the template game has no hero choice".into()),
+        }
+        return Ok(g);
+    }
     // Play the template up to seat 0's first free recruit decision, giving seat 0 the
     // snapshot's hero at the hero choice.
     for _ in 0..1000 {
@@ -177,9 +227,13 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
         .map(|c| item(&mut g, c))
         .collect::<Result<Vec<_>, _>>()?;
     let mut hands = Vec::with_capacity(hand.len());
-    for it in hand {
+    for (it, c) in hand.into_iter().zip(&snap.hand) {
+        let hid = match &it {
+            Item::Minion(m) => m.eid,
+            _ => eid_for(&mut g, c),
+        };
         hands.push(HandCard {
-            hid: g.alloc_eid(),
+            hid,
             item: it,
             locked: 0,
             link: 0,
@@ -193,8 +247,12 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
         });
     }
     let mut slots = Vec::with_capacity(shop.len());
-    for it in shop {
-        let mut s = ShopSlot::new(g.alloc_eid(), it);
+    for (it, c) in shop.into_iter().zip(&snap.shop) {
+        let sid = match &it {
+            Item::Minion(m) => m.eid,
+            _ => eid_for(&mut g, c),
+        };
+        let mut s = ShopSlot::new(sid, it);
         s.frozen = snap.frozen;
         slots.push(s);
     }
@@ -210,6 +268,40 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
     pl.board = board;
     pl.hand = hands;
     pl.shop = slots;
+    if let Some(p) = &snap.pending {
+        let pending = match p.kind.as_str() {
+            "discover" => {
+                let options = p
+                    .options
+                    .iter()
+                    .map(|c| item(&mut g, c))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let source = match p.source.as_deref().map(card) {
+                    Some(Ok(c)) => c,
+                    _ => options.first().map(Item::card).ok_or("empty Discover")?,
+                };
+                Pending::Discover { source, options }
+            }
+            "hero_power" | "trinket" => {
+                let options = p
+                    .options
+                    .iter()
+                    .map(card_of)
+                    .collect::<Result<Vec<_>, _>>()?;
+                if p.kind == "trinket" {
+                    Pending::Trinket {
+                        options,
+                        free: false,
+                        replace: None,
+                    }
+                } else {
+                    Pending::HeroPowerChoice { options, slot: 0 }
+                }
+            }
+            k => return Err(format!("unknown pending choice {k}")),
+        };
+        g.players[0].pending.push(pending);
+    }
     for (i, o) in snap.opponents.iter().enumerate().take(g.players.len() - 1) {
         let op = &mut g.players[i + 1];
         op.health = o.health;
@@ -278,6 +370,59 @@ mod tests {
         assert!(!mask[crate::actions::A_SELL + 1]);
         let o = crate::obs::observe(&g, 0);
         assert_eq!(o.floats.len(), crate::obs::OBS_FLOATS);
+    }
+
+    #[test]
+    fn pending_choices_and_entity_ids() {
+        let id = some_minion().to_string();
+        let c = |e: Option<EntityId>| SnapCard {
+            id: id.clone(),
+            entity: e,
+            ..Default::default()
+        };
+        let snap = Snapshot {
+            turn: 2,
+            health: 30,
+            tier: 1,
+            gold: 3,
+            board: vec![c(Some(77))],
+            pending: Some(SnapPending {
+                kind: "discover".into(),
+                options: vec![c(None), c(None), c(None)],
+                source: None,
+            }),
+            ..Default::default()
+        };
+        let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+        assert_eq!(g.players[0].board[0].eid, ENTITY_OFFSET + 77);
+        let mask = g.legal_mask(0);
+        let a = crate::actions::A_CHOOSE;
+        assert!(mask[a] && mask[a + 2] && !mask[a + 3] && !mask[crate::actions::A_END]);
+
+        let heroes: Vec<SnapCard> = db()
+            .iter()
+            .filter(|c| c.kind == CardKind::Hero && c.id.starts_with("TB_BaconShop_HERO"))
+            .take(4)
+            .map(|c| SnapCard {
+                id: c.id.clone(),
+                ..Default::default()
+            })
+            .collect();
+        let snap = Snapshot {
+            pending: Some(SnapPending {
+                kind: "hero".into(),
+                options: heroes.clone(),
+                source: None,
+            }),
+            ..Default::default()
+        };
+        let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+        match g.players[0].pending.last() {
+            Some(Pending::HeroSelect { options }) => {
+                assert_eq!(options[3], db().find(&heroes[3].id).unwrap())
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
