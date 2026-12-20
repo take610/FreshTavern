@@ -1,5 +1,7 @@
 """The reinforcement-learning package (`taverngym.rl`); skipped without PyTorch."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -103,6 +105,51 @@ def test_bc_from_replay_decisions(tmp_path):
     assert (tmp_path / "bcr" / "best.pt").exists()
     model, _ = load_checkpoint(tmp_path / "bcr" / "final.pt")
     assert model.dims["hidden"] == 64
+
+
+def test_device_auto_and_unavailable_cuda():
+    from taverngym.rl.model import resolve_device
+
+    auto = resolve_device("auto")
+    assert auto.type == ("cuda" if torch.cuda.is_available() else "cpu")
+    assert resolve_device("cpu").type == "cpu"
+    if not torch.cuda.is_available():
+        with pytest.raises(RuntimeError, match="no CUDA GPU"):
+            resolve_device("cuda")
+
+
+def test_ppo_evaluates_keeps_best_and_resumes(tmp_path):
+    run = tmp_path / "ppo"
+    common = dict(run=str(run), games=4, steps=16, minibatch=32, env_threads=1,
+                  torch_threads=1, eval_every=2, eval_episodes=2, eval_games=2, save_every=2,
+                  keep_every=0, anneal_lr=True, device="cpu", **SMALL)
+    ppo.train(ppo.PPOConfig(iters=2, **common))
+    assert (run / "best.pt").exists() and (run / "latest.pt").exists()
+    assert not list(run.glob("iter*.pt"))
+    recs = [json.loads(x) for x in (run / "log.jsonl").read_text().splitlines()]
+    assert "eval_mean_placement" in recs[1] or "eval_stopped" in recs[1]
+    assert recs[1]["lr"] < recs[0]["lr"]
+    # Continue the same run to 4 iterations from latest.pt.
+    ppo.train(ppo.PPOConfig(iters=4, resume="auto", **common))
+    recs = [json.loads(x) for x in (run / "log.jsonl").read_text().splitlines()]
+    assert [r["iter"] for r in recs] == [1, 2, 3, 4]
+    _, ckpt = load_checkpoint(run / "final.pt")
+    assert ckpt["iter"] == 4 and ckpt["optimizer"] is not None
+
+
+def test_evaluate_keeps_the_training_mode():
+    model = ActorCritic.for_env(**SMALL)
+    model.train()
+    res = evaluate(model, episodes=1, games=1, env_threads=1)
+    assert model.training and res["episodes"] + res["stopped"] == 1
+
+
+def test_bench_reports_throughput():
+    from taverngym.rl.bench import bench
+
+    out = bench(games=(2,), env_threads=[1], steps=8, rollouts=1, device="cpu",
+                torch_threads=1, log=lambda *_: None)
+    assert out[0]["games"] == 2 and out[0]["decisions_per_s"] > 0
 
 
 def test_trace_replays_to_the_same_game(tmp_path):

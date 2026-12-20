@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device} ..."""
 
 import argparse
 import dataclasses
@@ -25,6 +25,30 @@ def _add_config_args(p, cfg_cls):
             p.add_argument(name, type=str, default=default)
 
 
+def _device_report():
+    """Print what `--device auto` resolves to; exit status 1 when no CUDA GPU is usable."""
+    import os
+
+    import torch
+
+    from taverngym.rl.model import device_info, resolve_device
+
+    print(f"torch {torch.__version__}, CUDA build: {torch.version.cuda or 'none (CPU-only)'}")
+    print(f"logical CPUs: {os.cpu_count()}")
+    if torch.cuda.is_available():
+        for i in range(torch.cuda.device_count()):
+            print(f"GPU {i}: {device_info(torch.device('cuda', i))}")
+        x = torch.randn(1024, 1024, device="cuda")
+        torch.cuda.synchronize()
+        print(f"CUDA check: matmul ok ({float((x @ x).sum()):.3g})")
+    elif torch.version.cuda is None:
+        print("This PyTorch is CPU-only: install a CUDA build (docs/RL.md, 'Long runs on a GPU').")
+    else:
+        print("This PyTorch has CUDA but sees no GPU: check the NVIDIA driver (nvidia-smi).")
+    print(f"--device auto -> {resolve_device('auto')}")
+    return 0 if torch.cuda.is_available() else 1
+
+
 def main(argv=None):
     from taverngym.rl.bc import BCConfig
     from taverngym.rl.bc_replay import ReplayBCConfig
@@ -46,6 +70,17 @@ def main(argv=None):
     ev.add_argument("--rules", type=json.loads, default=None)
     ev.add_argument("--env-threads", type=int, default=4)
     ev.add_argument("--torch-threads", type=int, default=4)
+    ev.add_argument("--device", default="auto", help="auto (a CUDA GPU if any), cpu, cuda...")
+    bn = sub.add_parser("bench", help="rollout and update throughput, to choose --games and "
+                        "--env-threads")
+    bn.add_argument("--games", type=int, nargs="+", default=[64, 128, 256])
+    bn.add_argument("--env-threads", type=int, nargs="+", default=None,
+                    help="default: half and all of the logical CPUs")
+    bn.add_argument("--steps", type=int, default=128)
+    bn.add_argument("--rollouts", type=int, default=3)
+    bn.add_argument("--device", default="auto")
+    bn.add_argument("--torch-threads", type=int, default=4)
+    sub.add_parser("device", help="which device training would use, and why")
     tr = sub.add_parser("trace", help="record one game of a policy for Tavern Workbench")
     tr.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
     tr.add_argument("--out", required=True, help="the trace file to write (.json)")
@@ -67,9 +102,16 @@ def main(argv=None):
         from taverngym.rl.evaluate import evaluate
 
         res = evaluate(a.policy, a.episodes, a.games, a.seed, a.rules, a.greedy,
-                       a.env_threads, a.torch_threads)
+                       a.env_threads, a.torch_threads, a.device)
         print(json.dumps(res, indent=2))
         return 0
+    if a.cmd == "bench":
+        from taverngym.rl.bench import bench
+
+        bench(a.games, a.env_threads, a.steps, a.rollouts, a.device, a.torch_threads)
+        return 0
+    if a.cmd == "device":
+        return _device_report()
     kw = {k: v for k, v in vars(a).items() if k != "cmd"}
     if a.cmd == "bc":
         from taverngym.rl.bc import train

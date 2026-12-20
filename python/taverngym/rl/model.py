@@ -8,9 +8,42 @@ features before a shared trunk. The policy head gives one logit per action; ille
 are masked out. The value head estimates the placement reward.
 """
 
+import os
+from pathlib import Path
+
 import torch
 from torch import nn
 from torch.distributions import Categorical
+
+
+def resolve_device(device="auto"):
+    """The torch device for a `--device` value: "auto" is the first CUDA GPU when PyTorch
+    sees one (a CUDA build of PyTorch and an NVIDIA driver), else the CPU; any other value
+    ("cpu", "cuda", "cuda:1") is used as given, and asking for CUDA without it fails here
+    rather than in the middle of a run."""
+    if device in (None, "", "auto"):
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dev = torch.device(device)
+    if dev.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(f"--device {device}: PyTorch sees no CUDA GPU (torch "
+                           f"{torch.__version__}, CUDA build: {torch.version.cuda}). Install a "
+                           "CUDA build of PyTorch, or use --device cpu.")
+    return dev
+
+
+def setup_torch(device, threads):
+    """Thread count, and TF32 matrix products on GPUs that have them, for a training run."""
+    torch.set_num_threads(threads)
+    if device.type == "cuda":
+        torch.set_float32_matmul_precision("high")
+
+
+def device_info(device):
+    """A one-line description of `device` for the start of a run's output."""
+    if device.type == "cuda":
+        p = torch.cuda.get_device_properties(device)
+        return f"{device}: {p.name}, {p.total_memory / 2**30:.1f} GiB (torch {torch.__version__})"
+    return f"{device} (torch {torch.__version__}, {torch.get_num_threads()} threads)"
 
 
 def symlog(x):
@@ -90,13 +123,18 @@ def env_signature():
 
 
 def save_checkpoint(path, model, optimizer=None, **extra):
+    """Write a checkpoint atomically (a temporary file renamed over `path`), so a run stopped
+    while saving never leaves a truncated file behind."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
     torch.save({
         "dims": model.dims,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict() if optimizer is not None else None,
         "env": env_signature(),
         **extra,
-    }, path)
+    }, tmp)
+    os.replace(tmp, path)
 
 
 def load_checkpoint(path, strict_env=True):
