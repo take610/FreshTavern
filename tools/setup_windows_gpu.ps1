@@ -24,7 +24,8 @@
   A PyTorch CUDA variant such as cu130 or cu128, instead of choosing from the driver.
 
 .PARAMETER Python
-  The Python launcher command. Default: py -3 when the launcher exists, else python.
+  The Python to use: a path to python.exe, or a command such as "py -3.12". Default: the
+  newest of 3.13 to 3.10 from the py launcher, else python or python3 on PATH.
 
 .PARAMETER SkipBuild
   Only install PyTorch (the engine is already built in this environment).
@@ -65,18 +66,51 @@ if (-not (Test-Path "pyproject.toml") -or -not (Test-Path "crates\taverngym-py")
 # --- 1. Prerequisites ------------------------------------------------------------------
 Step "Checking prerequisites"
 
-if (-not $Python) {
-    if (Get-Command py -ErrorAction SilentlyContinue) { $Python = "py -3" } else { $Python = "python" }
+# Find a Python 3.10+. Each candidate is run and must print its version: the Microsoft Store
+# alias (WindowsApps\python.exe) and a py launcher without any Python installed print nothing
+# useful, so they are skipped rather than taken.
+function Probe-Python($exe, $prefix) {
+    $ErrorActionPreference = "Continue"  # a launcher's error on stderr is a result, not a stop
+    try {
+        $out = & $exe @prefix -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>&1
+    } catch {
+        return $null
+    }
+    $text = ($out | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $text -match '^\d+\.\d+$') { return $text }
+    Write-Host "  $("$exe $($prefix -join ' ')".Trim()): $(if ($text) { $text } else { "no output (exit $LASTEXITCODE)" })"
+    return $null
 }
-$pyParts = $Python.Split(" ")
-$pyExe = $pyParts[0]
-$pyArgs = @($pyParts | Select-Object -Skip 1)
-try {
-    $pyVersion = & $pyExe @pyArgs -c "import sys; print('%d.%d' % sys.version_info[:2])"
-} catch {
-    Fail "Python not found. Install Python 3.10+ (winget install Python.Python.3.12) and reopen PowerShell."
+
+$candidates = @()
+if ($Python) {
+    if (Test-Path $Python) {
+        $candidates += , @((Resolve-Path $Python).Path, @())
+    } else {
+        $parts = $Python.Split(" ")
+        $candidates += , @($parts[0], @($parts | Select-Object -Skip 1))
+    }
+} else {
+    foreach ($v in @("3.13", "3.12", "3.11", "3.10", "3.14")) { $candidates += , @("py", @("-$v")) }
+    $candidates += , @("py", @("-3"))
+    $candidates += , @("python", @())
+    $candidates += , @("python3", @())
 }
-if ([version]$pyVersion -lt [version]"3.10") { Fail "Python $pyVersion is too old; 3.10 or newer is needed." }
+$pyExe, $pyArgs, $pyVersion = $null, @(), $null
+Write-Host "Looking for Python 3.10 or newer:"
+foreach ($c in $candidates) {
+    $exe, $prefix = $c[0], @($c[1])
+    if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+    $v = Probe-Python $exe $prefix
+    if ($v -and [version]$v -ge [version]"3.10") { $pyExe, $pyArgs, $pyVersion = $exe, $prefix, $v; break }
+    if ($v) { Write-Host "  $("$exe $($prefix -join ' ')".Trim()): Python $v is too old" }
+}
+if (-not $pyExe) {
+    Fail ("no Python 3.10 or newer found. Install one (winget install Python.Python.3.12, or " +
+          "https://www.python.org/downloads/ with 'Add python.exe to PATH'), reopen PowerShell " +
+          "and run this again; or pass its path: -Python C:\path\to\python.exe")
+}
+$Python = "$pyExe $($pyArgs -join ' ')".Trim()
 Write-Host "Python $pyVersion ($Python)"
 
 if (-not $SkipBuild) {
