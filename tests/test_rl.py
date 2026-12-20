@@ -183,3 +183,22 @@ def test_trace_of_the_bot_has_no_probabilities():
 
     tr = record("bot", seed=4)
     assert tr["decisions"] and all("probs" not in d and "bot" not in d for d in tr["decisions"])
+
+
+def test_plot_reads_a_resumed_log_and_writes_a_png(tmp_path):
+    pytest.importorskip("matplotlib")
+    from taverngym.rl.plot import plot, read_log, series
+
+    run = tmp_path / "ppo"
+    run.mkdir()
+    lines = [{"iter": i, "mean_placement": 5.0, "pi_loss": 0.0, "rollout_s": 1.0,
+              "update_s": 0.5} for i in (1, 2, 3)]
+    lines += [{"iter": 3, "mean_placement": 4.0, "eval_mean_placement": 4.4, "pi_loss": 0.0}]
+    (run / "log.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n{\"iter\": 4,")
+    recs = read_log(run)
+    assert [r["iter"] for r in recs] == [1, 2, 3] and recs[-1]["mean_placement"] == 4.0
+    assert recs[0]["iter_s"] == 1.5
+    _, y = series(recs, "mean_placement", smooth=2)
+    assert list(y) == [5.0, 5.0, 4.5]
+    out = plot([str(run)])
+    assert out == run / "plot.png" and out.stat().st_size > 0
