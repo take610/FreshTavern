@@ -50,10 +50,11 @@ cores.
 
 ### Windows with an NVIDIA GPU
 
-Install once: Python 3.10+, the NVIDIA driver, Rust (`winget install Rustlang.Rustup`) and the
-Visual Studio C++ build tools (`winget install Microsoft.VisualStudio.2022.BuildTools --override
-"--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`). Then, from
-the repository root in PowerShell:
+Python is managed with [uv](https://docs.astral.sh/uv/). Install once: uv
+(`winget install astral-sh.uv`), the NVIDIA driver, Rust (`winget install Rustlang.Rustup`) and
+the Visual Studio C++ build tools (`winget install Microsoft.VisualStudio.2022.BuildTools
+--override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`).
+Then, from the repository root in PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\setup_windows_gpu.ps1
@@ -61,10 +62,16 @@ powershell -ExecutionPolicy Bypass -File tools\setup_windows_gpu.ps1
 python -m taverngym.rl device      # names the GPU; exits with 1 if PyTorch cannot use it
 ```
 
-[setup_windows_gpu.ps1](../tools/setup_windows_gpu.ps1) makes `.venv`, installs the CUDA build
-of PyTorch that matches the driver (PyPI's Windows wheel is CPU-only, so a plain
-`pip install -e ".[rl]"` gives a PyTorch without CUDA), builds the engine and checks the GPU.
-`-Cuda cu128` forces a CUDA variant; the list is at <https://pytorch.org/get-started/locally/>.
+[setup_windows_gpu.ps1](../tools/setup_windows_gpu.ps1) installs the Python of
+[.python-version](../.python-version) with `uv python install`, makes `.venv` with `uv venv`,
+installs the CUDA build of PyTorch that matches the driver (`uv pip install torch
+--torch-backend auto`, trying other variants if that one cannot see the GPU), builds the engine
+with `uv pip install -e ".[rl,test]"` and checks the GPU. `-Cuda cu128` forces a CUDA variant
+and `-Python 3.13` another Python.
+
+PyPI's Windows wheel of PyTorch is CPU-only, so do not run `uv sync` or a plain `uv run` in
+this environment: they would resolve `torch` from PyPI and replace the CUDA build. Activate
+`.venv` and call `python`, or use `uv run --no-sync python -m taverngym.rl ...`.
 
 ### Choosing the batch
 
