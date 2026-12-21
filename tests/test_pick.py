@@ -114,3 +114,27 @@ def test_experiment_runs_every_variant(table, tmp_path):
     assert [r["variant"] for r in res] == list(X.VARIANTS)
     assert all(np.isfinite(r["nll"]) and 0 <= r["top1"] <= 1 for r in res)
     assert "Held-out games" in X.summarize(res)
+
+
+def test_exported_json_scores_like_the_model(table, tmp_path):
+    import json
+
+    from taverngym.pick.export import score, train_and_export
+
+    d = synthetic(table)
+    path = tmp_path / "d.npz"
+    np.savez(path, **d)
+    cfg = X.ExperimentConfig(pretrain_steps=20, epochs=2, dim=8, hidden=16, torch_threads=1)
+    model, _, _ = train_and_export(str(path), tmp_path / "m.json", "pre_ft", cfg=cfg,
+                                   log=lambda *_: None)
+    doc = json.loads((tmp_path / "m.json").read_text())
+    buys = D.extract_buys(d, table)
+    t = X._tensors(buys)
+    for r in range(3):
+        logits = model(t["shop"][r:r + 1], t["board"][r:r + 1], t["hand"][r:r + 1],
+                       t["glob"][r:r + 1])
+        want = torch.softmax(logits / doc["temperature"], -1)[0].detach().numpy()
+        ids = lambda xs: [table.ids[x] for x in xs if x > 0]
+        shop = [table.ids[x] if x > 0 else None for x in buys.shop[r]]
+        got = score(doc, shop, ids(buys.board[r]), ids(buys.hand[r]), buys.glob[r])
+        assert np.allclose(got, want, atol=1e-4)

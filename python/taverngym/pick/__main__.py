@@ -1,4 +1,4 @@
-"""python -m taverngym.pick {experiment,pretrain} ..."""
+"""python -m taverngym.pick {experiment,pretrain,export} ..."""
 
 import argparse
 import json
@@ -39,10 +39,38 @@ def main(argv=None):
     pt.add_argument("--negatives", default=d.negatives)
     pt.add_argument("--steps", type=int, default=d.pretrain_steps)
     pt.add_argument("--dim", type=int, default=d.dim)
+    pt.add_argument("--json", help="also write the embeddings as JSON ({card id: vector})")
     pt.add_argument("--show", type=int, default=12,
                     help="print the nearest cards of this many most-bought cards")
 
+    xp = sub.add_parser("export", help="train one pick model on every game, write JSON")
+    xp.add_argument("--data", required=True)
+    xp.add_argument("--out", required=True, help="model .json (e.g. for tavern-workbench)")
+    xp.add_argument("--variant", default="pre_ft", help="any variant but pop")
+    xp.add_argument("--seed", type=int, default=0)
+    xp.add_argument("--pretrain-steps", type=int, default=d.pretrain_steps)
+
+    nb = sub.add_parser("neighbours", help="nearest cards of every pool card (cosine)")
+    nb.add_argument("embeddings", nargs="+",
+                    help="JSON files with an `embeddings` map (export or pretrain --json); "
+                         "several give one column group each")
+    nb.add_argument("--k", type=int, default=5)
+    nb.add_argument("--out", help="write Markdown here (default: print)")
+    nb.add_argument("--csv", help="also write CSV here")
+    nb.add_argument("--data", help="replay extract: show how often each card was bought")
+
     a = ap.parse_args(argv)
+    if a.cmd == "neighbours":
+        from taverngym.pick.neighbours import write_neighbours
+
+        write_neighbours(a.embeddings, a.k, a.out, a.csv, a.data)
+        return
+    if a.cmd == "export":
+        from taverngym.pick.export import train_and_export
+
+        cfg = X.ExperimentConfig(pretrain_steps=a.pretrain_steps)
+        train_and_export(a.data, a.out, a.variant, a.seed, cfg)
+        return
     if a.cmd == "experiment":
         cfg = X.ExperimentConfig(
             data=a.data, out=a.out, variants=a.variants, fracs=a.fracs, seeds=a.seeds,
@@ -72,6 +100,12 @@ def main(argv=None):
         for i, nn in neighbours(enc, table, top).items():
             print(f"{table.names[i]:28s} -> " + ", ".join(
                 f"{table.names[j]} ({s:.2f})" for j, s in nn))
+        if a.json:
+            with torch.no_grad():
+                emb = enc(torch.arange(table.n)).numpy()
+            with open(a.json, "w") as f:
+                json.dump({"embeddings": {table.ids[i]: np.round(emb[i], 6).tolist()
+                                          for i in range(1, table.n)}}, f)
         print(json.dumps({"saved": a.out}))
 
 

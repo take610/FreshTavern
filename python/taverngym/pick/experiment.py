@@ -72,13 +72,18 @@ def _logits(model, t, idx):
     return model(t["shop"][idx], t["board"][idx], t["hand"][idx], t["glob"][idx])
 
 
-def train_pick(model, buys, cfg, seed, enc_lr_scale=1.0):
-    """Train on 85% of the games of `buys`, early-stopped on the other 15%."""
+def inner_split(buys, seed):
+    """(train rows, validation rows): 15% of the games of `buys` for early stopping."""
     games = np.unique(buys.game)
     rng = np.random.default_rng(seed + 1000)
     val_g = rng.choice(games, size=max(1, round(len(games) * 0.15)), replace=False)
     is_val = np.isin(buys.game, val_g)
-    tr, va = np.flatnonzero(~is_val), np.flatnonzero(is_val)
+    return np.flatnonzero(~is_val), np.flatnonzero(is_val)
+
+
+def train_pick(model, buys, cfg, seed, enc_lr_scale=1.0):
+    """Train on 85% of the games of `buys`, early-stopped on the other 15%."""
+    tr, va = inner_split(buys, seed)
     t = _tensors(buys)
     enc = list(model.encoder.parameters()) if model.encoder is not None else []
     enc_ids = {id(p) for p in enc}

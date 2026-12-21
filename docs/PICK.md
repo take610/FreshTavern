@@ -7,8 +7,18 @@ the possible boards.
 ```bash
 python -m taverngym.replay extract REPLAYS runs/replays.npz
 python -m taverngym.pick experiment --data runs/replays.npz --out runs/pick-exp
-python -m taverngym.pick pretrain --data runs/replays.npz --out runs/pick/encoder.pt
+python -m taverngym.pick pretrain --data runs/replays.npz --out runs/pick/encoder.pt \
+    --json runs/pick/pretrained.json
+python -m taverngym.pick export --data runs/replays.npz --out runs/pick/pick_model.json
+python -m taverngym.pick neighbours runs/pick/pretrained.json runs/pick/pick_model.json \
+    --data runs/replays.npz --out runs/pick/neighbours.md --csv runs/pick/neighbours.csv
 ```
+
+`export` trains one model (`pre_ft` by default) on every game, fits a softmax temperature on
+the 15% of games held out for early stopping, and writes the weights and every card's
+embedding as JSON (`taverngym/pick/export.py` documents the format; `export.score` is a numpy
+reference). tavern-workbench loads that file to show pick probabilities in its Tavern.
+`neighbours` lists the five nearest pool cards of every pool card in one or more embeddings.
 
 `experiment` writes `results.json` (one row per split, training fraction and variant) and
 `summary.md` (the tables). It runs on a CPU in about half an hour for 200 games.
