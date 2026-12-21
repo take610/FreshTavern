@@ -51,6 +51,12 @@ spells, Timewarp cards) has a script (`tests/cards_372.rs` checks this).
   action 6 is never legal and its observation feature is 0; set it to `true` for the 37.0.2
   rules. Dark Gifts that cards and heroes give (Timewarp cards, Xavius, ...) are unchanged. A
   saved game whose configuration lacks the key loads with the button off.
+- 37.2 removed trinkets. `RulesConfig::trinket_offers` is off by default, so no Lesser offer
+  comes on turn 6 and no Greater one on turn 9 (nor a Greater one that Ornate Clock moves); set
+  it to `true` for the 37.0.2 rules. The action and observation layouts are unchanged: the
+  trinket slots stay empty. Trinket offers that cards and heroes give (Marin's and Buttons's Hero
+  Powers, the Boutique Rewards) are unchanged. A saved game whose configuration lacks the key
+  loads with the offers off.
 - 37.2 removed Dark Paradox: a lobby whose pool has none of its forms has no Paradox
   (`Game::paradox` is `None`).
 

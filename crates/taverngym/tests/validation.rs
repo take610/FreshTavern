@@ -283,6 +283,7 @@ fn advance_to(g: &mut Game, turn: u32) {
 fn t15_t16_trinket_turns_and_early_trinket_heroes() {
     let offers = |power: Option<&str>| -> Vec<(u32, CardKind)> {
         let mut g = game(715);
+        g.cfg.trinket_offers = true; // removed in 37.2
         if let Some(hp) = power {
             g.set_hero_power(0, 0, cid(hp));
         }
@@ -299,6 +300,33 @@ fn t15_t16_trinket_turns_and_early_trinket_heroes() {
     assert_eq!(offers(None), vec![(6, L), (9, G)]);
     assert_eq!(offers(Some("BG30_HERO_304p")), vec![(5, L), (6, L), (9, G)]);
     assert_eq!(offers(Some("BG32_HERO_002p")), vec![(6, L), (8, G), (9, G)]);
+}
+
+/// 37.2 removed the trinket offers of turns 6 and 9: off by default, `trinket_offers` turns
+/// them back on. The offers that Hero Powers give still come.
+#[test]
+fn t15_trinket_offers_off_by_default() {
+    assert!(!RulesConfig::default().trinket_offers);
+    let offers = |power: Option<&str>| -> Vec<(u32, CardKind)> {
+        let mut g = game(715);
+        if let Some(hp) = power {
+            g.set_hero_power(0, 0, cid(hp));
+        }
+        let mut seen = vec![];
+        for turn in 2..=10 {
+            advance_to(&mut g, turn);
+            if let Some(k) = trinket_offer_kind(&g, 0) {
+                seen.push((turn, k));
+            }
+        }
+        seen
+    };
+    use CardKind::{TrinketGreater as G, TrinketLesser as L};
+    assert_eq!(offers(None), vec![]);
+    assert_eq!(offers(Some("BG30_HERO_304p")), vec![(5, L)]);
+    assert_eq!(offers(Some("BG32_HERO_002p")), vec![(8, G)]);
+    let on = RulesConfig::from_json(r#"{"trinket_offers": true}"#).unwrap();
+    assert!(on.trinket_offers);
 }
 
 /// An effect that triggers a Deathrattle does not kill the minion.

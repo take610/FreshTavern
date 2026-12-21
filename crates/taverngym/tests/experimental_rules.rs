@@ -252,6 +252,7 @@ fn tavern_visits_block_actions_and_suspend_ordinary_stat_watchers() {
 #[test]
 fn timewarp_takes_precedence_over_retained_turn_six_trinket() {
     let mut g = experiment(PATCH);
+    g.cfg.trinket_offers = true; // removed in 37.2
     g.turn = 5;
     g.start_turn();
     assert!(matches!(
