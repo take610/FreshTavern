@@ -1,0 +1,116 @@
+"""Pick-rate models and card metric learning (`taverngym.pick`); skipped without PyTorch."""
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import taverngym
+from taverngym.pick import data as D
+from taverngym.pick import experiment as X
+from taverngym.pick.cards import CardTable
+from taverngym.pick.metric import LobbyTierNegatives, pretrain
+from taverngym.pick.model import CardEncoder, PickModel
+
+
+@pytest.fixture(scope="module")
+def table():
+    return CardTable()
+
+
+def synthetic(table, n_games=24, turns=8, seed=0):
+    """Games whose warbands and buys follow one lobby type: the bought card is the offered
+    card of that type."""
+    rng = np.random.default_rng(seed)
+    pool = np.flatnonzero(table.pool)
+    rows = {k: [] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    for g in range(n_games):
+        lobby = rng.choice(11, 5, replace=False)
+        theme = lobby[0]
+        mine = pool[(table.races[pool] >> theme & 1) == 1]
+        other = pool[table.races[pool] == 0]
+        for t in range(1, turns + 1):
+            f = np.zeros(taverngym.OBS_FLOATS, np.float32)
+            f[D.F_TURN] = t / 20
+            f[D.F_TIER] = min(6, 1 + t // 2) / 6
+            f[D.F_LOBBY.start + lobby] = 1
+            c = np.zeros(taverngym.OBS_CARDS, np.int32)
+            c[D.BOARD.start:D.BOARD.start + 4] = rng.choice(mine, 4)
+            c[D.SHOP.start:D.SHOP.start + 4] = rng.choice(other, 4)
+            y = rng.integers(4)
+            c[D.SHOP.start + y] = rng.choice(mine)
+            m = np.zeros(taverngym.N_ACTIONS, bool)
+            m[D.A_BUY:D.A_BUY + 4] = True
+            for k, v in zip(rows, (f, c, m, D.A_BUY + y, 1 + g % 8, g)):
+                rows[k].append(v)
+    return {k: np.array(v) for k, v in rows.items()}
+
+
+def test_layout_matches_the_engine():
+    D.check_layout()
+
+
+def test_buys_and_pairs(table):
+    d = synthetic(table)
+    buys = D.extract_buys(d, table)
+    assert len(buys) == len(d["action"])
+    assert (buys.chosen > 0).all() and table.pool[buys.chosen].all()
+    a, b, _ = D.positive_pairs(d, table, buys, ("board", "buy_context"))
+    assert len(a) > 0 and (a != b).all()
+    a2, _, _ = D.positive_pairs(d, table, buys, ("board",), games=np.array([0, 1]))
+    assert 0 < len(a2) < len(a)
+
+
+def test_negatives_respect_lobby_and_tier(table):
+    pool = np.flatnonzero(table.pool)
+    s = LobbyTierNegatives(table, pool[:50], pool[50:100])
+    lobby = torch.full((20,), 0b11111, dtype=torch.long)
+    a = torch.as_tensor(pool[:20])
+    b = torch.as_tensor(pool[20:40])
+    neg = s(a, b, lobby, 16).numpy()
+    assert table.race_ok(neg, 0b11111).all()
+    assert (np.abs(table.tier[neg] - table.tier[b.numpy()][:, None]) <= 1).all()
+
+
+def test_pick_model_ignores_slot_order_and_masks_empty_slots(table):
+    torch.manual_seed(0)
+    enc = CardEncoder(table, 8, 16)
+    model = PickModel(table.n, 20, enc, 16).eval()
+    pool = torch.as_tensor(np.flatnonzero(table.pool))
+    shop = torch.zeros(2, 8, dtype=torch.long)
+    shop[:, :3] = pool[:3]
+    board = torch.zeros(2, 7, dtype=torch.long)
+    board[0, :3] = pool[10:13]
+    board[1, :3] = pool[10:13].flip(0)
+    hand = torch.zeros(2, 10, dtype=torch.long)
+    logits = model(shop, board, hand, torch.zeros(2, 20))
+    assert torch.isinf(logits[:, 3:]).all() and torch.isfinite(logits[:, :3]).all()
+    assert torch.allclose(logits[0, :3], logits[1, :3], atol=1e-5)
+
+
+def test_golden_cards_share_the_normal_embedding(table):
+    golden = next(i for i in range(1, table.n) if table.normal[i] != i)
+    enc = CardEncoder(table, 8, 16)
+    x = enc(torch.as_tensor([golden, table.normal[golden]]))
+    assert torch.equal(x[0], x[1])
+
+
+def test_pretraining_lowers_the_loss(table):
+    d = synthetic(table)
+    buys = D.extract_buys(d, table)
+    pairs = D.positive_pairs(d, table, buys, ("board",))
+    enc = CardEncoder(table, 8, 16)
+    losses = pretrain(enc, table, pairs, steps=150, batch=64, k=8)
+    assert np.mean(losses[-20:]) < np.mean(losses[:20])
+
+
+def test_experiment_runs_every_variant(table, tmp_path):
+    d = synthetic(table)
+    path = tmp_path / "d.npz"
+    np.savez(path, **d)
+    cfg = X.ExperimentConfig(data=str(path), fracs=(1.0,), seeds=(0,), archetypes=False,
+                             pretrain_steps=20, epochs=3, dim=8, hidden=16, torch_threads=1)
+    res = X.run(cfg, log=lambda *_: None)
+    assert [r["variant"] for r in res] == list(X.VARIANTS)
+    assert all(np.isfinite(r["nll"]) and 0 <= r["top1"] <= 1 for r in res)
+    assert "Held-out games" in X.summarize(res)
