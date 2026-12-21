@@ -28,10 +28,10 @@ _L = dict(layout())
 
 # Caps per turn (index t - 1; the last one holds for later turns): the actions before End Turn,
 # choices (Discover, targets...) included; a choice that is pending past the cap can still be
-# answered. The scripted bot's 99th percentile over 100 games is 8 actions in turn 1, about 20
-# by turn 7 and about 40 from turn 8 on, so these leave room for real turns and cut off a turn
-# spent on moves.
-DEFAULT_TURN_ACTION_CAPS = [12, 14, 16, 18, 22, 26, 30, 35, 40, 45]
+# answered. 20 in turn 1, then 5 more a turn up to 40 from turn 5 on. The scripted bot's 99th
+# percentile over 100 games is 8 actions in turn 1, about 20 by turn 7 and about 40 from turn 8
+# on, so the early turns have room to spare and a late turn spent on moves is cut off.
+DEFAULT_TURN_ACTION_CAPS = [20, 25, 30, 35, 40]
 DEFAULT_FREEZE_PRESSES = 1
 DEFAULT_STEP_PENALTY = 0.001
 

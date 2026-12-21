@@ -205,12 +205,12 @@ decisions on them. Training (`bc` and `ppo`) therefore runs under three limits, 
 
 | Option | Default | Effect |
 | :--- | :--- | :--- |
-| `--turn-action-caps` | `12 14 16 18 22 26 30 35 40 45` | At most this many actions in turn 1, 2, ... (the last value for later turns); past it only End Turn and pending choices are legal (`RulesConfig::turn_action_caps`). `--turn-action-caps` with no value removes the cap. |
+| `--turn-action-caps` | `20 25 30 35 40` | At most this many actions in turn 1, 2, ... (the last value for later turns); past it only End Turn and pending choices are legal (`RulesConfig::turn_action_caps`). `--turn-action-caps` with no value removes the cap. |
 | `--freeze-presses` | `1` | Freeze presses per turn (`RulesConfig::freeze_presses_per_turn`): the Tavern can be frozen once and not unfrozen again. `0` keeps the game's 10. |
 | `--step-penalty` | `0.001` | PPO only: subtracted from the reward of every action other than End Turn and a pending choice. |
 
 The caps leave room for the scripted bot's turns (its 99th percentile over 100 games is 8
-actions in turn 1, about 20 by turn 7 and about 40 from turn 8 on). The two rule limits apply
+actions in turn 1, about 20 by turn 7 and about 40 from turn 8 on; it rarely goes past 40). The two rule limits apply
 to every seat of the training games, bots included, and to the periodic evaluation; a key set
 in `--rules` wins over them. Both are written to the run's `config.json` (`effective_rules`)
 and to every checkpoint (`rules`). `python -m taverngym.rl eval` and `trace` do not read them
