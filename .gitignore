@@ -48,3 +48,6 @@ guard-*.json
 *.npz
 *.npy
 *.pkl
+
+# local resources (not tracked)
+/.resources/
