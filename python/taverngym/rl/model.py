@@ -8,7 +8,9 @@ features before a shared trunk. The policy head gives one logit per action; ille
 are masked out. The value head estimates the placement reward.
 """
 
+import json
 import os
+import warnings
 from pathlib import Path
 
 import torch
@@ -150,3 +152,41 @@ def load_checkpoint(path, strict_env=True):
     model = ActorCritic(**ckpt["dims"])
     model.load_state_dict(ckpt["model"])
     return model, ckpt
+
+
+class RulesMismatchWarning(UserWarning):
+    """A checkpoint is played under other rules than it was trained with."""
+
+
+def checkpoint_rules(ckpt):
+    """(recorded, rules): the `RulesConfig` fields a checkpoint was trained with. BC and PPO
+    keep them in the checkpoint's `config` (None: the default rules). `recorded` is False
+    when the checkpoint does not say (one from behaviour cloning on replays, or one saved
+    without a config)."""
+    if "rules" in ckpt:
+        return True, ckpt["rules"]
+    cfg = ckpt.get("config")
+    if isinstance(cfg, dict) and "rules" in cfg:
+        return True, cfg["rules"]
+    return False, None
+
+
+def _resolved_rules(rules):
+    """`rules` over the defaults, so that `None`, `{}` and a field set to its default compare
+    equal."""
+    import taverngym
+
+    return {**json.loads(taverngym.default_config_json()), **(rules or {})}
+
+
+def rules_for_checkpoint(ckpt, rules=None, name="checkpoint"):
+    """The rules to play a checkpoint under: `rules` when given (`{}` for the default rules),
+    otherwise the ones it was trained with. Warns (`RulesMismatchWarning`) when the given
+    rules differ from the recorded ones."""
+    recorded, trained = checkpoint_rules(ckpt)
+    if rules is None:
+        return trained
+    if recorded and _resolved_rules(rules) != _resolved_rules(trained):
+        warnings.warn(f"{name} was trained with rules {json.dumps(trained)} but is played "
+                      f"with {json.dumps(rules)}", RulesMismatchWarning, stacklevel=2)
+    return rules

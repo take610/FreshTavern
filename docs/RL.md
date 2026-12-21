@@ -27,7 +27,9 @@ python -m taverngym.rl eval bot --episodes 1000       # reference: the scripted 
 Every option of a command is a field of `BCConfig` or `PPOConfig`
 ([bc.py](../python/taverngym/rl/bc.py), [ppo.py](../python/taverngym/rl/ppo.py)) and a flag of
 the same name (`--games`, `--steps`, `--lr`, `--ent-coef`...). `--rules '{"...": ...}'` passes
-`RulesConfig` fields. `--controlled 0 1 2 3 4 5 6 7` trains by self-play, one network playing
+`RulesConfig` fields; they are kept in the checkpoints (in `config`), and `eval` and `trace`
+play a checkpoint under them unless given `--rules` themselves (`--rules '{}'` for the default
+rules), with a warning when the rules given differ from the training ones. `--controlled 0 1 2 3 4 5 6 7` trains by self-play, one network playing
 every controlled seat. `--resume runs/ppo/latest.pt` (or `--resume auto`) continues a run with
 its optimizer.
 
@@ -133,8 +135,8 @@ python -m taverngym.rl trace runs/ppo/final.pt --seed 7 --greedy --out traces/pp
 python -m taverngym.rl trace bot --seed 7 --out traces/bot-seed7.json   # the scripted bot, for comparison
 ```
 
-The policy plays `--seat` (0) against seven scripted bots. The trace holds the seed, the rules
-and the journal of every seat's actions, so the game can be rebuilt at any decision, and for
+The policy plays `--seat` (0) against seven scripted bots, under the rules the checkpoint was
+trained with unless `--rules` is given. The trace holds the seed, the rules played and the journal of every seat's actions, so the game can be rebuilt at any decision, and for
 each decision of the policy: the turn, Health, Tier and Gold, the action with a readable label,
 the probability of every legal action, the value estimate (as an expected placement), the
 policy's entropy, and the action the scripted bot would have taken in the same position.
