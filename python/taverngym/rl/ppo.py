@@ -19,6 +19,13 @@ For long runs (see docs/RL.md, "Long runs on a GPU"):
 N iterations, logs the result and keeps the best checkpoint as `best.pt`. `latest.pt` is
 rewritten at every save, and `--resume auto` continues from it (or starts fresh when the run
 has none), with the settings given on the command line.
+
+Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
+turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
+per turn; 0 keeps the game's 10) and `--step-penalty` (reward per action other than End Turn
+and choices). The log carries `moves_per_turn`, `freezes_per_turn`, `actions_per_turn` and the
+share of every action kind (`act_move`, `act_buy`...), for the rollout and, with
+`--eval-every`, for the evaluation (`eval_moves_per_turn`...).
 """
 
 import json
@@ -29,6 +36,13 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from taverngym.rl.actions import (
+    DEFAULT_FREEZE_PRESSES,
+    DEFAULT_STEP_PENALTY,
+    DEFAULT_TURN_ACTION_CAPS,
+    ActionStats,
+    training_rules,
+)
 from taverngym.rl.model import (
     ActorCritic,
     device_info,
@@ -49,6 +63,9 @@ class PPOConfig:
     env_threads: int = 4
     torch_threads: int = 4
     rules: dict | None = None
+    turn_action_caps: list = field(default_factory=lambda: list(DEFAULT_TURN_ACTION_CAPS))
+    freeze_presses: int = DEFAULT_FREEZE_PRESSES
+    step_penalty: float = DEFAULT_STEP_PENALTY
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -151,7 +168,9 @@ def train(cfg: PPOConfig):
     torch.manual_seed(cfg.seed)
     run = Path(cfg.run)
     run.mkdir(parents=True, exist_ok=True)
-    (run / "config.json").write_text(json.dumps(asdict(cfg), indent=2))
+    rules = training_rules(cfg.rules, cfg.turn_action_caps, cfg.freeze_presses)
+    (run / "config.json").write_text(json.dumps({**asdict(cfg), "effective_rules": rules},
+                                                indent=2))
 
     start_iter, best, ckpt = 0, None, {}
     resume = _resume_path(cfg, run)
@@ -175,19 +194,20 @@ def train(cfg: PPOConfig):
         return cfg.lr * (1 - it / cfg.iters) if cfg.anneal_lr else cfg.lr
 
     def save(path, it):
-        save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg))
+        save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg),
+                        rules=rules)
 
     env = BatchEnv(cfg.games, seed=cfg.seed + start_iter * 7919, controlled=cfg.controlled,
-                   config=cfg.rules, threads=cfg.env_threads)
-    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev)
+                   config=rules, threads=cfg.env_threads)
+    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
             for g in opt.param_groups:
                 g["lr"] = lr_at(it)
-            stats = EpisodeStats()
+            stats, acts = EpisodeStats(), ActionStats()
             t_roll = time.time()
-            batch = collector.collect(cfg.steps, stats)
+            batch = collector.collect(cfg.steps, stats, acts)
             t_roll = time.time() - t_roll
             if batch is None:
                 continue
@@ -198,10 +218,10 @@ def train(cfg: PPOConfig):
             rec = {"iter": it + 1, "transitions": int(batch["action"].shape[0]),
                    "env_steps": collector.env_steps * env.n_slots, "rollout_s": round(t_roll, 2),
                    "update_s": round(t_upd, 2), "elapsed_s": round(time.time() - t0, 1),
-                   "lr": lr_at(it), "critic_only": warm, **stats.summary(), **upd}
+                   "lr": lr_at(it), "critic_only": warm, **stats.summary(), **acts.summary(), **upd}
             if cfg.eval_every and (it + 1) % cfg.eval_every == 0:
                 t_ev = time.time()
-                ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed, cfg.rules,
+                ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed, rules,
                               env_threads=cfg.env_threads)
                 rec.update({f"eval_{k}": v for k, v in ev.items()})
                 rec["eval_s"] = round(time.time() - t_ev, 1)

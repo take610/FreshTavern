@@ -183,6 +183,7 @@ of replays to them.
 | [bc_replay.py](../python/taverngym/rl/bc_replay.py) | Behaviour cloning on replay decisions, validated on held-out games. |
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
+| [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 | [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
@@ -192,10 +193,38 @@ others) without moving the games' random streams, so asking for it never changes
 
 ## Reward and discount
 
-The reward is the placement reward when the seat's episode ends (1st = 1, 8th = -1) and 0
-otherwise; masked sampling never takes an illegal action. A game is about 100 to 150 decisions
+The reward is the placement reward when the seat's episode ends (1st = 1, 8th = -1), minus the
+step penalty below for each action; masked sampling never takes an illegal action. A game is about 100 to 150 decisions
 of the learning seat, so the default discount is per decision, `gamma = 0.999`, with
 `lambda = 0.95`.
+
+## Wasted actions: moves and Freeze
+
+With seven minions in the warband, 42 of the legal actions are moves, and pressing Freeze a
+second time unfreezes the Tavern; neither advances the game, so an untrained policy spends many
+decisions on them. Training (`bc` and `ppo`) therefore runs under three limits, set in
+[actions.py](../python/taverngym/rl/actions.py):
+
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--turn-action-caps` | `20 25 30 35 40` | At most this many actions in turn 1, 2, ... (the last value for later turns); past it only End Turn and pending choices are legal (`RulesConfig::turn_action_caps`). `--turn-action-caps` with no value removes the cap. |
+| `--freeze-presses` | `1` | Freeze presses per turn (`RulesConfig::freeze_presses_per_turn`): the Tavern can be frozen once and not unfrozen again. `0` keeps the game's 10. |
+| `--step-penalty` | `0.001` | PPO only: subtracted from the reward of every action other than End Turn and a pending choice. |
+
+The caps leave room for the scripted bot's turns (its 99th percentile over 100 games is 8
+actions in turn 1, about 20 by turn 7 and about 40 from turn 8 on; it rarely goes past 40). The two rule limits apply
+to every seat of the training games, bots included, and to the periodic evaluation; a key set
+in `--rules` wins over them. Both are written to the run's `config.json` (`effective_rules`)
+and to every checkpoint (`rules`), so `eval` and `trace` play a checkpoint under them.
+
+Each line of a PPO log carries `actions_per_turn` (choices left out), `moves_per_turn`,
+`freezes_per_turn` and the share of every action kind (`act_move`, `act_freeze`, `act_buy`...)
+of the rollout, and the same keys with `eval_` for the evaluation; `eval` prints them too, and
+`plot` draws moves and freezes per turn. For the human reference, count a replay extraction:
+
+```bash
+python -m taverngym.rl actions replays.npz
+```
 
 ## Patches and checkpoints
 

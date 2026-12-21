@@ -4,8 +4,9 @@
 - `bc`: behaviour cloning from the scripted bot (DAgger), a warm start for PPO.
 - `bc_replay`: behaviour cloning from replay decisions (`taverngym.replay`).
 - `ppo`: PPO with action masking on `BatchEnv` (learner vs bots, or self-play).
+- `actions`: action kinds, the training limits on moves and Freeze, action counts per turn.
 - `evaluate`: mean placement against the scripted bots on fixed seeds.
 - `trace`: one game of a policy, decision by decision, for Tavern Workbench.
 
-Command line: `python -m taverngym.rl {bc,bc-replay,ppo,eval,trace} --help`. See docs/RL.md.
+Command line: `python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,actions} --help`. See docs/RL.md.
 """

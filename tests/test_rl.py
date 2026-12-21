@@ -194,8 +194,11 @@ def test_bc_and_ppo_checkpoints_keep_their_rules(tmp_path):
     ppo.train(ppo.PPOConfig(run=str(tmp_path / "ppo"), games=2, iters=1, steps=8, minibatch=16,
                             init=str(tmp_path / "bc" / "final.pt"), env_threads=1,
                             torch_threads=1, rules=rules))
+    # The training limits on wasted actions are part of the rules they trained under.
+    trained = {**rules, "turn_action_caps": bc.BCConfig().turn_action_caps,
+               "freeze_presses_per_turn": 1}
     for path in (tmp_path / "bc" / "final.pt", tmp_path / "ppo" / "final.pt"):
-        assert checkpoint_rules(load_checkpoint(path)[1]) == (True, rules)
+        assert checkpoint_rules(load_checkpoint(path)[1]) == (True, trained)
 
 
 def _rules_checkpoint(path, rules):
@@ -278,3 +281,114 @@ def test_plot_reads_a_resumed_log_and_writes_a_png(tmp_path):
     assert list(y) == [5.0, 5.0, 4.5]
     out = plot([str(run)])
     assert out == run / "plot.png" and out.stat().st_size > 0
+
+
+def test_action_kinds_and_stats():
+    from taverngym.rl.actions import KIND_NAMES, ActionStats, action_kinds, penalized
+
+    L = dict(taverngym.layout())
+    acts = [L["A_END"], L["A_FREEZE"], L["A_MOVE"], L["A_MOVE"] + 3, L["A_BUY"], L["A_CHOOSE"],
+            L["A_END"]]
+    kinds = [KIND_NAMES[k] for k in action_kinds(acts)]
+    assert kinds == ["end", "freeze", "move", "move", "buy", "choose", "end"]
+    assert penalized(acts).tolist() == [False, True, True, True, True, False, False]
+    st = ActionStats()
+    st.add(acts)
+    s = st.summary()
+    assert s["moves_per_turn"] == 1.0 and s["freezes_per_turn"] == 0.5
+    assert s["actions_per_turn"] == 3.0  # the choice is left out
+    assert abs(sum(v for k, v in s.items() if k.startswith("act_")) - 1) < 1e-9
+    assert ActionStats().summary() == {}
+
+
+def test_training_rules_fill_in_what_rules_do_not_set():
+    from taverngym.rl.actions import training_rules
+
+    assert training_rules(None, [], 0) is None
+    r = training_rules({"turn_action_caps": [5], "hand_size": 9}, [10, 20], 1)
+    assert r == {"turn_action_caps": [5], "hand_size": 9, "freeze_presses_per_turn": 1}
+    assert training_rules(None, [10, 20], 1) == {"turn_action_caps": [10, 20],
+                                                 "freeze_presses_per_turn": 1}
+
+
+def test_training_limits_bound_moves_and_freezes():
+    """A uniform policy under the limits: one Freeze press and at most the cap per turn."""
+    from taverngym.rl.actions import KIND_NAMES, action_kinds, training_rules
+
+    caps = [6, 8]
+    env = BatchEnv(4, seed=2, config=training_rules(None, caps, 1))
+    rng = np.random.default_rng(0)
+    per_turn = [[0, 0] for _ in range(env.n_slots)]  # actions, freezes in the current turn
+    freeze, end, choose = (KIND_NAMES.index(k) for k in ("freeze", "end", "choose"))
+    for _ in range(600):
+        obs = env.observe()
+        acts = np.zeros(env.n_slots, dtype=np.int64)
+        for s in np.flatnonzero(obs["ready"]):
+            acts[s] = rng.choice(np.flatnonzero(obs["action_mask"][s]))
+            k = action_kinds([acts[s]])[0]
+            if k == end:
+                per_turn[s] = [0, 0]
+                continue
+            if k != choose:
+                per_turn[s][0] += 1
+            per_turn[s][1] += k == freeze
+            assert per_turn[s][1] <= 1
+            assert per_turn[s][0] <= caps[-1]
+        _, _, info = env.step(acts)
+        assert not info["rejected"].any()
+
+
+def test_step_penalty_goes_to_padding_actions_only():
+    from taverngym.rl.actions import penalized
+
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    env = BatchEnv(4, seed=1)
+    col = RolloutCollector(env, model, step_penalty=0.01)
+    seen = set()
+    for _ in range(40):
+        col._act_ready()
+        for t in col.traj:
+            if t:
+                assert t[-1].reward == pytest.approx(-0.01 if penalized([t[-1].action])[0]
+                                                     else 0.0)
+                seen.add(t[-1].reward != 0)
+        actions = np.array([t[-1].action if t else 0 for t in col.traj])
+        env.step(actions)
+        col.obs = env.observe()
+    assert seen == {True, False}
+
+
+def test_ppo_logs_action_kinds_and_saves_the_rules(tmp_path):
+    run = tmp_path / "ppo"
+    ppo.train(ppo.PPOConfig(run=str(run), games=4, iters=1, steps=32, minibatch=32,
+                            env_threads=1, torch_threads=1, eval_every=1, eval_episodes=1,
+                            eval_games=1, device="cpu", turn_action_caps=[7], **SMALL))
+    rec = json.loads((run / "log.jsonl").read_text().splitlines()[0])
+    assert {"moves_per_turn", "freezes_per_turn", "act_move", "eval_act_move"} <= rec.keys()
+    _, ckpt = load_checkpoint(run / "final.pt")
+    assert ckpt["rules"] == {"turn_action_caps": [7], "freeze_presses_per_turn": 1}
+    cfg = json.loads((run / "config.json").read_text())
+    assert cfg["effective_rules"] == ckpt["rules"] and cfg["step_penalty"] == 0.001
+
+
+def test_cli_turn_action_caps_without_a_value_removes_the_cap():
+    import argparse
+
+    from taverngym.rl.__main__ import _add_config_args
+
+    p = argparse.ArgumentParser()
+    _add_config_args(p, ppo.PPOConfig)
+    assert p.parse_args(["--turn-action-caps"]).turn_action_caps == []
+    assert p.parse_args(["--turn-action-caps", "10", "20"]).turn_action_caps == [10, 20]
+    assert p.parse_args([]).turn_action_caps == ppo.PPOConfig().turn_action_caps
+
+
+def test_actions_report_of_a_replay_extraction(tmp_path):
+    from taverngym.rl.actions import report
+
+    L = dict(taverngym.layout())
+    np.savez(tmp_path / "d.npz", action=np.array([L["A_MOVE"], L["A_END"], L["A_BUY"],
+                                                   L["A_END"]]))
+    r = report(tmp_path / "d.npz")
+    assert r["decisions"] == 4 and r["moves_per_turn"] == 0.5

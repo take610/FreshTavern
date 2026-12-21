@@ -6,7 +6,8 @@
 
 The policy plays seat 0 of every game against seven scripted bots; the seeds are fixed by
 `--seed`, so two checkpoints are compared on the same lobbies. Lower mean placement is
-better: 4.5 is the scripted bot's level by symmetry.
+better: 4.5 is the scripted bot's level by symmetry. The result also counts the policy's
+actions by kind (`moves_per_turn`, `freezes_per_turn`, `act_<kind>`: `taverngym.rl.actions`).
 
 A checkpoint is played under the rules it was trained with (`turn_action_caps` and the like)
 unless `--rules` is given; `--rules '{}'` forces the default rules. Rules that differ from the
@@ -16,6 +17,7 @@ training ones are played as given, with a warning.
 import numpy as np
 import torch
 
+from taverngym.rl.actions import ActionStats
 from taverngym.rl.rollout import EpisodeStats
 
 
@@ -54,7 +56,7 @@ def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev):
 
     rng = np.random.default_rng(seed)
     env = BatchEnv(games, seed=seed, controlled=(0,), config=rules, threads=env_threads)
-    stats = EpisodeStats()
+    stats, acts = EpisodeStats(), ActionStats()
     # Only the first episode of each game counts until enough are in, so every game index
     # contributes evenly and the result does not favour short games.
     counted = np.zeros(games, dtype=np.int64)
@@ -75,9 +77,10 @@ def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev):
                     torch.as_tensor(obs["cards"][ready], dtype=torch.long, device=dev),
                     torch.as_tensor(obs["action_mask"][ready], device=dev), greedy=greedy)
                 actions[ready] = a.cpu().numpy()
+            acts.add(actions[ready])
         _, dones, info = env.step(actions)
         for s in np.flatnonzero(dones):
             if counted[s] < per_game:
                 counted[s] += 1
                 stats.add(info["placement"][s])
-    return stats.summary()
+    return {**stats.summary(), **acts.summary()}

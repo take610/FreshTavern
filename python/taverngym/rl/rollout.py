@@ -7,12 +7,17 @@ slot acts again (bootstrap from that value) or its episode ends. Rewards that ar
 two actions of a slot go to its last transition. At the end of a rollout the closed
 transitions are returned with GAE advantages; an open last transition carries over to the
 next rollout, so no reward is lost at a rollout boundary.
+
+`step_penalty` is subtracted from the reward of every action that is neither End Turn nor a
+pending choice (`taverngym.rl.actions.penalized`), so a policy cannot pad its turns for free.
 """
 
 from dataclasses import dataclass, field
 
 import numpy as np
 import torch
+
+from taverngym.rl.actions import penalized
 
 
 @dataclass
@@ -59,9 +64,10 @@ def _tensors(obs, idx, device):
 
 
 class RolloutCollector:
-    def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu"):
+    def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0):
         self.env, self.model = env, model
         self.gamma, self.lam, self.device = gamma, lam, device
+        self.step_penalty = float(step_penalty)
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
@@ -76,20 +82,25 @@ class RolloutCollector:
         a, logp, v = self.model.act(f, c, m)
         a, logp, v = a.cpu().numpy(), logp.cpu().numpy(), v.cpu().numpy()
         actions[ready] = a
+        cost = self.step_penalty * penalized(a) if self.step_penalty else np.zeros(a.size)
         for k, s in enumerate(ready):
             t = self.traj[s]
             if t and not t[-1].done and t[-1].next_value is None:
                 t[-1].next_value = float(v[k])
             t.append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
-                           int(a[k]), float(logp[k]), float(v[k])))
+                           int(a[k]), float(logp[k]), float(v[k]), reward=-float(cost[k])))
         return actions, ready, a, v
 
-    def collect(self, n_steps, stats=None):
+    def collect(self, n_steps, stats=None, action_stats=None):
         """Step the environment `n_steps` times; returns a dict of flat arrays (features,
-        cards, mask, action, logp, value, advantage, ret) of the closed transitions."""
+        cards, mask, action, logp, value, advantage, ret) of the closed transitions.
+        `stats` (`EpisodeStats`) gets the placements of the episodes that end, and
+        `action_stats` (`ActionStats`) the actions taken."""
         self.model.eval()
         for _ in range(n_steps):
-            actions, _, _, _ = self._act_ready()
+            actions, _, a, _ = self._act_ready()
+            if action_stats is not None and a is not None:
+                action_stats.add(a)
             rewards, dones, info = self.env.step(actions)
             self.env_steps += 1
             for s in np.flatnonzero((rewards != 0) | dones):

@@ -7,7 +7,8 @@
 PPO runs get eight panels, one measure each against the iteration: the evaluation against the
 scripted bots (mean placement with the bot's 4.5 marked, top-4 and first-place rates), the
 mean placement of the training episodes, policy entropy, approximate KL, the value head's
-explained variance and the seconds per iteration. Behaviour-cloning runs get their loss,
+explained variance, the seconds per iteration, and the minion moves and Freeze presses per
+turn of the training episodes. Behaviour-cloning runs get their loss,
 accuracy and placement. Several runs share the panels, one colour per run in the order given.
 The noisy per-iteration measures are smoothed with a rolling mean over `--smooth` iterations.
 Needs matplotlib (`pip install matplotlib`).
@@ -36,6 +37,8 @@ PPO_PANELS = [
     ("kl", "Approx. KL per update", True, None, None),
     ("explained_var", "Value: explained variance", True, None, None),
     ("iter_s", "Seconds per iteration (rollout + update)", True, None, None),
+    ("moves_per_turn", "Training: minion moves per turn", True, None, None),
+    ("freezes_per_turn", "Training: Freeze presses per turn", True, None, None),
 ]
 BC_PANELS = [
     ("loss", "Imitation loss", True, None, None),
@@ -103,7 +106,7 @@ def draw(fig, runs, smooth=20):
     panels = _panels(recs_by_run)
     fig.clear()
     fig.patch.set_facecolor(SURFACE)
-    ncols = 4 if len(panels) > 4 else 2
+    ncols = 5 if len(panels) > 8 else 4 if len(panels) > 4 else 2
     nrows = -(-len(panels) // ncols)
     axes = fig.subplots(nrows, ncols, squeeze=False).ravel()
     names = [Path(r).name if Path(r).is_dir() else Path(r).parent.name for r in runs]
