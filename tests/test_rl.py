@@ -185,6 +185,85 @@ def test_trace_of_the_bot_has_no_probabilities():
     assert tr["decisions"] and all("probs" not in d and "bot" not in d for d in tr["decisions"])
 
 
+def test_bc_and_ppo_checkpoints_keep_their_rules(tmp_path):
+    from taverngym.rl.model import checkpoint_rules
+
+    rules = {"start_gold": 5}
+    bc.train(bc.BCConfig(run=str(tmp_path / "bc"), games=2, iters=1, steps=8, minibatch=16,
+                         env_threads=1, torch_threads=1, rules=rules, **SMALL))
+    ppo.train(ppo.PPOConfig(run=str(tmp_path / "ppo"), games=2, iters=1, steps=8, minibatch=16,
+                            init=str(tmp_path / "bc" / "final.pt"), env_threads=1,
+                            torch_threads=1, rules=rules))
+    # The training limits on wasted actions are part of the rules they trained under.
+    trained = {**rules, "turn_action_caps": bc.BCConfig().turn_action_caps,
+               "freeze_presses_per_turn": 1}
+    for path in (tmp_path / "bc" / "final.pt", tmp_path / "ppo" / "final.pt"):
+        assert checkpoint_rules(load_checkpoint(path)[1]) == (True, trained)
+
+
+def _rules_checkpoint(path, rules):
+    torch.manual_seed(0)
+    save_checkpoint(path, ActorCritic.for_env(**SMALL), config={"rules": rules})
+    return str(path)
+
+
+def test_trace_plays_under_the_training_rules(tmp_path):
+    import warnings
+
+    from taverngym.rl.model import RulesMismatchWarning
+    from taverngym.rl.trace import record
+
+    rules = {"start_gold": 7}
+    path = _rules_checkpoint(tmp_path / "m.pt", rules)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RulesMismatchWarning)
+        tr = record(path, seed=3)
+        same = record(path, seed=3, rules={"start_gold": 7, "buy_cost": 3})
+    assert tr["config"] == rules and tr["policy"]["trained_rules"] == rules
+    turn1 = [d["gold"] for d in tr["decisions"] if d["turn"] == 1 and d["gold"] is not None]
+    assert turn1 and max(turn1) == 7
+    assert same["journal"] == tr["journal"]
+    # Rules given explicitly win, with a warning; '{}' is the default rules.
+    with pytest.warns(RulesMismatchWarning, match="start_gold"):
+        other = record(path, seed=3, rules={})
+    assert other["config"] == {}
+    assert max(d["gold"] for d in other["decisions"] if d["turn"] == 1 and d["gold"]) == 3
+
+
+def test_trace_of_a_checkpoint_without_rules_uses_the_defaults(tmp_path):
+    import warnings
+
+    from taverngym.rl.trace import record
+
+    path = tmp_path / "m.pt"
+    save_checkpoint(path, ActorCritic.for_env(**SMALL))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        tr = record(str(path), seed=3, rules={"start_gold": 4})
+    assert tr["config"] == {"start_gold": 4} and "trained_rules" not in tr["policy"]
+    assert record(str(path), seed=3)["config"] is None
+
+
+def test_eval_plays_under_the_training_rules(tmp_path, monkeypatch):
+    from taverngym.rl.model import RulesMismatchWarning
+
+    seen = []
+
+    class Spy(BatchEnv):
+        def __init__(self, *a, config=None, **kw):
+            seen.append(config)
+            super().__init__(*a, config=config, **kw)
+
+    monkeypatch.setattr(taverngym, "BatchEnv", Spy)
+    rules = {"start_gold": 6}
+    path = _rules_checkpoint(tmp_path / "m.pt", rules)
+    kw = {"episodes": 1, "games": 1, "env_threads": 1, "torch_threads": 1, "device": "cpu"}
+    evaluate(path, **kw)
+    with pytest.warns(RulesMismatchWarning):
+        evaluate(path, rules={"start_gold": 4}, **kw)
+    assert seen == [rules, {"start_gold": 4}]
+
+
 def test_plot_reads_a_resumed_log_and_writes_a_png(tmp_path):
     pytest.importorskip("matplotlib")
     from taverngym.rl.plot import plot, read_log, series

@@ -5,6 +5,9 @@ import dataclasses
 import json
 import sys
 
+RULES_HELP = ("RulesConfig fields as a JSON object (default: the rules the checkpoint was "
+              "trained with; '{}' for the default rules)")
+
 
 def _add_config_args(p, cfg_cls):
     for f in dataclasses.fields(cfg_cls):
@@ -71,7 +74,7 @@ def main(argv=None):
     ev.add_argument("--games", type=int, default=64)
     ev.add_argument("--seed", type=int, default=12345)
     ev.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
-    ev.add_argument("--rules", type=json.loads, default=None)
+    ev.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
     ev.add_argument("--env-threads", type=int, default=4)
     ev.add_argument("--torch-threads", type=int, default=4)
     ev.add_argument("--device", default="auto", help="auto (a CUDA GPU if any), cpu, cuda...")
@@ -102,7 +105,7 @@ def main(argv=None):
                     help="seed of the policy's sampling (default: --seed)")
     tr.add_argument("--top", type=int, default=0,
                     help="keep only this many of the most probable actions (0: all legal ones)")
-    tr.add_argument("--rules", type=json.loads, default=None)
+    tr.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
     ac = sub.add_parser("actions", help="actions per turn and share of each action kind in a "
                         "replay extraction (the human reference for moves and freezes)")
     ac.add_argument("data", help="the .npz of taverngym.replay extract")

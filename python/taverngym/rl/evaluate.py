@@ -8,6 +8,10 @@ The policy plays seat 0 of every game against seven scripted bots; the seeds are
 `--seed`, so two checkpoints are compared on the same lobbies. Lower mean placement is
 better: 4.5 is the scripted bot's level by symmetry. The result also counts the policy's
 actions by kind (`moves_per_turn`, `freezes_per_turn`, `act_<kind>`: `taverngym.rl.actions`).
+
+A checkpoint is played under the rules it was trained with (`turn_action_caps` and the like)
+unless `--rules` is given; `--rules '{}'` forces the default rules. Rules that differ from the
+training ones are played as given, with a warning.
 """
 
 import numpy as np
@@ -22,14 +26,17 @@ def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=Fals
     """`policy` is a checkpoint path, an `ActorCritic`, "bot" or "random". Returns the
     episode summary (mean placement, top-4 and first-place rates). A checkpoint is loaded on
     `device`; a model passed in stays on its own device and its train/eval mode is restored
-    afterwards, so a training run can call this between iterations."""
-    from taverngym.rl.model import load_checkpoint, resolve_device
+    afterwards, so a training run can call this between iterations. A checkpoint path is played
+    under its training rules when `rules` is None (`rules_for_checkpoint`); a model passed in
+    uses `rules` as given."""
+    from taverngym.rl.model import load_checkpoint, resolve_device, rules_for_checkpoint
 
     if torch_threads is not None:
         torch.set_num_threads(torch_threads)
     model, was_training, dev = None, False, None
     if isinstance(policy, str) and policy not in ("bot", "random"):
-        model, _ = load_checkpoint(policy)
+        model, ckpt = load_checkpoint(policy)
+        rules = rules_for_checkpoint(ckpt, rules, str(policy))
         model.to(resolve_device(device))
     elif not isinstance(policy, str):
         model = policy
