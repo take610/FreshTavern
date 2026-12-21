@@ -9,6 +9,9 @@ action (`BatchEnv.bot_actions`) is the label at every state, and the state distr
 comes from playing the bot's action with probability `beta` and the student's otherwise;
 `beta` falls from `beta_start` to `beta_end` over the run, so the student also learns to
 recover from its own mistakes.
+
+The games run under the training limits of `taverngym.rl.actions` (`--turn-action-caps`,
+`--freeze-presses`), the same as PPO's by default, and the checkpoints record them (`rules`).
 """
 
 import json
@@ -20,6 +23,11 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from taverngym.rl.actions import (
+    DEFAULT_FREEZE_PRESSES,
+    DEFAULT_TURN_ACTION_CAPS,
+    training_rules,
+)
 from taverngym.rl.model import (
     ActorCritic,
     device_info,
@@ -40,6 +48,8 @@ class BCConfig:
     env_threads: int = 4
     torch_threads: int = 4
     rules: dict | None = None
+    turn_action_caps: list = field(default_factory=lambda: list(DEFAULT_TURN_ACTION_CAPS))
+    freeze_presses: int = DEFAULT_FREEZE_PRESSES
     iters: int = 300
     steps: int = 64
     epochs: int = 2
@@ -65,14 +75,16 @@ def train(cfg: BCConfig):
     rng = np.random.default_rng(cfg.seed)
     run = Path(cfg.run)
     run.mkdir(parents=True, exist_ok=True)
-    (run / "config.json").write_text(json.dumps(asdict(cfg), indent=2))
+    rules = training_rules(cfg.rules, cfg.turn_action_caps, cfg.freeze_presses)
+    (run / "config.json").write_text(json.dumps({**asdict(cfg), "effective_rules": rules},
+                                                indent=2))
     if cfg.init:
         model, _ = load_checkpoint(cfg.init)
     else:
         model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
     model.to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr)
-    env = BatchEnv(cfg.games, seed=cfg.seed, controlled=cfg.controlled, config=cfg.rules,
+    env = BatchEnv(cfg.games, seed=cfg.seed, controlled=cfg.controlled, config=rules,
                    threads=cfg.env_threads)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
@@ -129,6 +141,8 @@ def train(cfg: BCConfig):
             print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}"
                            for k, v in rec.items()), flush=True)
             if (it + 1) % cfg.save_every == 0:
-                save_checkpoint(run / f"iter{it + 1:05d}.pt", model, iter=it + 1, config=asdict(cfg))
-        save_checkpoint(run / "final.pt", model, iter=cfg.iters, config=asdict(cfg))
+                save_checkpoint(run / f"iter{it + 1:05d}.pt", model, iter=it + 1,
+                                config=asdict(cfg), rules=rules)
+        save_checkpoint(run / "final.pt", model, iter=cfg.iters, config=asdict(cfg),
+                        rules=rules)
     return model

@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions} ..."""
 
 import argparse
 import dataclasses
@@ -12,6 +12,10 @@ def _add_config_args(p, cfg_cls):
         default = f.default if f.default is not dataclasses.MISSING else f.default_factory()
         if f.name == "controlled":
             p.add_argument(name, type=int, nargs="+", default=default)
+        elif f.name == "turn_action_caps":
+            p.add_argument(name, type=int, nargs="*", default=default,
+                           help="most actions in turn 1, 2, ... (the last holds for later "
+                           "turns); no value: no cap")
         elif f.name == "rules":
             p.add_argument(name, type=json.loads, default=default,
                            help="RulesConfig fields as a JSON object")
@@ -99,7 +103,15 @@ def main(argv=None):
     tr.add_argument("--top", type=int, default=0,
                     help="keep only this many of the most probable actions (0: all legal ones)")
     tr.add_argument("--rules", type=json.loads, default=None)
+    ac = sub.add_parser("actions", help="actions per turn and share of each action kind in a "
+                        "replay extraction (the human reference for moves and freezes)")
+    ac.add_argument("data", help="the .npz of taverngym.replay extract")
     a = ap.parse_args(argv)
+    if a.cmd == "actions":
+        from taverngym.rl.actions import report
+
+        print(json.dumps(report(a.data), indent=2))
+        return 0
     if a.cmd == "trace":
         from taverngym.rl.trace import main as trace
 
