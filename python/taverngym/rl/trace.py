@@ -6,7 +6,8 @@
 The policy plays `--seat` (0) of an eight-player game; scripted bots play the others. The
 trace is a JSON file that holds:
 
-- the recipe of the game: `seed`, `config` and a `journal` of every action of every seat, as
+- the recipe of the game: `seed`, `config` (the rules played: for a checkpoint, the ones it
+  was trained with unless `--rules` is given) and a `journal` of every action of every seat, as
   `{"op": "step", "p": seat, "action": index}`. Replaying the journal from the seed rebuilds
   the game exactly (Tavern Workbench does this to show any moment of it);
 - one entry per decision of the policy's seat in `decisions`: where it falls in the journal
@@ -136,18 +137,21 @@ class _Policy:
     def __init__(self, policy, greedy, seed, top):
         import torch
 
-        from taverngym.rl.model import load_checkpoint
+        from taverngym.rl.model import checkpoint_rules, load_checkpoint
 
         self.kind = policy if policy in ("bot", "random") else "checkpoint"
         self.greedy, self.top = greedy, top
         self.rng = np.random.default_rng(seed)
         self.info = {"kind": self.kind}
-        self.model = None
+        self.model, self.ckpt = None, None
         if self.kind == "checkpoint":
-            self.model, ckpt = load_checkpoint(policy)
+            self.model, self.ckpt = load_checkpoint(policy)
             self.model.eval()
-            self.info.update({"path": str(policy), "dims": ckpt.get("dims"),
-                              "env": ckpt.get("env"), "greedy": greedy})
+            recorded, trained = checkpoint_rules(self.ckpt)
+            self.info.update({"path": str(policy), "dims": self.ckpt.get("dims"),
+                              "env": self.ckpt.get("env"), "greedy": greedy})
+            if recorded:
+                self.info["trained_rules"] = trained
         self.torch = torch
 
     def choose(self, game, p, mask, view):
@@ -190,15 +194,19 @@ def record(policy, seed=1, seat=0, rules=None, greedy=False, top=0, max_steps=20
            policy_seed=None):
     """Play one game with `policy` (a checkpoint path, "bot" or "random") on `seat` and return
     the trace as a dict. `policy_seed` seeds the policy's sampling (default: `seed`); `top`
-    keeps only that many of the most probable actions per decision (0: every legal one)."""
+    keeps only that many of the most probable actions per decision (0: every legal one).
+    A checkpoint plays under the rules it was trained with when `rules` is None."""
     import taverngym
+    from taverngym.rl.model import rules_for_checkpoint
 
+    pol = _Policy(policy, greedy, seed if policy_seed is None else policy_seed, top)
+    if pol.ckpt is not None:
+        rules = rules_for_checkpoint(pol.ckpt, rules, str(policy))
     config_json = json.dumps(rules) if rules is not None else None
     game = taverngym.Game(seed, config_json)
     # Tavern Workbench replays the journal with the event log on: play with it on as well,
     # so that both runs take exactly the same path through the engine.
     game.set_record_log(True)
-    pol = _Policy(policy, greedy, seed if policy_seed is None else policy_seed, top)
     journal, decisions = [], []
     n = game.num_players
     steps = 0
