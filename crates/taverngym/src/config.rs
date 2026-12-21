@@ -117,6 +117,12 @@ pub struct RulesConfig {
     pub max_effect_depth: u32,
 
     // --- Trinkets (client tips GLUE_TIP_BACON_28/29) ------------------------------------------------
+    /// The scheduled trinket offers (Lesser on `lesser_trinket_turn`, Greater on
+    /// `greater_trinket_turn`). Removed from the game in 37.2 (Season 15), so off by default; on
+    /// for the 37.0.2 rules and older. Only the scheduled offers: trinket offers that cards and
+    /// heroes give are unaffected. A config without this key (an older save) gets the default, off.
+    #[serde(default)]
+    pub trinket_offers: bool,
     pub lesser_trinket_turn: u32,
     pub greater_trinket_turn: u32,
     pub trinket_choices: usize,
@@ -266,6 +272,7 @@ impl Default for RulesConfig {
             damage_cap_until_alive: 4,
             max_combat_attacks: 400,
             max_effect_depth: 64,
+            trinket_offers: false,
             lesser_trinket_turn: 6,
             greater_trinket_turn: 9,
             trinket_choices: 4,

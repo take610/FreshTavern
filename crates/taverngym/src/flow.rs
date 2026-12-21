@@ -493,8 +493,10 @@ impl Game {
         };
         // Two separate tests: a Greater offer moved onto the Lesser turn (Marin with Ornate
         // Clock) comes that turn too, on top of the Lesser one.
-        let greater_due = turn >= greater && !pl.greater_offered;
-        if turn == lesser {
+        // 37.2 removed the scheduled offers (`trinket_offers`).
+        let scheduled = self.cfg.trinket_offers;
+        let greater_due = scheduled && turn >= greater && !pl.greater_offered;
+        if scheduled && turn == lesser {
             self.offer_trinkets(p, CardKind::TrinketLesser);
         }
         if greater_due {

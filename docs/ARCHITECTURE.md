@@ -239,7 +239,7 @@ to their scripts in `content/`; Timewarp rules are in `docs/TIMEWARP.md`. Engine
 | Lobby and heroes | 5 of 10 types, uniform; 2 hero offers per seat, type-tied heroes only with their type | `lobby_races`, `lobby_types`, `hero_choices`, `hero_type_filter`, `hero_bans` |
 | Trigger multipliers | "An extra time" adds up per copy; "twice" / "three times" take the maximum | `Ctx::deathrattle_mult`, `battlecry_mult`, `end_of_turn_mult` |
 | Stealth-only defenders | Not attackable; when nobody can attack, the fight is a tie | `combat::pick_target` |
-| Trinkets | Lesser turn 6, Greater turn 9, 4 options, blocking, paid on pick; per-trinket conditions | `Game::trinket_offer`, `content::trinket_offers` |
+| Trinkets | The turn-6 / turn-9 offers are off (removed in 37.2; `trinket_offers` restores them): Lesser turn 6, Greater turn 9, 4 options, blocking, paid on pick; per-trinket conditions | `Game::trinket_offer`, `content::trinket_offers` |
 | Dark Gifts | The button is off (removed in 37.2; `dark_gift_button` restores it): unlock turn 3, cost 3, 3 uses, 3 options; compatibility rules | `dark_gift_*`, `content::gift_fits` |
 | Optional systems | Timewarped Tavern off; experimental mode adds a turn-four Quest, Buddies and Timewarp | `timewarp_enabled`, `experimental_mode`, `Game::extra_action` |
 

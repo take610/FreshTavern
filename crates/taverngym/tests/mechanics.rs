@@ -3860,6 +3860,7 @@ fn trinkets_that_replace_or_move_trinkets() {
     assert_eq!(db().get(anvil.copy()).id, "BG30_MagicItem_403");
     // Ornate Clock: the Greater Trinket offer comes next turn.
     let mut g = game(452);
+    g.cfg.trinket_offers = true; // removed in 37.2
     buy_trinket(&mut g, 0, "BG32_MagicItem_271");
     end_turn_all(&mut g);
     let Some(Pending::Trinket { options, .. }) = g.players[0].pending.last() else {
