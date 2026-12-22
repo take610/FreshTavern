@@ -13,6 +13,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Tokens the API does not list, by the table's own id (Growing Ooze, a 2/1 Aberration).
+TOKENS = {"BG36_305": "HSBG_GrowingOoze"}
 API = "https://hsbg.cards/api/v1/cards"
 
 
@@ -43,6 +45,7 @@ def main():
                 pairs.setdefault(c["dbfIdGold"], ext + "_G")
     aliases = {ext: by_dbf[dbf] for dbf, ext in pairs.items()
                if ext not in ids and dbf in by_dbf}
+    aliases.update({ext: cid for ext, cid in TOKENS.items() if ext not in ids and cid in ids})
     out = ROOT / "python/taverngym/card_aliases.json"
     out.write_text(json.dumps(dict(sorted(aliases.items())), indent=0) + "\n", encoding="utf-8")
     print(f"{len(aliases)} aliases ({len(pairs)} cards listed) -> {out.relative_to(ROOT)}")

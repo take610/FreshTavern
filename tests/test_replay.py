@@ -36,6 +36,8 @@ def tiny_replay():
                                  str(R.ZONE_POSITION): 1, str(R.ATK): 2, str(R.HEALTH): 1})
         + ent(21, "BG25_001", **{str(R.CONTROLLER): 9, str(R.ZONE): 1, str(R.CARDTYPE): R.T_MINION,
                                  str(R.ZONE_POSITION): 2, str(R.ATK): 2, str(R.HEALTH): 1})
+        + ent(25, "TB_BaconShopTechUp02_Button", **{str(R.CONTROLLER): 1, str(R.ZONE): 1,
+                                                    str(R.CARDTYPE): 10, str(R.COST): 5})
         + ent(30, "TB_BaconShop_DragBuy", **{str(R.CONTROLLER): 1, str(R.ZONE): 6,
                                              str(R.CARDTYPE): 5})
     )
@@ -75,6 +77,7 @@ def test_decisions_are_read_from_the_log():
     assert [o["id"] for o in discover["options"]] == ["BG20_100", "BG25_013"]
     first = items[0][0]
     assert first["gold"] == 3 and first["health"] == 30 and first["tier"] == 1
+    assert first["upgrade_cost"] == 5
     assert [c["id"] for c in first["shop"]] == ["BG20_100", "BG25_001"]
     assert items[1][0]["hand"][0]["id"] == "BG25_001" and items[1][0]["gold"] == 0
 
@@ -131,5 +134,25 @@ def test_unknown_cards_are_refused():
 def test_new_cards_are_aliased():
     aliased = replay.card_id("BG37_871")
     assert aliased != "BG37_871"
+    assert replay.card_id("BG36_305") == "HSBG_GrowingOoze"  # a token the card API leaves out
     taverngym.Game.from_snapshot(json.dumps(
         {"turn": 1, "health": 30, "tier": 1, "gold": 3, "hand": [{"id": aliased}]}))
+
+
+def test_snapshot_upgrade_price_decides_whether_upgrading_is_legal():
+    snap = {"turn": 2, "health": 30, "tier": 1, "gold": 4}
+    legal = [taverngym.Game.from_snapshot(json.dumps({**snap, "upgrade_cost": c})).legal_mask(0)
+             for c in (4, 5)]
+    assert [bool(m[R.A_UPGRADE]) for m in legal] == [True, False]
+
+
+def test_extract_varies_the_lobby_the_replay_does_not_give(tmp_path):
+    """The other heroes come from the template game: the same ones in every decision would be
+    a constant input that a trained model stumbles over in real lobbies."""
+    p = tmp_path / "game.xml"
+    p.write_bytes(tiny_replay())
+    d = replay.extract([p], log=lambda *_: None)
+    n_opp, n_board = 7, 7
+    heroes = d["cards"][:, -(n_opp + n_opp * n_board):-(n_opp * n_board)]
+    assert (heroes > 0).all()
+    assert len({tuple(h) for h in heroes}) == len(heroes)

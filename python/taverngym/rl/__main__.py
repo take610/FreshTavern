@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening} ..."""
 
 import argparse
 import dataclasses
@@ -109,7 +109,26 @@ def main(argv=None):
     ac = sub.add_parser("actions", help="actions per turn and share of each action kind in a "
                         "replay extraction (the human reference for moves and freezes)")
     ac.add_argument("data", help="the .npz of taverngym.replay extract")
+    op = sub.add_parser("opening", help="upgrades, buys and Tier in the first turns, for human "
+                        "replays or a policy")
+    op.add_argument("source", help="replay directory, checkpoint path or 'bot'")
+    op.add_argument("--index", default=None, help="replays: CSV with reviewId and mode columns")
+    op.add_argument("--modes", nargs="+", default=["battlegrounds"])
+    op.add_argument("--turns", type=int, default=6)
+    op.add_argument("--episodes", type=int, default=256)
+    op.add_argument("--seed", type=int, default=12345)
+    op.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
+    op.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
+    op.add_argument("--device", default="auto")
+    op.add_argument("--json", action="store_true", help="print JSON instead of a table")
     a = ap.parse_args(argv)
+    if a.cmd == "opening":
+        from taverngym.rl.opening import opening, table
+
+        res = opening(a.source, a.index, a.modes, episodes=a.episodes, turns=a.turns,
+                      seed=a.seed, rules=a.rules, greedy=a.greedy, device=a.device)
+        print(json.dumps(res, indent=2) if a.json else table(res))
+        return 0
     if a.cmd == "actions":
         from taverngym.rl.actions import report
 

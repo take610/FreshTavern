@@ -156,6 +156,15 @@ class _State:
         return sorted(offers, key=lambda e: (self.tag(e, CARDTYPE) != T_MINION,
                                              self.tag(e, ZONE_POSITION)))
 
+    def upgrade_cost(self):
+        """The price on the player's Tavern upgrade button, or None without one (top Tier)."""
+        pid = self.main_player[1]
+        for e, card in self.card.items():
+            if ("TechUp" in card and self.tag(e, ZONE) == Z_PLAY
+                    and self.tag(e, CONTROLLER) == pid):
+                return self.tags[e].get(COST)
+        return None
+
     def snap_card(self, e):
         c = {"id": card_id(self.card[e]), "entity": e}
         if self.tag(e, CARDTYPE) == T_MINION:
@@ -177,6 +186,7 @@ class _State:
             "tier": min(7, 1 + self.tiers_bought),
             "gold": (self.tag(pe, RESOURCES) - self.tag(pe, RESOURCES_USED)
                      + self.tag(pe, TEMP_RESOURCES)),
+            "upgrade_cost": self.upgrade_cost(),
             "frozen": any(self.tag(e, FROZEN) for e in shop),
             "board": [self.snap_card(e) for e in self.board()],
             "hand": [self.snap_card(e) for e in self.hand()],
@@ -353,12 +363,14 @@ def extract(paths, seed=0, config=None, log=print):
     """Observation arrays of every extractable decision in `paths`: dict of `features`
     float32 [n, OBS_FLOATS], `cards` int32 [n, OBS_CARDS], `mask` bool [n, N_ACTIONS],
     `action` int64 [n], `placement` uint8 [n] (the recording player's final place in that
-    game), `game` int32 [n] (index into `paths`), and `stats` (a Counter of outcomes)."""
+    game), `game` int32 [n] (index into `paths`), and `stats` (a Counter of outcomes).
+    `seed` is the first of the template games' seeds, one per decision."""
     import taverngym
 
     cfg = json.dumps(config) if config is not None else None
     out = {k: [] for k in ("features", "cards", "mask", "action", "placement", "game")}
     stats = Counter()
+    n_snaps = 0
     for gi, path in enumerate(paths):
         try:
             items = list(decisions(read_xml(path)))
@@ -388,8 +400,12 @@ def extract(paths, seed=0, config=None, log=print):
             if action is None:
                 stats["skip_" + why] += 1
                 continue
+            n_snaps += 1
             try:
-                g = taverngym.Game.from_snapshot(json.dumps(snap), seed, cfg)
+                # A new template game each time: what the snapshot does not hold (the other
+                # heroes, the lobby's tribes) must not be the same in every decision, or a
+                # model learns to rely on it and misreads real lobbies.
+                g = taverngym.Game.from_snapshot(json.dumps(snap), seed + n_snaps, cfg)
             except ValueError as exc:
                 stats["unknown_card" if "unknown card" in str(exc) else "snapshot_error"] += 1
                 continue

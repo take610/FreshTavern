@@ -96,6 +96,8 @@ pub struct Snapshot {
     pub armor: i32,
     pub tier: u8,
     pub gold: i32,
+    /// The price the upgrade button shows, hero surcharges included (`Game::upgrade_price`);
+    /// without it the template game's first-turn price stays.
     #[serde(default)]
     pub upgrade_cost: Option<i32>,
     /// The Tavern is frozen.
@@ -257,13 +259,19 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
         slots.push(s);
     }
     g.turn = snap.turn.max(1);
+    let surcharge = g.upgrade_price(0) - g.players[0].upgrade_cost;
     let pl = &mut g.players[0];
+    if snap.turn > 1 {
+        // Heroes that skip their first turn (A. F. Kay, Ambassador Faelin) left the template's
+        // turn locked: only End Turn and Freeze would be legal.
+        pl.skipping = false;
+    }
     pl.health = snap.health;
     pl.armor = snap.armor;
     pl.tier = snap.tier.clamp(1, 7);
     pl.gold = snap.gold;
     if let Some(c) = snap.upgrade_cost {
-        pl.upgrade_cost = c;
+        pl.upgrade_cost = c - surcharge;
     }
     pl.board = board;
     pl.hand = hands;
@@ -370,6 +378,68 @@ mod tests {
         assert!(!mask[crate::actions::A_SELL + 1]);
         let o = crate::obs::observe(&g, 0);
         assert_eq!(o.floats.len(), crate::obs::OBS_FLOATS);
+    }
+
+    #[test]
+    fn the_upgrade_price_is_the_one_on_the_button() {
+        let price = |hero: Option<&str>, upgrade_cost| {
+            let snap = Snapshot {
+                turn: 2,
+                hero: hero.map(Into::into),
+                health: 30,
+                tier: 1,
+                gold: 4,
+                upgrade_cost,
+                ..Default::default()
+            };
+            let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+            let up = g.legal_mask(0)[crate::actions::A_UPGRADE];
+            (g.upgrade_price(0), up)
+        };
+        assert_eq!(price(None, Some(4)), (4, true));
+        assert_eq!(price(None, Some(5)), (5, false));
+        // The hero whose power makes upgrades cost (1) more: the button includes it.
+        let hero = db()
+            .iter()
+            .find(|c| {
+                c.kind == CardKind::Hero && {
+                    let snap = Snapshot {
+                        turn: 1,
+                        hero: Some(c.id.clone()),
+                        health: 30,
+                        tier: 1,
+                        gold: 3,
+                        ..Default::default()
+                    };
+                    game_from_snapshot(1, RulesConfig::default(), &snap)
+                        .is_ok_and(|g| g.upgrade_price(0) > g.players[0].upgrade_cost)
+                }
+            })
+            .expect("a hero with the upgrade surcharge");
+        assert_eq!(price(Some(&hero.id), Some(4)), (4, true));
+    }
+
+    #[test]
+    fn heroes_that_skip_their_first_turn_can_act_later() {
+        for hero in ["BG22_HERO_201", "TB_BaconShop_HERO_16"] {
+            let sells = |turn| {
+                let snap = Snapshot {
+                    turn,
+                    hero: Some(hero.into()),
+                    health: 30,
+                    tier: 1,
+                    gold: 6,
+                    board: vec![SnapCard {
+                        id: some_minion().into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                };
+                let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+                g.legal_mask(0)[crate::actions::A_SELL]
+            };
+            assert!(!sells(1) && sells(4), "{hero}");
+        }
     }
 
     #[test]
