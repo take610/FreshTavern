@@ -164,9 +164,11 @@ reads the decision from what happened before the next one: buy, sell, play (with
 the minion landed on), Magnetize, Activate, Refresh, Freeze, upgrade, Hero Power, a warband move,
 or ending the turn; Discover, hero, Hero Power and trinket picks; and the target of a played
 card or Hero Power, as a second decision after the play. `Game.from_snapshot` rebuilds each snapshot in the engine, so the observation
-and mask are exactly what TavernGym produces; the rest of the lobby (other heroes and warbands,
-tribes, the pool) comes from a template game with a new seed for each decision, so that a model
-cannot rely on it. Decisions whose action is not legal in the rebuilt position, or
+and mask are exactly what TavernGym produces. The opponents are the ones of the replay: hero,
+Health, Armor, Tier, place, who fights next and who fought last, and the warband each brought to
+its last combat against the player. The lobby's tribes, which the log does not state, are the five
+the Tavern offered most over the game. The rest (the pool, "this game" effects) comes from a
+template game with a new seed for each decision, so that a model cannot rely on it. Decisions whose action is not legal in the rebuilt position, or
 whose position holds a card the table lacks, are dropped and counted in the extraction report.
 Choose One modes and offers of several picks are not extracted.
 

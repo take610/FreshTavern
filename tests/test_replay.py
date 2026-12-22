@@ -156,3 +156,63 @@ def test_extract_varies_the_lobby_the_replay_does_not_give(tmp_path):
     heroes = d["cards"][:, -(n_opp + n_opp * n_board):-(n_opp * n_board)]
     assert (heroes > 0).all()
     assert len({tuple(h) for h in heroes}) == len(heroes)
+
+
+def fight_replay():
+    """Turn 1, a combat against player 2 (lost, 3 damage), and turn 2."""
+    tags = lambda **kv: {str(getattr(R, k)): v for k, v in kv.items()}
+    hero = lambda eid, card, pid, ctrl, zone, **kv: ent(eid, card, **tags(
+        PLAYER_ID=pid, CONTROLLER=ctrl, ZONE=zone, CARDTYPE=R.T_HERO, HEALTH=30, **kv))
+    opts = '<Options id="1"><Option index="0" type="2" entity="0" error="-1" /></Options>'
+    log = (
+        '<GameEntity id="1"></GameEntity>'
+        f'<Player id="2" playerID="1" isMainPlayer="true"><Tag tag="{R.CONTROLLER}" value="1" />'
+        f'<Tag tag="{R.HERO_ENTITY}" value="10" /><Tag tag="{R.TURN}" value="1" />'
+        f'<Tag tag="{R.NEXT_OPPONENT}" value="2" /></Player>'
+        '<Player id="3" playerID="9" isMainPlayer="false"></Player>'
+        + hero(10, "TB_BaconShop_HERO_01", 1, 1, R.Z_PLAY, LEADERBOARD_PLACE=1)
+        + hero(11, "TB_BaconShop_HERO_02_SKIN_A", 2, 9, R.Z_SETASIDE, LEADERBOARD_PLACE=2,
+               ARMOR=5, TECH_LEVEL=2)
+        + hero(12, "TB_BaconShop_HERO_08", 3, 9, R.Z_SETASIDE, LEADERBOARD_PLACE=8, DAMAGE=31)
+        + opts
+        + change(1, R.BOARD_VISUAL_STATE, 2)
+        + hero(20, "TB_BaconShop_HERO_02_SKIN_A", 2, 9, R.Z_PLAY)
+        + ent(21, "BG25_001", **tags(CONTROLLER=9, ZONE=R.Z_PLAY, CARDTYPE=R.T_MINION,
+                                     ZONE_POSITION=1, ATK=4, HEALTH=6))
+        + change(1, R.COMBAT_SETUP, 0)
+        + change(21, R.ATK, 9)  # during the combat: not what it was brought with
+        + change(10, R.DAMAGE, 3)
+        + change(1, R.BOARD_VISUAL_STATE, 1)
+        + change(21, R.ZONE, 5) + change(20, R.ZONE, 5)
+        + change(2, R.TURN, 2) + change(2, R.NEXT_OPPONENT, 3)
+        + opts
+    )
+    return f"<HSReplay><Game>{log}</Game></HSReplay>".encode()
+
+
+def test_opponents_and_the_last_combat_are_read_from_the_log():
+    before, after = [i[0] for i in list(replay.decisions(fight_replay()))[:-1]]
+    a, b = before["opponents"]
+    assert (a["hero"], a["health"], a["armor"], a["tier"]) == ("TB_BaconShop_HERO_02", 30, 5, 2)
+    assert a["next"] and not a["last"] and a["board"] == [] and a["seen_turn"] == 0
+    assert not b["alive"] and b["placement"] == 8 and a["placement"] == 0
+    assert not before["won_last"] and not before["lost_last"]
+    a, b = after["opponents"]
+    assert a["last"] and not a["next"] and b["next"] and a["seen_turn"] == 1
+    assert [(c["id"], c["atk"], c["hp"]) for c in a["board"]] == [("BG25_001", 4, 6)]
+    assert after["lost_last"] and not after["won_last"]
+
+
+def test_lobby_tribes_are_the_ones_the_tavern_offers():
+    pool = {}
+    for c in json.loads(taverngym.catalog_json()):
+        if c["kind"] == "minion" and c["in_pool"] and len(c["races"]) == 1 and c["tier"] < 7:
+            pool.setdefault(c["races"][0], c["id"])
+    want = ["BEAST", "DEMON", "MURLOC", "PIRATE", "UNDEAD"]
+    offers = [t for t in want for _ in range(3)] + ["DRAGON"]  # one from a rare effect
+    snaps = [{"shop": [{"entity": i, "id": pool[t]}]} for i, t in enumerate(offers)]
+    assert replay.lobby_tribes(snaps * 2) == want
+    g = taverngym.Game(3, json.dumps({"lobby_types": want}))
+    i = taverngym.OBS_FLOATS  # the lobby's tribes are visible in the observation
+    f = np.frombuffer(g.observe(0)[0], dtype="<f4")
+    assert len(f) == i and f[42:53].sum() == 5

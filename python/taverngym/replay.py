@@ -50,11 +50,14 @@ ZONE, CONTROLLER, ZONE_POSITION, CARDTYPE = 49, 50, 263, 202
 ATK, HEALTH, DAMAGE, ARMOR, COST, PREMIUM = 47, 45, 44, 292, 48, 12
 RESOURCES, RESOURCES_USED, TEMP_RESOURCES, TURN, HERO_ENTITY = 26, 25, 295, 20, 27
 FROZEN, LEADERBOARD_PLACE, PLAYER_ID = 260, 1373, 30
+TECH_LEVEL, NEXT_OPPONENT = 1377, 1360
+# On the game entity: 2 during combat (1 in the Tavern), and 1 while the warbands are set up.
+BOARD_VISUAL_STATE, COMBAT_SETUP = 1347, 3533
 KEYWORD_TAGS = {
     "TAUNT": 190, "DIVINE_SHIELD": 194, "WINDFURY": 189, "STEALTH": 191, "POISONOUS": 363,
     "REBORN": 1085, "VENOMOUS": 2853, "MEGA_WINDFURY": 1366, "MAGNETIC": 849,
 }
-Z_PLAY, Z_HAND = 1, 3
+Z_PLAY, Z_HAND, Z_SETASIDE = 1, 3, 6
 T_HERO, T_MINION, T_SPELL, T_HERO_POWER, T_BG_SPELL = 3, 4, 5, 10, 42
 BLOCK_PLAY = "7"
 
@@ -78,6 +81,11 @@ def card_id(client_id):
     return _ALIASES.get(client_id, client_id)
 
 
+def hero_id(client_id):
+    """The table id of a hero, whichever skin the player uses."""
+    return card_id(client_id.split("_SKIN_")[0])
+
+
 _KINDS = None
 
 
@@ -89,6 +97,25 @@ def card_kind(card):
 
         _KINDS = {c["id"]: c["kind"] for c in json.loads(taverngym.catalog_json())}
     return _KINDS.get(card)
+
+
+_POOL_TRIBES = None
+
+
+def lobby_tribes(snapshots, n=5):
+    """The tribes of the lobby, which the client announces but the log does not: the `n` most
+    common ones among the pool minions of one tribe that the Tavern offered over the game
+    (other tribes only get in through rare effects). Fewer when fewer were seen."""
+    global _POOL_TRIBES
+    if _POOL_TRIBES is None:
+        import taverngym
+
+        _POOL_TRIBES = {c["id"]: c["races"][0] for c in json.loads(taverngym.catalog_json())
+                        if c["kind"] == "minion" and c["in_pool"] and len(c["races"]) == 1
+                        and c["races"] != ["ALL"]}
+    offers = {c["entity"]: c["id"] for s in snapshots for c in s["shop"]}
+    count = Counter(_POOL_TRIBES[c] for c in offers.values() if c in _POOL_TRIBES)
+    return sorted(t for t, _ in count.most_common(n))
 
 
 def choice_kind(cards):
@@ -121,6 +148,67 @@ class _State:
         self.card = {}
         self.main_player = None  # (entity id, playerID)
         self.tiers_bought = 0
+        self.game = None  # entity id of the game
+        self.scouted = {}  # playerID -> (turn, warband) of the last combat against it
+        self.last_fight = None  # (playerID, own life, its life) as the last combat began
+        self.last_result = (False, False)  # won, lost
+        self.result_turn = 0
+
+    def life(self, hero):
+        """Health and Armor left."""
+        return self.tag(hero, HEALTH) - self.tag(hero, DAMAGE) + self.tag(hero, ARMOR)
+
+    def leaderboard(self):
+        """The opponents' heroes on the leaderboard: {playerID: entity}. A hero that was
+        replaced leaves the set-aside zone; combat uses copies in play."""
+        me = self.main_player[1]
+        return {d[PLAYER_ID]: e for e, d in self.tags.items()
+                if d.get(CARDTYPE) == T_HERO and d.get(ZONE) == Z_SETASIDE
+                and d.get(PLAYER_ID, me) != me and d.get(LEADERBOARD_PLACE) and e in self.card}
+
+    def combat_starts(self):
+        """The warbands stand on the board: remember what the opponent brought."""
+        pe, me = self.main_player
+        foe = next((d[PLAYER_ID] for d in self.tags.values()
+                    if d.get(CARDTYPE) == T_HERO and d.get(ZONE) == Z_PLAY
+                    and d.get(CONTROLLER) != me and d.get(PLAYER_ID, me) != me), None)
+        if foe is None:
+            return
+        self.scouted[foe] = (self.tag(pe, TURN), [
+            self.snap_card(e) for e in self.shop() if self.tag(e, CARDTYPE) == T_MINION])
+        them = self.leaderboard().get(foe)
+        self.last_fight = (foe, self.life(self.tag(pe, HERO_ENTITY)),
+                           self.life(them) if them else 0)
+
+    def opponents(self):
+        """The seven others in playerID order, as the leaderboard shows them."""
+        pe, _ = self.main_player
+        out = []
+        for pid, e in sorted(self.leaderboard().items()):
+            health = self.tag(e, HEALTH) - self.tag(e, DAMAGE)
+            turn, board = self.scouted.get(pid, (0, []))
+            out.append({
+                "hero": hero_id(self.card[e]), "health": health, "armor": self.tag(e, ARMOR),
+                "tier": max(1, self.tag(e, TECH_LEVEL)), "alive": health > 0,
+                "placement": self.tag(e, LEADERBOARD_PLACE) if health <= 0 else 0,
+                "next": self.tag(pe, NEXT_OPPONENT) == pid,
+                "last": self.last_fight is not None and self.last_fight[0] == pid,
+                "board": board, "seen_turn": turn,
+            })
+        return out
+
+    def combat_result(self):
+        """(won, lost) of the last combat, from who lost Health or Armor in it. Read once, at
+        the first decision after it."""
+        pe, _ = self.main_player
+        turn = self.tag(pe, TURN)
+        if self.last_fight is not None and self.result_turn != turn:
+            foe, mine, theirs = self.last_fight
+            them = self.leaderboard().get(foe)
+            lost = self.life(self.tag(pe, HERO_ENTITY)) < mine
+            self.last_result = (not lost and them is not None and self.life(them) < theirs, lost)
+            self.result_turn = turn
+        return self.last_result
 
     def tag(self, e, t, default=0):
         return self.tags.get(e, {}).get(t, default)
@@ -178,6 +266,7 @@ class _State:
         pe, _ = self.main_player
         hero = self.tag(pe, HERO_ENTITY)
         shop = self.shop()
+        won, lost = self.combat_result()
         return {
             "turn": max(1, self.tag(pe, TURN)),
             "hero": card_id(self.card[hero]) if hero in self.card else None,
@@ -191,6 +280,9 @@ class _State:
             "board": [self.snap_card(e) for e in self.board()],
             "hand": [self.snap_card(e) for e in self.hand()],
             "shop": [self.snap_card(e) for e in shop],
+            "won_last": won,
+            "lost_last": lost,
+            "opponents": self.opponents(),
         }
 
 
@@ -272,8 +364,14 @@ def decisions(xml_bytes):
             continue
         if t in ("GameEntity", "FullEntity", "ShowEntity", "ChangeEntity"):
             st.set_entity(el)
+            if t == "GameEntity":
+                st.game = int(el.get("id"))
         elif t == "TagChange":
-            st.tags.setdefault(int(el.get("entity")), {})[int(el.get("tag"))] = int(el.get("value"))
+            e, k, v = int(el.get("entity")), int(el.get("tag")), int(el.get("value"))
+            st.tags.setdefault(e, {})[k] = v
+            if (e == st.game and k == COMBAT_SETUP and v == 0
+                    and st.tag(e, BOARD_VISUAL_STATE) == 2 and st.main_player is not None):
+                st.combat_starts()
         elif t == "Block" and el.get("type") == BLOCK_PLAY:
             name = st.card.get(int(el.get("entity")), "")
             if "TechUp" in name and st.tag(int(el.get("entity")), CONTROLLER) == st.main_player[1]:
@@ -367,7 +465,6 @@ def extract(paths, seed=0, config=None, log=print):
     `seed` is the first of the template games' seeds, one per decision."""
     import taverngym
 
-    cfg = json.dumps(config) if config is not None else None
     out = {k: [] for k in ("features", "cards", "mask", "action", "placement", "game")}
     stats = Counter()
     n_snaps = 0
@@ -379,6 +476,9 @@ def extract(paths, seed=0, config=None, log=print):
             log(f"{path}: {exc}")
             continue
         placement = items[-1]["placement"]
+        rules = dict(config or {})
+        rules.setdefault("lobby_types", lobby_tribes([i[0] for i in items[:-1] if i[0]]))
+        cfg = json.dumps(rules)
         n0 = len(out["action"])
 
         def add(g, action, why, placement=placement, gi=gi):
@@ -402,9 +502,9 @@ def extract(paths, seed=0, config=None, log=print):
                 continue
             n_snaps += 1
             try:
-                # A new template game each time: what the snapshot does not hold (the other
-                # heroes, the lobby's tribes) must not be the same in every decision, or a
-                # model learns to rely on it and misreads real lobbies.
+                # A new template game each time: what the snapshot does not hold must not be
+                # the same in every decision, or a model learns to rely on it and misreads real
+                # lobbies.
                 g = taverngym.Game.from_snapshot(json.dumps(snap), seed + n_snaps, cfg)
             except ValueError as exc:
                 stats["unknown_card" if "unknown card" in str(exc) else "snapshot_error"] += 1
