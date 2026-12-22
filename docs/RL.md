@@ -164,8 +164,9 @@ reads the decision from what happened before the next one: buy, sell, play (with
 the minion landed on), Magnetize, Activate, Refresh, Freeze, upgrade, Hero Power, a warband move,
 or ending the turn; Discover, hero, Hero Power and trinket picks; and the target of a played
 card or Hero Power, as a second decision after the play. `Game.from_snapshot` rebuilds each snapshot in the engine, so the observation
-and mask are exactly what TavernGym produces; the rest of the lobby (other warbands, the pool)
-comes from a template game. Decisions whose action is not legal in the rebuilt position, or
+and mask are exactly what TavernGym produces; the rest of the lobby (other heroes and warbands,
+tribes, the pool) comes from a template game with a new seed for each decision, so that a model
+cannot rely on it. Decisions whose action is not legal in the rebuilt position, or
 whose position holds a card the table lacks, are dropped and counted in the extraction report.
 Choose One modes and offers of several picks are not extracted.
 
@@ -184,6 +185,7 @@ of replays to them.
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
+| [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 | [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
@@ -225,6 +227,23 @@ of the rollout, and the same keys with `eval_` for the evaluation; `eval` prints
 ```bash
 python -m taverngym.rl actions replays.npz
 ```
+
+## The opening turns
+
+`opening` counts what a player does in the first turns: the share of games with a Tavern
+upgrade, minions and Tavern spells bought, refreshes, sales and the Tier at the end of the turn.
+The human curve is counted on the replay logs themselves, not on the extracted decisions:
+
+```bash
+python -m taverngym.rl opening replays/ --index replays/index.csv   # human games
+python -m taverngym.rl opening runs/bcr/best.pt                     # imitation
+python -m taverngym.rl opening runs/ppo-r/best.pt                   # after PPO
+```
+
+The checkpoints of `bc-replay` do not record rules: pass the `--rules` PPO uses to compare them
+under the same caps. Extractions made before the upgrade price was read from the replay hold no
+turn-2 upgrade at all (4 Gold against a price left at 5); extract the replays again before
+training on them.
 
 ## Patches and checkpoints
 

@@ -301,6 +301,32 @@ def test_action_kinds_and_stats():
     assert ActionStats().summary() == {}
 
 
+def test_opening_stats_count_games_per_turn():
+    from taverngym.rl.opening import OpeningStats, table
+
+    L = dict(taverngym.layout())
+    st = OpeningStats(turns=2)
+    st.add(0, 1, 1, L["A_BUY"])
+    st.add(0, 1, 1, None)
+    st.add(0, 2, 1, L["A_UPGRADE"])
+    st.add(1, 2, 1, L["A_BUY"], minion=False)
+    st.add(1, 2, 1, L["A_BUY"] + 1)
+    st.add(1, 3, 1, L["A_BUY"])  # past the last turn
+    s = st.summary()
+    assert s[1]["games"] == 1 and s[1]["minions_bought"] == 1 and s[1]["tier"] == 1
+    assert s[2]["upgrade_rate"] == 0.5 and s[2]["tier"] == 1.5
+    assert s[2]["two_buys_rate"] == 0.5 and s[2]["two_minions_rate"] == 0
+    assert len(table(s).splitlines()) == 3
+
+
+def test_opening_of_the_scripted_bot():
+    from taverngym.rl.opening import policy_opening
+
+    s = policy_opening("bot", episodes=8, turns=3)
+    assert set(s) == {1, 2, 3} and all(r["games"] == 8 for r in s.values())
+    assert s[1]["upgrade_rate"] == 0 and s[3]["upgrade_rate"] == 1
+
+
 def test_training_rules_fill_in_what_rules_do_not_set():
     from taverngym.rl.actions import training_rules
 
