@@ -261,6 +261,11 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
     g.turn = snap.turn.max(1);
     let surcharge = g.upgrade_price(0) - g.players[0].upgrade_cost;
     let pl = &mut g.players[0];
+    if snap.turn > 1 {
+        // Heroes that skip their first turn (A. F. Kay, Ambassador Faelin) left the template's
+        // turn locked: only End Turn and Freeze would be legal.
+        pl.skipping = false;
+    }
     pl.health = snap.health;
     pl.armor = snap.armor;
     pl.tier = snap.tier.clamp(1, 7);
@@ -412,6 +417,29 @@ mod tests {
             })
             .expect("a hero with the upgrade surcharge");
         assert_eq!(price(Some(&hero.id), Some(4)), (4, true));
+    }
+
+    #[test]
+    fn heroes_that_skip_their_first_turn_can_act_later() {
+        for hero in ["BG22_HERO_201", "TB_BaconShop_HERO_16"] {
+            let sells = |turn| {
+                let snap = Snapshot {
+                    turn,
+                    hero: Some(hero.into()),
+                    health: 30,
+                    tier: 1,
+                    gold: 6,
+                    board: vec![SnapCard {
+                        id: some_minion().into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                };
+                let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+                g.legal_mask(0)[crate::actions::A_SELL]
+            };
+            assert!(!sells(1) && sells(4), "{hero}");
+        }
     }
 
     #[test]

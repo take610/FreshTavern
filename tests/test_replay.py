@@ -134,6 +134,7 @@ def test_unknown_cards_are_refused():
 def test_new_cards_are_aliased():
     aliased = replay.card_id("BG37_871")
     assert aliased != "BG37_871"
+    assert replay.card_id("BG36_305") == "HSBG_GrowingOoze"  # a token the card API leaves out
     taverngym.Game.from_snapshot(json.dumps(
         {"turn": 1, "health": 30, "tier": 1, "gold": 3, "hand": [{"id": aliased}]}))
 
