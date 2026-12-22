@@ -12,8 +12,10 @@
 //! target choice offers can be matched with the replay's target.
 //!
 //! What a replay does not show comes from a template game (seeded bots played up to the first
-//! recruit turn): the other lobbies' warbands, the pool, "this game" effects. The rebuilt game
+//! recruit turn): the pool, "this game" effects, and the opponents when the snapshot has none. The rebuilt game
 //! is for observing, not for playing on: its pool is not conserved.
+
+use std::sync::Arc;
 
 use serde::Deserialize;
 
@@ -21,7 +23,7 @@ use crate::bot;
 use crate::cards::{CardId, CardKind, db};
 use crate::config::RulesConfig;
 use crate::engine::{Game, Phase};
-use crate::state::{HandCard, Item, Minion, Pending, ShopSlot};
+use crate::state::{HandCard, Item, Minion, Pending, Scouted, ShopSlot};
 
 /// The engine id for a snapshot card: its replay entity id moved past [`ENTITY_OFFSET`], or a
 /// fresh id.
@@ -67,7 +69,7 @@ pub struct SnapPending {
     pub source: Option<String>,
 }
 
-/// What an opponent's portrait shows.
+/// What the leaderboard shows of an opponent, and the warband last fought.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct SnapOpponent {
     #[serde(default)]
@@ -79,6 +81,21 @@ pub struct SnapOpponent {
     pub tier: Option<u8>,
     #[serde(default = "yes")]
     pub alive: bool,
+    /// Final place of an eliminated opponent (0 while alive).
+    #[serde(default)]
+    pub placement: u8,
+    /// The player's opponent in the next combat. When it is eliminated, its ghost fights.
+    #[serde(default)]
+    pub next: bool,
+    /// The player's opponent in the last combat.
+    #[serde(default)]
+    pub last: bool,
+    /// The warband it took into the last combat against the player, and the turn of that
+    /// combat (0 = they have not met).
+    #[serde(default)]
+    pub board: Vec<SnapCard>,
+    #[serde(default)]
+    pub seen_turn: u32,
 }
 
 fn yes() -> bool {
@@ -112,7 +129,12 @@ pub struct Snapshot {
     /// Tavern offers: minions left to right, then spells.
     #[serde(default)]
     pub shop: Vec<SnapCard>,
-    /// Up to seven opponents, in any fixed order.
+    /// The player won / lost the last combat (neither: a tie, or no combat yet).
+    #[serde(default)]
+    pub won_last: bool,
+    #[serde(default)]
+    pub lost_last: bool,
+    /// Up to seven opponents, in any fixed order. Empty: the template game's.
     #[serde(default)]
     pub opponents: Vec<SnapOpponent>,
     /// A choice to make now.
@@ -310,8 +332,26 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
         };
         g.players[0].pending.push(pending);
     }
+    g.players[0].stats.won_last = snap.won_last;
+    g.players[0].stats.lost_last = snap.lost_last;
+    if !snap.opponents.is_empty() {
+        let n = g.players.len();
+        let pl = &mut g.players[0];
+        pl.next_opponent = None;
+        pl.last_opponent = None;
+        pl.next_is_ghost = false;
+        pl.scouted.clear();
+        pl.scouted.resize_with(n, Scouted::default);
+    }
     for (i, o) in snap.opponents.iter().enumerate().take(g.players.len() - 1) {
-        let op = &mut g.players[i + 1];
+        let seat = i + 1;
+        // A card the table lacks (a summoned token) is left out of the remembered warband.
+        let board: Vec<Minion> = o
+            .board
+            .iter()
+            .filter_map(|c| minion(&mut g, c).ok())
+            .collect();
+        let op = &mut g.players[seat];
         op.health = o.health;
         op.armor = o.armor;
         if let Some(t) = o.tier {
@@ -321,6 +361,21 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
             op.hero = Some(h);
         }
         op.alive = o.alive;
+        op.placement = if o.alive { 0 } else { o.placement };
+        let pl = &mut g.players[0];
+        if o.next {
+            pl.next_opponent = o.alive.then_some(seat);
+            pl.next_is_ghost = !o.alive;
+        }
+        if o.last && o.alive {
+            pl.last_opponent = Some(seat);
+        }
+        if o.seen_turn > 0 {
+            pl.scouted[seat] = Scouted {
+                board: Arc::new(board),
+                turn: o.seen_turn,
+            };
+        }
     }
     Ok(g)
 }
@@ -440,6 +495,51 @@ mod tests {
             };
             assert!(!sells(1) && sells(4), "{hero}");
         }
+    }
+
+    #[test]
+    fn opponents_are_shown_as_the_player_knows_them() {
+        let id = some_minion().to_string();
+        let fought = SnapOpponent {
+            health: 12,
+            armor: 0,
+            tier: Some(4),
+            alive: true,
+            last: true,
+            board: vec![SnapCard {
+                id,
+                atk: Some(8),
+                hp: Some(6),
+                ..Default::default()
+            }],
+            seen_turn: 5,
+            ..Default::default()
+        };
+        let dead = SnapOpponent {
+            health: -3,
+            alive: false,
+            placement: 8,
+            next: true,
+            ..Default::default()
+        };
+        let snap = Snapshot {
+            turn: 6,
+            health: 20,
+            tier: 3,
+            gold: 8,
+            won_last: true,
+            opponents: vec![fought, dead],
+            ..Default::default()
+        };
+        let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+        let (board, turn) = g.known_board(0, 1);
+        assert_eq!((board.len(), board[0].atk, turn), (1, 8, 5));
+        assert!(g.known_board(0, 2).0.is_empty());
+        let (me, a, b) = (&g.players[0], &g.players[1], &g.players[2]);
+        assert_eq!((a.health, a.tier, a.placement), (12, 4, 0));
+        assert_eq!((b.alive, b.placement), (false, 8));
+        assert_eq!((me.last_opponent, me.next_opponent), (Some(1), None));
+        assert!(me.next_is_ghost && me.stats.won_last && !me.stats.lost_last);
     }
 
     #[test]
