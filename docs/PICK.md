@@ -38,6 +38,14 @@ reference). tavern-workbench loads that file to show pick probabilities in its T
   `NEGATIVE_SOURCES` (`taverngym/pick/metric.py`): `lobby_tier` draws pool cards of the
   lobby's types within one Tier of the positive, by frequency^0.75.
 
+`--negatives` also takes `in_batch` (the other pairs of the batch are the negatives, as in the
+Multiple Negatives Ranking Loss) and combinations joined with `+` (`in_batch+lobby_tier`).
+
+`python -m taverngym.pick stability --data runs/replays.npz --out runs/pick/stability` splits
+the games in two halves, pretrains on each and reports how many of each card's five nearest
+cards come back (overlap@5), by how often the card was bought, for every negative source and
+for the `attr_id` and `id`-only encoders.
+
 To compare another source (for example opponents' warbands as positives, or cards left in the
 Tavern as weak negatives), add a function to one of these dictionaries and pass its name with
 `--positives` / `--negatives`.

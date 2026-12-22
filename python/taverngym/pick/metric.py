@@ -7,8 +7,9 @@ probability ~ frequency^0.75 (frequency in the positive pairs, plus one). Drawin
 same lobby and Tier band keeps the embedding from learning only "same type, same Tier", which
 the attributes already say.
 
-Negative samplers are named (`NEGATIVE_SOURCES`) so that others (such as cards left in the
-Tavern) can be added and compared later.
+Negative sources are named (`NEGATIVE_SOURCES`) so that others (such as cards left in the
+Tavern) can be added and compared later; `in_batch` uses the other pairs of the batch, as the
+Multiple Negatives Ranking Loss does.
 """
 
 import numpy as np
@@ -40,16 +41,34 @@ class LobbyTierNegatives:
         return self.cand[torch.multinomial(w, k, replacement=True)]
 
 
-NEGATIVE_SOURCES = {"lobby_tier": LobbyTierNegatives}
+# Negative sources. A sampler class draws K negatives per pair; `in_batch` (None) uses the
+# other pairs' positives of the same batch, as the Multiple Negatives Ranking Loss does. Join
+# names with "+" to use several ("in_batch+lobby_tier": in-batch plus hard negatives).
+NEGATIVE_SOURCES = {"lobby_tier": LobbyTierNegatives, "in_batch": None}
 
 
-def info_nce(encoder, a, b, neg, tau=0.1):
+def parse_negatives(spec):
+    parts = spec.split("+")
+    bad = [p for p in parts if p not in NEGATIVE_SOURCES]
+    if bad or not parts:
+        raise ValueError(f"unknown negatives {bad} (known: {', '.join(NEGATIVE_SOURCES)})")
+    return parts
+
+
+def info_nce(encoder, a, b, neg=None, tau=0.1, in_batch=False):
+    """InfoNCE: e(a) against e(b) and the negatives. `neg` [B, K]: sampled negatives;
+    `in_batch`: every other pair's b in the batch is a negative too, except the same card as
+    this pair's a or b (a false negative)."""
     za = F.normalize(encoder(a), dim=-1)
     zb = F.normalize(encoder(b), dim=-1)
-    zn = F.normalize(encoder(neg), dim=-1)
-    pos = (za * zb).sum(-1, keepdim=True)
-    negs = torch.einsum("bd,bkd->bk", za, zn)
-    logits = torch.cat([pos, negs], dim=1) / tau
+    parts = [(za * zb).sum(-1, keepdim=True)]
+    if neg is not None:
+        zn = F.normalize(encoder(neg), dim=-1)
+        parts.append(torch.einsum("bd,bkd->bk", za, zn))
+    if in_batch:
+        same = (b.unsqueeze(0) == b.unsqueeze(1)) | (b.unsqueeze(0) == a.unsqueeze(1))
+        parts.append((za @ zb.T).masked_fill(same, float("-inf")))
+    logits = torch.cat(parts, dim=1) / tau
     return F.cross_entropy(logits, torch.zeros(len(a), dtype=torch.long, device=a.device))
 
 
@@ -59,7 +78,10 @@ def pretrain(encoder, table, pairs, negatives="lobby_tier", steps=2000, batch=51
     a, b, lobby = (torch.as_tensor(x, dtype=torch.long) for x in pairs)
     if len(a) == 0:
         raise ValueError("no positive pairs")
-    sampler = NEGATIVE_SOURCES[negatives](table, pairs[0], pairs[1])
+    names = parse_negatives(negatives)
+    samplers = [NEGATIVE_SOURCES[n](table, pairs[0], pairs[1]) for n in names
+                if NEGATIVE_SOURCES[n] is not None]
+    in_batch = "in_batch" in names
     g = torch.Generator().manual_seed(seed)
     torch.manual_seed(seed)
     opt = torch.optim.Adam(encoder.parameters(), lr=lr)
@@ -67,8 +89,9 @@ def pretrain(encoder, table, pairs, negatives="lobby_tier", steps=2000, batch=51
     encoder.train()
     for step in range(steps):
         i = torch.randint(len(a), (batch,), generator=g)
-        neg = sampler(a[i], b[i], lobby[i], k)
-        loss = info_nce(encoder, a[i], b[i], neg, tau)
+        negs = [smp(a[i], b[i], lobby[i], k) for smp in samplers]
+        neg = torch.cat(negs, dim=1) if negs else None
+        loss = info_nce(encoder, a[i], b[i], neg, tau, in_batch)
         loss = loss + residual_l2 * encoder.residual_penalty(torch.cat([a[i], b[i]]))
         opt.zero_grad()
         loss.backward()

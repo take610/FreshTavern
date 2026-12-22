@@ -1,4 +1,4 @@
-"""python -m taverngym.pick {experiment,pretrain,export} ..."""
+"""python -m taverngym.pick {experiment,pretrain,export,neighbours,stability} ..."""
 
 import argparse
 import json
@@ -59,7 +59,23 @@ def main(argv=None):
     nb.add_argument("--csv", help="also write CSV here")
     nb.add_argument("--data", help="replay extract: show how often each card was bought")
 
+    sb = sub.add_parser("stability", help="nearest-card overlap between two halves of the games")
+    sb.add_argument("--data", required=True)
+    sb.add_argument("--out", required=True)
+    sb.add_argument("--negatives", type=_tuple(str),
+                    default=("lobby_tier", "in_batch", "in_batch+lobby_tier"))
+    sb.add_argument("--encoders", type=_tuple(str), default=("attr_id", "id"))
+    sb.add_argument("--seeds", type=_tuple(int), default=(0, 1, 2))
+    sb.add_argument("--steps", type=int, default=d.pretrain_steps)
+    sb.add_argument("--torch-threads", type=int, default=d.torch_threads)
+
     a = ap.parse_args(argv)
+    if a.cmd == "stability":
+        from taverngym.pick.stability import main as stability
+
+        stability(a.data, a.out, negatives=a.negatives, encoders=a.encoders, seeds=a.seeds,
+                  steps=a.steps, threads=a.torch_threads)
+        return
     if a.cmd == "neighbours":
         from taverngym.pick.neighbours import write_neighbours
 

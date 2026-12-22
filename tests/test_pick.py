@@ -138,3 +138,35 @@ def test_exported_json_scores_like_the_model(table, tmp_path):
         shop = [table.ids[x] if x > 0 else None for x in buys.shop[r]]
         got = score(doc, shop, ids(buys.board[r]), ids(buys.hand[r]), buys.glob[r])
         assert np.allclose(got, want, atol=1e-4)
+
+
+@pytest.mark.parametrize("negatives", ["in_batch", "in_batch+lobby_tier"])
+def test_in_batch_negatives_train(table, negatives):
+    d = synthetic(table)
+    buys = D.extract_buys(d, table)
+    pairs = D.positive_pairs(d, table, buys, ("board",))
+    enc = CardEncoder(table, 8, 16)
+    losses = pretrain(enc, table, pairs, negatives, steps=150, batch=64, k=8)
+    assert np.isfinite(losses).all() and np.mean(losses[-20:]) < np.mean(losses[:20])
+
+
+def test_in_batch_skips_the_same_card(table):
+    from taverngym.pick.metric import info_nce
+
+    enc = CardEncoder(table, 8, 16)
+    pool = np.flatnonzero(table.pool)
+    a = torch.as_tensor(pool[[0, 1]])
+    b = torch.as_tensor(pool[[2, 2]])  # both pairs have the same positive: no negatives left
+    loss = info_nce(enc, a, b, None, in_batch=True)
+    assert loss.item() == pytest.approx(0.0, abs=1e-6)
+    with pytest.raises(ValueError):
+        pretrain(enc, table, (a.numpy(), b.numpy(), np.zeros(2, int)), "nope", steps=1)
+
+
+def test_stability_summary():
+    from taverngym.pick.stability import summarize
+
+    rows = [{"negatives": "in_batch", "encoder": "id", "seed": 0, "card": c, "bought": c,
+             "overlap": 0.2 * (c % 6), "same_type": 0.5} for c in range(1, 40)]
+    md = summarize(rows)
+    assert "| in_batch | id |" in md and "bought 100+" in md
