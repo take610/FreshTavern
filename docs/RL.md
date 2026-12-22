@@ -158,6 +158,20 @@ python -m taverngym.rl eval runs/bcr/best.pt --episodes 500
 python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-warmup 20
 ```
 
+PPO soon unlearns what imitation taught and early rewards do not show, such as the Tavern
+upgrades of the first turns. `--bc-kl` keeps it near the policy it started from: the loss gains
+`--bc-kl` x KL(reference || policy), where the frozen reference is `--bc-ref` (default `--init`).
+
+| Option | Default | Effect |
+|---|---|---|
+| `--bc-kl` | `0` | Weight of the term; `0` turns it off. |
+| `--bc-kl-turns` | `0` | Apply it to turns 1 to N only, and leave the later game to PPO; `0` is the whole game. |
+| `--bc-kl-decay` | `0` | Bring the weight linearly to 0 at iteration N; `0` keeps it constant. |
+| `--bc-ref` | `--init` | The reference checkpoint. Give it (or `--init`) again with `--resume`. |
+
+The log carries `bc_kl` (the divergence of the policy that played the batch, over the turns the
+term applies to) and `bc_kl_coef`.
+
 [replay.py](../python/taverngym/replay.py) follows the entity tags of the log, takes a snapshot
 of the recording player at each `<Options>` (hero, Health, Tier, Gold, warband, hand, Tavern) and
 reads the decision from what happened before the next one: buy, sell, play (with the position

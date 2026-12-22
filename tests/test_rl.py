@@ -418,3 +418,72 @@ def test_actions_report_of_a_replay_extraction(tmp_path):
                                                    L["A_END"]]))
     r = report(tmp_path / "d.npz")
     assert r["decisions"] == 4 and r["moves_per_turn"] == 0.5
+
+
+def _collected(model, games=4, steps=48):
+    return RolloutCollector(BatchEnv(games, seed=3), model, gamma=1.0, lam=1.0).collect(steps)
+
+
+def test_ppo_kl_term_holds_the_policy_near_the_reference():
+    torch.manual_seed(0)
+    ref = ActorCritic.for_env(**SMALL)
+    batch = _collected(ref)
+    n = len(batch["action"])
+    batch["advantage"] = np.random.default_rng(0).normal(size=n).astype(np.float32)
+
+    def drift(coef):
+        torch.manual_seed(1)
+        model = ActorCritic.for_env(**SMALL)
+        model.load_state_dict(ref.state_dict())
+        opt = torch.optim.Adam(model.parameters(), lr=3e-3)
+        cfg = ppo.PPOConfig(epochs=4, minibatch=64, target_kl=None, bc_kl=coef)
+        first = ppo.ppo_update(model, opt, batch, cfg, ref=ref, bc_coef=coef)
+        again = ppo.ppo_update(model, opt, batch, cfg, ref=ref, bc_coef=coef)
+        assert first["bc_kl"] == pytest.approx(0, abs=1e-6)  # measured before the update
+        assert first["bc_kl_coef"] == coef
+        return again["bc_kl"]
+
+    free, held = drift(0.0), drift(5.0)
+    assert 0 < held < free / 2
+
+
+def test_kl_from_reference_ignores_illegal_actions():
+    mask = torch.tensor([[True, True, False]])
+    low = torch.finfo(torch.float32).min
+    p = torch.log_softmax(torch.tensor([[0.0, 0.0, low]]), -1)
+    q = torch.log_softmax(torch.tensor([[np.log(3.0), 0.0, low]], dtype=torch.float32), -1)
+    want = 0.5 * np.log(0.5 / 0.75) + 0.5 * np.log(0.5 / 0.25)
+    assert ppo.kl_from_reference(p, q, mask).item() == pytest.approx(want, abs=1e-6)
+    assert ppo.kl_from_reference(p, p, mask).item() == 0
+
+
+def test_ppo_kl_term_can_be_kept_to_the_first_turns():
+    torch.manual_seed(0)
+    ref, model = ActorCritic.for_env(**SMALL), ActorCritic.for_env(**SMALL)
+    with torch.no_grad():
+        model.pi.bias[0] += 3.0  # another policy than the reference
+    batch = _collected(ref, steps=128)
+    turn = np.rint(batch["features"][:, 0] * 20)
+    assert turn.min() <= 1 < turn.max()
+    t = {k: torch.as_tensor(v) for k, v in batch.items()}
+    t["cards"] = t["cards"].long()
+    div = ppo.kl_from_reference(ppo.policy_logp(ref, t), ppo.policy_logp(model, t), t["mask"])
+    opt = torch.optim.Adam(model.parameters(), lr=0.0)
+    for turns, keep in ((1, turn <= 1), (0, turn >= 0)):
+        cfg = ppo.PPOConfig(epochs=1, bc_kl=1.0, bc_kl_turns=turns)
+        out = ppo.ppo_update(model, opt, batch, cfg, ref=ref, bc_coef=1.0)
+        assert out["bc_kl"] == pytest.approx(div[torch.as_tensor(keep)].mean().item(), rel=1e-4)
+
+
+def test_ppo_run_with_the_kl_term_decays_and_resumes(tmp_path):
+    save_checkpoint(tmp_path / "ref.pt", ActorCritic.for_env(**SMALL))
+    common = dict(run=str(tmp_path / "ppo"), games=4, steps=16, minibatch=32, env_threads=1,
+                  torch_threads=1, critic_warmup=1, bc_kl=0.5, bc_kl_decay=4, device="cpu")
+    with pytest.raises(ValueError, match="--bc-ref or --init"):
+        ppo.train(ppo.PPOConfig(iters=1, **common))
+    ppo.train(ppo.PPOConfig(iters=2, init=str(tmp_path / "ref.pt"), **common))
+    ppo.train(ppo.PPOConfig(iters=5, resume="auto", bc_ref=str(tmp_path / "ref.pt"), **common))
+    recs = [json.loads(x) for x in (tmp_path / "ppo" / "log.jsonl").read_text().splitlines()]
+    assert [r["bc_kl_coef"] for r in recs] == [0.0, 0.375, 0.25, 0.125, 0.0]
+    assert all(np.isfinite(r["bc_kl"]) for r in recs)
+    assert recs[0]["bc_kl"] == pytest.approx(0, abs=1e-6) and recs[-1]["bc_kl"] > 0
