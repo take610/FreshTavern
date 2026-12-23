@@ -20,6 +20,14 @@ N iterations, logs the result and keeps the best checkpoint as `best.pt`. `lates
 rewritten at every save, and `--resume auto` continues from it (or starts fresh when the run
 has none), with the settings given on the command line.
 
+`--bc-kl COEF` keeps the policy near the one it started from (kickstarting): the loss gains
+COEF x KL(reference || policy), averaged over the decisions, where the reference is `--bc-ref`
+(default: `--init`), frozen. Without it PPO soon unlearns what imitation taught and early
+rewards do not show, such as the Tavern upgrades of the first turns. `--bc-kl-turns N` applies
+it to turns 1 to N only (0: the whole game), and `--bc-kl-decay N` brings COEF linearly to 0
+at iteration N (0: constant). The log carries `bc_kl`, the mean divergence before the update
+over the decisions it applies to, and `bc_kl_coef`.
+
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
 per turn; 0 keeps the game's 10) and `--step-penalty` (reward per action other than End Turn
@@ -35,6 +43,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.distributions import Categorical
 
 from taverngym.rl.actions import (
     DEFAULT_FREEZE_PRESSES,
@@ -80,6 +89,10 @@ class PPOConfig:
     target_kl: float | None = 0.03
     critic_warmup: int = 0
     init: str | None = None
+    bc_kl: float = 0.0
+    bc_kl_turns: int = 0
+    bc_kl_decay: int = 0
+    bc_ref: str | None = None
     resume: str | None = None
     hidden: int = 512
     card_dim: int = 32
@@ -94,8 +107,24 @@ class PPOConfig:
     device: str = "auto"
 
 
-def ppo_update(model, opt, batch, cfg, critic_only=False):
-    """Clipped PPO epochs over `batch`; returns mean statistics."""
+@torch.no_grad()
+def policy_logp(model, t, chunk=8192):
+    """The log-probabilities [N, n_actions] of a policy on the batch `t`."""
+    return torch.cat([
+        torch.log_softmax(model(f, c, m)[0], -1)
+        for f, c, m in zip(*(t[k].split(chunk) for k in ("features", "cards", "mask")))])
+
+
+def kl_from_reference(ref_logp, logp, mask):
+    """KL(reference || policy) of each decision, over its legal actions. In this direction an
+    action the reference takes cannot be dropped cheaply."""
+    diff = (ref_logp - logp).masked_fill(~mask, 0.0)
+    return (ref_logp.exp() * diff).sum(-1)
+
+
+def ppo_update(model, opt, batch, cfg, critic_only=False, ref=None, bc_coef=0.0):
+    """Clipped PPO epochs over `batch`; returns mean statistics. With a reference policy `ref`,
+    `bc_coef` x KL(ref || policy) is added to the loss (see the module's text)."""
     model.train()
     dev = next(model.parameters()).device
     t = {k: torch.as_tensor(v, device=dev) for k, v in batch.items()}
@@ -104,6 +133,17 @@ def ppo_update(model, opt, batch, cfg, critic_only=False):
     adv = t["advantage"]
     adv = (adv - adv.mean()) / (adv.std() + 1e-8)
     log = {"pi_loss": [], "v_loss": [], "entropy": [], "kl": [], "clipfrac": []}
+    out = {}
+    if ref is not None:
+        ref_logp = policy_logp(ref, t)
+        near = torch.ones(n, device=dev)
+        if cfg.bc_kl_turns:
+            # The first feature is turn / 20 (crates/taverngym/src/obs.rs).
+            near = (torch.round(t["features"][:, 0] * 20) <= cfg.bc_kl_turns).float()
+        # Before the update, so that it is measured on the policy that played the batch.
+        div = kl_from_reference(ref_logp, policy_logp(model, t), t["mask"])
+        out["bc_kl"] = ((div * near).sum() / near.sum().clamp(min=1)).item()
+        out["bc_kl_coef"] = 0.0 if critic_only else bc_coef
     stop = False
     for _ in range(cfg.epochs):
         perm = torch.randperm(n, device=dev)
@@ -117,8 +157,9 @@ def ppo_update(model, opt, batch, cfg, critic_only=False):
                 v = model.v(h).squeeze(-1)
                 logp, ent = t["logp"][idx], torch.zeros(())
             else:
-                logp, ent, v = model.evaluate(t["features"][idx], t["cards"][idx],
-                                              t["mask"][idx], t["action"][idx])
+                logits, v = model(t["features"][idx], t["cards"][idx], t["mask"][idx])
+                dist = Categorical(logits=logits)
+                logp, ent = dist.log_prob(t["action"][idx]), dist.entropy()
             ratio = torch.exp(logp - t["logp"][idx])
             a = adv[idx]
             pi_loss = -torch.min(ratio * a,
@@ -129,6 +170,11 @@ def ppo_update(model, opt, batch, cfg, critic_only=False):
                 loss = cfg.vf_coef * v_loss
             else:
                 loss = pi_loss + cfg.vf_coef * v_loss - cfg.ent_coef * ent_m
+                if ref is not None and bc_coef:
+                    div = kl_from_reference(ref_logp[idx], dist.logits, t["mask"][idx])
+                    # Over the whole minibatch, so that a decision weighs the same whatever the
+                    # share of the opening turns in it.
+                    loss = loss + bc_coef * (div * near[idx]).mean()
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
@@ -146,7 +192,7 @@ def ppo_update(model, opt, batch, cfg, critic_only=False):
                 break
         if stop:
             break
-    out = {k: float(np.mean(v)) for k, v in log.items()}
+    out.update({k: float(np.mean(v)) for k, v in log.items()})
     ret, val = batch["ret"], batch["value"]
     out["explained_var"] = float(1 - np.var(ret - val) / (np.var(ret) + 1e-8))
     return out
@@ -184,6 +230,14 @@ def train(cfg: PPOConfig):
     else:
         model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
     model.to(dev)
+    ref = None
+    if cfg.bc_kl:
+        # Read again on a resume, which starts from the run's own checkpoint and not --init.
+        path = cfg.bc_ref or cfg.init
+        if not path:
+            raise ValueError("--bc-kl needs the policy to stay near: --bc-ref or --init")
+        ref = load_checkpoint(path)[0].to(dev).eval().requires_grad_(False)
+        print(f"kept near {path} (bc_kl {cfg.bc_kl})", flush=True)
     print(f"device {device_info(dev)}; {sum(p.numel() for p in model.parameters())} "
           f"parameters", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
@@ -192,6 +246,9 @@ def train(cfg: PPOConfig):
 
     def lr_at(it):
         return cfg.lr * (1 - it / cfg.iters) if cfg.anneal_lr else cfg.lr
+
+    def bc_coef_at(it):
+        return cfg.bc_kl * max(0.0, 1 - it / cfg.bc_kl_decay) if cfg.bc_kl_decay else cfg.bc_kl
 
     def save(path, it):
         save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg),
@@ -213,7 +270,8 @@ def train(cfg: PPOConfig):
                 continue
             warm = it < cfg.critic_warmup  # counted from the run's start, not a resume
             t_upd = time.time()
-            upd = ppo_update(model, opt, batch, cfg, critic_only=warm)
+            upd = ppo_update(model, opt, batch, cfg, critic_only=warm, ref=ref,
+                             bc_coef=bc_coef_at(it))
             t_upd = time.time() - t_upd
             rec = {"iter": it + 1, "transitions": int(batch["action"].shape[0]),
                    "env_steps": collector.env_steps * env.n_slots, "rollout_s": round(t_roll, 2),
