@@ -202,6 +202,7 @@ of replays to them.
 | [bc_replay.py](../python/taverngym/rl/bc_replay.py) | Behaviour cloning on replay decisions, validated on held-out games. |
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
+| [opponents.py](../python/taverngym/rl/opponents.py) | Human games and past checkpoints as opponents, and the schedule of their share. |
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
@@ -263,6 +264,41 @@ The checkpoints of `bc-replay` do not record rules: pass the `--rules` PPO uses 
 under the same caps. Extractions made before the upgrade price was read from the replay hold no
 turn-2 upgrade at all (4 Gold against a price left at 5); extract the replays again before
 training on them. Those made before the "this game" bonuses were read show them as 0.
+
+## Stronger opponents
+
+Seven scripted bots stop teaching anything once a policy beats them. Two kinds of opponents can
+take their seats ([opponents.py](../python/taverngym/rl/opponents.py)): the warbands of human
+games, and past checkpoints.
+
+```bash
+# The warband, Tier and "this game" bonuses the recording player ended each turn with,
+# one replay in five held out for evaluation
+python -m taverngym.replay boards replays/ boards.json --index replays/index.csv
+
+# Mean placement when every opponent fields a held-out human game, or three in ten do
+python -m taverngym.rl eval runs/ppo1/best.pt --boards boards.json
+python -m taverngym.rl eval runs/ppo1/best.pt --boards boards.json --boards-share 0.3
+
+# PPO against bots, human games and two seats of past checkpoints
+python -m taverngym.rl ppo --run runs/ppo2 --init runs/ppo1/best.pt --critic-warmup 20 \
+    --boards boards.json --boards-share 0.2 --past-policies runs/ppo0/best.pt runs/ppo1/best.pt
+```
+
+A seat that plays a human game ([recorded.rs](../crates/taverngym/src/recorded.rs)) takes the
+recorded warband every turn and fights with it; its Health follows from its fights here. It does
+not react, buys nothing from the shared pool, and keeps its last warband after the human's own
+last turn, so placements against it compare policies but are not a rank among humans.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--boards` | none | The file of human games. Training draws from its `train` list; `--eval-every` also plays the `eval` list (`eval_boards_mean_placement`...) and picks `best.pt` on it. |
+| `--boards-share` | `0` | The share of the bots' seats that field human games at the start (`boards_level` in the log). The weakest games are drawn first: the weakest quarter of the list at 0, all of it at 1. |
+| `--boards-target` | `4.5` | Raise the share by 0.02 when the learner's mean placement over at least 200 games is better than this by more than 0.1, lower it when worse. `0` keeps it fixed. |
+| `--past-policies` | none | Frozen checkpoints; each seat draws one per game. |
+| `--past-seats` | `2` | The seats they play. |
+
+A run resumed with `--resume` goes on from the share it had reached.
 
 ## Patches and checkpoints
 

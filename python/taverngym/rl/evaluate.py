@@ -3,11 +3,17 @@
     python -m taverngym.rl eval runs/ppo1/final.pt --episodes 1000
     python -m taverngym.rl eval bot --episodes 1000      # the scripted bot itself
     python -m taverngym.rl eval random --episodes 200    # uniform over legal actions
+    python -m taverngym.rl eval runs/ppo1/final.pt --boards boards.json  # human warbands
 
 The policy plays seat 0 of every game against seven scripted bots; the seeds are fixed by
 `--seed`, so two checkpoints are compared on the same lobbies. Lower mean placement is
 better: 4.5 is the scripted bot's level by symmetry. The result also counts the policy's
 actions by kind (`moves_per_turn`, `freezes_per_turn`, `act_<kind>`: `taverngym.rl.actions`).
+
+With `--boards` (a file of `python -m taverngym.replay boards`) the other seats field the
+warbands of its held-out human games instead (`taverngym.rl.opponents`); `--boards-share` below 1
+leaves some of them to the bot. The warbands do not react and carry on after the human's own
+last turn, so a mean placement here compares policies: it is not a rank among humans.
 
 A checkpoint is played under the rules it was trained with (`turn_action_caps` and the like)
 unless `--rules` is given; `--rules '{}'` forces the default rules. Rules that differ from the
@@ -22,13 +28,15 @@ from taverngym.rl.rollout import EpisodeStats
 
 
 def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=False,
-             env_threads=4, torch_threads=None, device="auto"):
+             env_threads=4, torch_threads=None, device="auto", recordings=None,
+             recorded_share=1.0):
     """`policy` is a checkpoint path, an `ActorCritic`, "bot" or "random". Returns the
     episode summary (mean placement, top-4 and first-place rates). A checkpoint is loaded on
     `device`; a model passed in stays on its own device and its train/eval mode is restored
     afterwards, so a training run can call this between iterations. A checkpoint path is played
     under its training rules when `rules` is None (`rules_for_checkpoint`); a model passed in
-    uses `rules` as given."""
+    uses `rules` as given. `recordings` (`load_boards`) are the human games that the opponent
+    seats field, each with chance `recorded_share`; without them all are scripted bots."""
     from taverngym.rl.model import load_checkpoint, resolve_device, rules_for_checkpoint
 
     if torch_threads is not None:
@@ -45,17 +53,23 @@ def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=Fals
         model.eval()
         dev = next(model.parameters()).device
     try:
-        return _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev)
+        return _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
+                    recordings, recorded_share)
     finally:
         if was_training:
             model.train()
 
 
-def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev):
+def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
+         recordings=None, recorded_share=1.0):
     from taverngym import BatchEnv
 
     rng = np.random.default_rng(seed)
     env = BatchEnv(games, seed=seed, controlled=(0,), config=rules, threads=env_threads)
+    if recordings:
+        env.set_recordings(recordings)
+        env.set_recorded_mix(recorded_share)
+        env.restart()
     stats, acts = EpisodeStats(), ActionStats()
     # Only the first episode of each game counts until enough are in, so every game index
     # contributes evenly and the result does not favour short games.

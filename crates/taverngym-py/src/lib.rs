@@ -347,6 +347,33 @@ impl PyBatchEnv {
         let bytes: Vec<u8> = out.iter().flat_map(|a| a.to_le_bytes()).collect();
         Ok(PyBytes::new(py, &bytes))
     }
+    /// Recorded opponents as a JSON list (`taverngym::recorded::Recording`), weakest first;
+    /// returns how many. Every game starts again.
+    fn set_recordings(&mut self, py: Python<'_>, json: &str) -> PyResult<usize> {
+        let list: Vec<taverngym::recorded::Recording> =
+            serde_json::from_str(json).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let n = list.len();
+        let env = &mut self.env;
+        py.detach(|| env.set_recordings(list))
+            .map_err(PyValueError::new_err)?;
+        Ok(n)
+    }
+    /// The chance that an opponent seat plays a recording, and the part of the list to draw
+    /// from; for the games that start from now on.
+    fn set_recorded_mix(&mut self, share: f64, from: f64, to: f64) -> PyResult<()> {
+        self.env
+            .set_recorded_mix(taverngym::batch::RecordedMix { share, from, to })
+            .map_err(PyValueError::new_err)
+    }
+    /// The controlled seats a game goes on for.
+    fn set_learners(&mut self, seats: Vec<usize>) -> PyResult<()> {
+        self.env.set_learners(&seats).map_err(PyValueError::new_err)
+    }
+    /// Start every game again from its first episode.
+    fn restart(&mut self, py: Python<'_>) {
+        let env = &mut self.env;
+        py.detach(|| env.restart());
+    }
     /// Game `i` and its episode state as JSON (`load` restores it exactly).
     fn save(&self, py: Python<'_>, i: usize) -> PyResult<String> {
         py.detach(|| self.env.save(i))

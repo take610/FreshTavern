@@ -19,6 +19,9 @@ def _add_config_args(p, cfg_cls):
             p.add_argument(name, type=int, nargs="*", default=default,
                            help="most actions in turn 1, 2, ... (the last holds for later "
                            "turns); no value: no cap")
+        elif f.name == "past_policies":
+            p.add_argument(name, type=str, nargs="*", default=default,
+                           help="checkpoints that play --past-seats seats")
         elif f.name == "rules":
             p.add_argument(name, type=json.loads, default=default,
                            help="RulesConfig fields as a JSON object")
@@ -75,6 +78,11 @@ def main(argv=None):
     ev.add_argument("--seed", type=int, default=12345)
     ev.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
     ev.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
+    ev.add_argument("--boards", default=None, help="human games as opponents: the .json of "
+                    "taverngym.replay boards")
+    ev.add_argument("--boards-split", default="eval", choices=["eval", "train"])
+    ev.add_argument("--boards-share", type=float, default=1.0,
+                    help="chance that an opponent seat fields a human game, else the bot")
     ev.add_argument("--env-threads", type=int, default=4)
     ev.add_argument("--torch-threads", type=int, default=4)
     ev.add_argument("--device", default="auto", help="auto (a CUDA GPU if any), cpu, cuda...")
@@ -141,9 +149,12 @@ def main(argv=None):
         return 0
     if a.cmd == "eval":
         from taverngym.rl.evaluate import evaluate
+        from taverngym.rl.opponents import load_boards
 
         res = evaluate(a.policy, a.episodes, a.games, a.seed, a.rules, a.greedy,
-                       a.env_threads, a.torch_threads, a.device)
+                       a.env_threads, a.torch_threads, a.device,
+                       load_boards(a.boards, a.boards_split) if a.boards else None,
+                       a.boards_share)
         print(json.dumps(res, indent=2))
         return 0
     if a.cmd == "bench":

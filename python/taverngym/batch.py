@@ -95,6 +95,26 @@ class BatchEnv:
         imitation learning or as a baseline policy."""
         return np.frombuffer(self._env.bot_actions(), dtype="<i8").copy()
 
+    def set_recordings(self, recordings):
+        """The recorded games that opponents can play (`taverngym.replay` `boards`): a list of
+        dicts, weakest first. Every game starts again. Returns how many."""
+        return self._env.set_recordings(json.dumps(recordings))
+
+    def set_recorded_mix(self, share, start=0.0, end=1.0):
+        """Each seat you do not control plays, with chance `share`, a recorded game drawn from
+        the part `start`..`end` of the list, else the scripted bot. Holds for the games that
+        start from now on; `restart()` applies it to all at once."""
+        self._env.set_recorded_mix(float(share), float(start), float(end))
+
+    def set_learners(self, seats):
+        """The controlled seats a game goes on for (default: all of them). A game starts again
+        when these have finished, whatever the other controlled seats do."""
+        self._env.set_learners([int(p) for p in seats])
+
+    def restart(self):
+        """Start every game again from its first episode."""
+        self._env.restart()
+
     def save(self, i):
         """Game `i` and its episode state as JSON; `load(i, s)` restores it exactly."""
         return self._env.save(int(i))

@@ -31,6 +31,7 @@ pub mod flow;
 pub mod guard;
 pub mod invariants;
 pub mod obs;
+pub mod recorded;
 pub mod recruit;
 pub mod replay;
 pub mod rng;

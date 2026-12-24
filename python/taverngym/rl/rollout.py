@@ -11,6 +11,9 @@ next rollout, so no reward is lost at a rollout boundary.
 `step_penalty` is subtracted from the reward of every action that is neither End Turn nor a
 pending choice, and `move_penalty` more from a warband move's
 (`taverngym.rl.actions.action_costs`), so a policy cannot pad its turns for free.
+
+With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
+policies: they get actions, but no trajectory and no statistics.
 """
 
 from dataclasses import dataclass, field
@@ -66,8 +69,11 @@ def _tensors(obs, idx, device):
 
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
-                 move_penalty=0.0):
-        self.env, self.model = env, model
+                 move_penalty=0.0, past=None):
+        self.env, self.model, self.past = env, model, past
+        self.learner = np.ones(env.n_slots, dtype=bool)
+        if past is not None:
+            self.learner[past.slots] = False
         self.gamma, self.lam, self.device = gamma, lam, device
         self.step_penalty, self.move_penalty = float(step_penalty), float(move_penalty)
         self.traj = [[] for _ in range(env.n_slots)]
@@ -76,8 +82,10 @@ class RolloutCollector:
 
     def _act_ready(self):
         obs = self.obs
-        ready = np.flatnonzero(obs["ready"])
+        ready = np.flatnonzero(obs["ready"] & self.learner)
         actions = np.zeros(self.env.n_slots, dtype=np.int64)
+        if self.past is not None:
+            self.past.act(obs, actions)
         if ready.size == 0:
             return actions, ready, None, None
         f, c, m = _tensors(obs, ready, self.device)
@@ -105,7 +113,9 @@ class RolloutCollector:
                 action_stats.add(a)
             rewards, dones, info = self.env.step(actions)
             self.env_steps += 1
-            for s in np.flatnonzero((rewards != 0) | dones):
+            if self.past is not None:
+                self.past.redraw(dones)
+            for s in np.flatnonzero(((rewards != 0) | dones) & self.learner):
                 t = self.traj[s]
                 if t:
                     t[-1].reward += float(rewards[s])
@@ -115,7 +125,7 @@ class RolloutCollector:
                     stats.add(info["placement"][s])
             self.obs = self.env.observe()
         # Close the transitions of slots that must act now with their current values.
-        ready = np.flatnonzero(self.obs["ready"])
+        ready = np.flatnonzero(self.obs["ready"] & self.learner)
         if ready.size:
             f, c, m = _tensors(self.obs, ready, self.device)
             _, _, v = self.model.act(f, c, m)

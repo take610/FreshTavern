@@ -18,9 +18,14 @@
 //!    act; a seat that comes to need an action meanwhile acts after the next `observe`. It reports a [`SlotResult`] per slot: the reward
 //!    (the placement reward when the seat's episode ends), whether it ended, the final
 //!    placement, and whether the action was rejected.
-//! 3. A game whose controlled seats have all finished starts again with a new seed (its
+//! 3. A game whose controlled seats (or only the learners among them,
+//!    [`BatchEnv::set_learners`]) have all finished starts again with a new seed (its
 //!    episode index goes up). Seeds follow from the environment's seed, the game's index
 //!    and the episode index, so a run is reproducible.
+//!
+//! Some of the other seats can field the warbands of recorded games instead of the bot
+//! ([`crate::recorded`], [`BatchEnv::set_recordings`]): each is drawn when a game starts, from
+//! the game's seed.
 //!
 //! Games run on `threads` worker threads; results do not depend on the number of threads.
 //! [`BatchEnv::save`] and [`BatchEnv::load`] copy a game and its episode state exactly
@@ -34,6 +39,8 @@ use crate::config::RulesConfig;
 use crate::engine::{Game, StoppedReason};
 use crate::env::placement_reward;
 use crate::obs::{OBS_CARDS, OBS_FLOATS, observe};
+use crate::recorded::{self, Recording};
+use crate::rng::Rng;
 use crate::types::PlayerId;
 
 /// One game of a [`BatchEnv`] and where its episode stands.
@@ -44,6 +51,28 @@ pub struct Episode {
     pub index: u64,
     /// Per controlled seat: its episode has ended (eliminated, or the game is over).
     pub finished: Vec<bool>,
+    /// Per seat: the recording it plays (an index into the environment's), if any.
+    #[serde(default)]
+    pub recorded: Vec<Option<usize>>,
+}
+
+/// Which seats play recordings: each seat the caller does not control does with chance
+/// `share`, with a recording drawn from the part `from..to` (0 to 1) of the list.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RecordedMix {
+    pub share: f64,
+    pub from: f64,
+    pub to: f64,
+}
+
+impl Default for RecordedMix {
+    fn default() -> Self {
+        RecordedMix {
+            share: 0.0,
+            from: 0.0,
+            to: 1.0,
+        }
+    }
 }
 
 /// What [`BatchEnv::step`] reports for one slot.
@@ -66,6 +95,10 @@ pub struct BatchEnv {
     cfg: RulesConfig,
     seed: u64,
     controlled: Vec<PlayerId>,
+    /// Per controlled seat: a game goes on until these have finished.
+    learners: Vec<bool>,
+    recordings: Vec<Recording>,
+    mix: RecordedMix,
     episodes: Vec<Episode>,
     threads: usize,
     /// Reward for a rejected action (the action is ignored).
@@ -86,8 +119,13 @@ fn over(g: &Game) -> bool {
     g.is_over() || g.stopped_reason.is_some()
 }
 
-/// Let the bot seats act until a controlled seat must act, or the game is over.
-fn advance(g: &mut Game, controlled: &[PlayerId]) {
+/// Let the bot and recorded seats act until a controlled seat must act, or the game is over.
+fn advance(
+    g: &mut Game,
+    controlled: &[PlayerId],
+    recorded: &[Option<usize>],
+    recordings: &[Recording],
+) {
     for _ in 0..10_000 {
         if over(g) {
             return;
@@ -96,7 +134,11 @@ fn advance(g: &mut Game, controlled: &[PlayerId]) {
         let mut progressed = false;
         for p in 0..g.players.len() {
             if !controlled.contains(&p) && g.needs_action(p) {
-                progressed |= bot::play_turn(g, p);
+                let rec = recorded.get(p).copied().flatten();
+                progressed |= match rec.and_then(|i| recordings.get(i)) {
+                    Some(r) => recorded::play_turn(g, p, r),
+                    None => bot::play_turn(g, p),
+                };
             }
         }
         if controlled.iter().any(|&p| g.needs_action(p)) {
@@ -176,7 +218,10 @@ impl BatchEnv {
         let mut env = BatchEnv {
             cfg,
             seed,
+            learners: vec![true; controlled.len()],
             controlled,
+            recordings: Vec::new(),
+            mix: RecordedMix::default(),
             episodes: Vec::new(),
             threads: threads.max(1),
             illegal_penalty: -0.01,
@@ -190,13 +235,83 @@ impl BatchEnv {
     }
 
     fn fresh(&self, game: usize, index: u64) -> Episode {
-        let mut g = Game::new(self.game_seed(game, index), self.cfg.clone());
-        advance(&mut g, &self.controlled);
+        let seed = self.game_seed(game, index);
+        let mut g = Game::new(seed, self.cfg.clone());
+        let recorded = self.draw_recordings(seed);
+        advance(&mut g, &self.controlled, &recorded, &self.recordings);
         Episode {
             game: g,
             index,
             finished: vec![false; self.controlled.len()],
+            recorded,
         }
+    }
+
+    /// The recording of each seat of a new game; no two seats share one while there are enough.
+    fn draw_recordings(&self, seed: u64) -> Vec<Option<usize>> {
+        let mut out = vec![None; self.cfg.num_players];
+        let n = self.recordings.len();
+        if n == 0 || self.mix.share <= 0.0 {
+            return out;
+        }
+        let lo = ((self.mix.from * n as f64) as usize).min(n - 1);
+        let hi = ((self.mix.to * n as f64).ceil() as usize).clamp(lo + 1, n);
+        // Its own stream: the game itself is the one the seed gives without recordings.
+        let mut rng = Rng::new(splitmix64(seed ^ 0x5EC0_4DED));
+        let mut left: Vec<usize> = Vec::new();
+        for (p, slot) in out.iter_mut().enumerate() {
+            if self.controlled.contains(&p)
+                || rng.below(1 << 20) as f64 >= self.mix.share * (1 << 20) as f64
+            {
+                continue;
+            }
+            if left.is_empty() {
+                left = (lo..hi).collect();
+            }
+            *slot = Some(left.swap_remove(rng.below(left.len())));
+        }
+        out
+    }
+
+    /// The recordings that opponents can play, in the order [`RecordedMix`] draws from
+    /// (weakest first, by convention). Games under way are started again.
+    pub fn set_recordings(&mut self, recordings: Vec<Recording>) -> Result<(), String> {
+        self.recordings = recordings
+            .into_iter()
+            .map(Recording::prepare)
+            .collect::<Result<_, _>>()?;
+        self.restart();
+        Ok(())
+    }
+
+    /// Who the opponents of the games that start from now on are.
+    pub fn set_recorded_mix(&mut self, mix: RecordedMix) -> Result<(), String> {
+        let ok = |x: f64| (0.0..=1.0).contains(&x);
+        if !ok(mix.share) || !ok(mix.from) || !ok(mix.to) || mix.from >= mix.to {
+            return Err(format!(
+                "{mix:?}: expected 0 <= share <= 1, 0 <= from < to <= 1"
+            ));
+        }
+        if mix.share > 0.0 && self.recordings.is_empty() {
+            return Err("no recordings to draw from (set_recordings)".into());
+        }
+        self.mix = mix;
+        Ok(())
+    }
+
+    /// The controlled seats a game goes on for. The others (e.g. played by a frozen model) end
+    /// with it: a game starts again when every learner has finished.
+    pub fn set_learners(&mut self, seats: &[PlayerId]) -> Result<(), String> {
+        if seats.is_empty() || seats.iter().any(|p| !self.controlled.contains(p)) {
+            return Err("learners must be some of the controlled seats".into());
+        }
+        self.learners = self.controlled.iter().map(|p| seats.contains(p)).collect();
+        Ok(())
+    }
+
+    /// Start every game again from its first episode.
+    pub fn restart(&mut self) {
+        self.episodes = (0..self.episodes.len()).map(|i| self.fresh(i, 0)).collect();
     }
 
     pub fn n_games(&self) -> usize {
@@ -359,7 +474,7 @@ impl BatchEnv {
                 }
             }
         }
-        advance(&mut e.game, &self.controlled);
+        advance(&mut e.game, &self.controlled, &e.recorded, &self.recordings);
         for (j, (_, r)) in slots.iter_mut().enumerate() {
             let p = self.controlled[j];
             if !e.finished[j] && (over(&e.game) || !e.game.players[p].alive) {
@@ -369,7 +484,7 @@ impl BatchEnv {
                 r.reward += placement_reward(r.placement, n);
             }
         }
-        if e.finished.iter().all(|x| *x) {
+        if e.finished.iter().zip(&self.learners).all(|(f, l)| *f || !l) {
             *e = self.fresh(gi, e.index + 1);
         }
     }
@@ -413,6 +528,11 @@ impl BatchEnv {
                 e.finished.len(),
                 self.controlled.len()
             ));
+        }
+        if let Some(r) = e.recorded.iter().flatten().max()
+            && *r >= self.recordings.len()
+        {
+            return Err(format!("saved with recording {r}, which is not loaded"));
         }
         self.episodes[i] = e;
         Ok(())
@@ -503,6 +623,96 @@ mod tests {
             assert_eq!(oa, ob);
         }
         assert_eq!(a.save(1).unwrap(), b.save(1).unwrap());
+    }
+
+    /// Slot 0 ends its turn at once (after the choices the bot makes for it); the other slots
+    /// play like the bot.
+    fn passing(env: &mut BatchEnv) -> Vec<i64> {
+        let mut a = vec![0; env.n_slots()];
+        env.bot_actions(&mut a).unwrap();
+        if env.game(0).players[0].pending.is_empty() {
+            a[0] = crate::actions::A_END as i64;
+        }
+        a
+    }
+
+    fn recordings() -> Vec<Recording> {
+        let id = crate::cards::db()
+            .iter()
+            .find(|c| {
+                c.kind == crate::cards::CardKind::Minion && c.text.is_empty() && !c.is_golden()
+            })
+            .unwrap()
+            .id
+            .clone();
+        let turns: Vec<_> = [(1, 5), (3, 40)]
+            .iter()
+            .map(|(t, a)| {
+                serde_json::json!({"turn": t, "tier": 2, "health": 30, "gold": 0, "board": [
+                    {"id": id, "atk": a, "hp": a, "entity": 9}, {"id": "no such card"}]})
+            })
+            .collect();
+        let r = serde_json::json!({"placement": 1, "turns": turns});
+        vec![serde_json::from_value(r).unwrap()]
+    }
+
+    #[test]
+    fn recorded_seats_field_the_warband_of_the_turn() {
+        let mut env = BatchEnv::new(1, 4, RulesConfig::default(), vec![0], 1).unwrap();
+        let mix = RecordedMix {
+            share: 1.0,
+            ..RecordedMix::default()
+        };
+        assert!(env.set_recorded_mix(mix).is_err(), "no recordings yet");
+        env.set_recordings(recordings()).unwrap();
+        env.set_recorded_mix(mix).unwrap();
+        env.restart();
+        assert_eq!(env.episode(0).recorded, {
+            let mut v = vec![Some(0); 8];
+            v[0] = None;
+            v
+        });
+        let mut out = vec![SlotResult::default(); 1];
+        let mut seen = Vec::new();
+        for _ in 0..200 {
+            let a = passing(&mut env);
+            env.step(&a, &mut out).unwrap();
+            if out[0].done {
+                break;
+            }
+            let g = env.game(0);
+            if g.players[0].pending.is_empty() {
+                seen.push((g.turn, g.players[1].last_board.iter().map(|m| m.atk).sum()));
+            }
+        }
+        assert!(out[0].done && out[0].placement >= 7, "{:?}", out[0]);
+        assert!(
+            seen.contains(&(2, 5)) && seen.contains(&(4, 40)),
+            "{seen:?}"
+        );
+        // The next episode draws again, and a save remembers who plays what.
+        let save = env.save(0).unwrap();
+        env.load(0, &save).unwrap();
+        let mut plain = BatchEnv::new(1, 4, RulesConfig::default(), vec![0], 1).unwrap();
+        assert!(plain.load(0, &save).is_err());
+    }
+
+    #[test]
+    fn a_game_starts_again_when_its_learners_have_finished() {
+        let mut env = BatchEnv::new(1, 4, RulesConfig::default(), vec![0, 1], 1).unwrap();
+        assert!(env.set_learners(&[2]).is_err());
+        env.set_learners(&[0]).unwrap();
+        let mut out = vec![SlotResult::default(); 2];
+        // Seat 0 passes every turn; seat 1 plays like the bot and lasts longer.
+        for _ in 0..5_000 {
+            let a = passing(&mut env);
+            env.step(&a, &mut out).unwrap();
+            if out[0].done {
+                break;
+            }
+        }
+        assert!(out[0].done && !out[1].done);
+        assert_eq!(env.episode(0).index, 1);
     }
 
     #[test]

@@ -3,6 +3,7 @@
     python -m taverngym.replay extract REPLAY_DIR out.npz            # every *.xml / *.xml.zip
     python -m taverngym.replay extract REPLAY_DIR out.npz --index REPLAY_DIR/index.csv \\
         --modes battlegrounds                                         # solo games only
+    python -m taverngym.replay boards REPLAY_DIR boards.json          # recorded opponents
 
 A replay logs the game state as entity tags and, at each decision of the recording player,
 the options the client offered (`<Options>`). The parser keeps the entity state, takes a
@@ -40,6 +41,7 @@ import io
 import json
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -571,6 +573,51 @@ def extract(paths, seed=0, config=None, log=print):
     }
 
 
+def recording(items, name=""):
+    """The recording player's game as an opponent for `BatchEnv.set_recordings`, from the
+    `decisions` of a replay: the position each recruit turn ended in. None when the replay shows
+    no place or no turn."""
+    last = {}
+    for snap, *_ in items[:-1]:
+        if snap and not snap.get("pending"):
+            last[snap["turn"]] = snap
+    placement = items[-1]["placement"]
+    if not last or not placement:
+        return None
+    keep = ("turn", "tier", "health", "armor", "gold", "board", "gem_atk", "gem_hp",
+            "spell_atk", "spell_hp", "tavern_atk", "tavern_hp", "tavern_elemental_atk",
+            "tavern_elemental_hp", "fodder")
+    turns = [{k: s[k] for k in keep if k in s} for _, s in sorted(last.items())]
+    hero = last[max(last)]["hero"]
+    return {"name": name, "placement": placement, "turns": turns,
+            "hero": hero if card_kind(hero) == "hero" else None}
+
+
+def recordings(paths, log=print):
+    """`recording` of every replay in `paths`, weakest first: by place, then by the stats of the
+    last warband."""
+    out = []
+    for path in paths:
+        try:
+            r = recording(list(decisions(read_xml(path))), Path(path).name.split(".")[0])
+        except (ET.ParseError, zipfile.BadZipFile, StopIteration, KeyError, TypeError) as exc:
+            log(f"{path}: {exc}")
+            continue
+        if r is not None:
+            out.append(r)
+
+    def strength(r):
+        return -r["placement"], sum(c["atk"] + c["hp"] for c in r["turns"][-1]["board"])
+
+    return sorted(out, key=strength)
+
+
+def held_out(name, every=5):
+    """Whether the replay `name` is kept for evaluation: one in `every`, by its name, so the
+    split stays the same when replays are added."""
+    return zlib.crc32(name.encode()) % every == 0
+
+
 def replay_files(directory, index=None, modes=None):
     """Replay files of `directory`; with an `index` CSV (columns reviewId, mode), only those
     whose mode is in `modes`."""
@@ -591,11 +638,23 @@ def main(argv=None):
     ex = sub.add_parser("extract", help="replays -> npz of observations and actions")
     ex.add_argument("replays", help="directory of .xml / .xml.zip replays")
     ex.add_argument("out", help="output .npz")
-    ex.add_argument("--index", help="CSV with reviewId and mode columns")
-    ex.add_argument("--modes", nargs="+", default=["battlegrounds"])
-    ex.add_argument("--limit", type=int, default=None, help="first N replays only")
+    bo = sub.add_parser("boards", help="replays -> JSON of recorded opponents "
+                        "(BatchEnv.set_recordings), split into train and eval")
+    bo.add_argument("replays", help="directory of .xml / .xml.zip replays")
+    bo.add_argument("out", help="output .json")
+    for p in (ex, bo):
+        p.add_argument("--index", help="CSV with reviewId and mode columns")
+        p.add_argument("--modes", nargs="+", default=["battlegrounds"])
+        p.add_argument("--limit", type=int, default=None, help="first N replays only")
     a = ap.parse_args(argv)
     files = replay_files(a.replays, a.index, a.modes)[:a.limit]
+    if a.cmd == "boards":
+        out = {"train": [], "eval": []}
+        for r in recordings(files):
+            out["eval" if held_out(r["name"]) else "train"].append(r)
+        Path(a.out).write_text(json.dumps(out), encoding="utf-8")
+        print(f"{len(out['train'])} train and {len(out['eval'])} eval recordings -> {a.out}")
+        return 0
     data = extract(files)
     stats = data.pop("stats")
     np.savez_compressed(a.out, **data, files=np.asarray([p.name for p in files]))

@@ -28,6 +28,12 @@ it to turns 1 to N only (0: the whole game), and `--bc-kl-decay N` brings COEF l
 at iteration N (0: constant). The log carries `bc_kl`, the mean divergence before the update
 over the decisions it applies to, and `bc_kl_coef`.
 
+`--boards FILE` lets opponent seats field the warbands of human games, more and stronger ones as
+the learner's mean placement passes `--boards-target`, and `--past-policies CKPT...` gives
+`--past-seats` seats to frozen checkpoints (see `taverngym.rl.opponents`). With `--boards`, the
+periodic evaluation also plays the held-out human games (`eval_boards_mean_placement`...), and
+`best.pt` is chosen on them. The log carries `boards_level`.
+
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
 per turn; 0 keeps the game's 10), `--step-penalty` (reward per action other than End Turn
@@ -107,6 +113,11 @@ class PPOConfig:
     eval_episodes: int = 256
     eval_games: int = 64
     eval_seed: int = 12345
+    boards: str | None = None
+    boards_share: float = 0.0
+    boards_target: float = 4.5
+    past_policies: list = field(default_factory=list)
+    past_seats: int = 2
     device: str = "auto"
 
 
@@ -211,6 +222,7 @@ def _resume_path(cfg, run):
 def train(cfg: PPOConfig):
     from taverngym import BatchEnv
     from taverngym.rl.evaluate import evaluate
+    from taverngym.rl.opponents import BoardSchedule, PastPolicies, load_boards
 
     dev = resolve_device(cfg.device)
     setup_torch(dev, cfg.torch_threads)
@@ -255,12 +267,32 @@ def train(cfg: PPOConfig):
 
     def save(path, it):
         save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg),
-                        rules=rules)
+                        rules=rules,
+                        **({"boards_level": schedule.level} if schedule else {}))
 
-    env = BatchEnv(cfg.games, seed=cfg.seed + start_iter * 7919, controlled=cfg.controlled,
-                   config=rules, threads=cfg.env_threads)
+    # The last seats the learner does not play go to the past policies.
+    free = [p for p in range(7, -1, -1) if p not in cfg.controlled]
+    past_seats = free[:cfg.past_seats] if cfg.past_policies else []
+    if len(past_seats) < cfg.past_seats and cfg.past_policies:
+        raise ValueError(f"--past-seats {cfg.past_seats}: only {len(free)} seats are left")
+    env = BatchEnv(cfg.games, seed=cfg.seed + start_iter * 7919,
+                   controlled=[*cfg.controlled, *past_seats], config=rules,
+                   threads=cfg.env_threads)
+    env.set_learners(cfg.controlled)
+    schedule, exam = None, None
+    if cfg.boards:
+        exam = load_boards(cfg.boards, "eval")
+        env.set_recordings(load_boards(cfg.boards, "train"))
+        schedule = BoardSchedule(ckpt.get("boards_level", cfg.boards_share), cfg.boards_target)
+        schedule.apply(env)
+        env.restart()
+    past = None
+    if past_seats:
+        k = len(env.controlled)
+        slots = [i for i in range(env.n_slots) if i % k >= len(cfg.controlled)]
+        past = PastPolicies(cfg.past_policies, env, slots, dev, cfg.seed + start_iter)
     collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
-                                 cfg.move_penalty)
+                                 cfg.move_penalty, past)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
@@ -278,16 +310,26 @@ def train(cfg: PPOConfig):
                              bc_coef=bc_coef_at(it))
             t_upd = time.time() - t_upd
             rec = {"iter": it + 1, "transitions": int(batch["action"].shape[0]),
-                   "env_steps": collector.env_steps * env.n_slots, "rollout_s": round(t_roll, 2),
+                   "env_steps": collector.env_steps * cfg.games * len(cfg.controlled),
+                   "rollout_s": round(t_roll, 2),
                    "update_s": round(t_upd, 2), "elapsed_s": round(time.time() - t0, 1),
                    "lr": lr_at(it), "critic_only": warm, **stats.summary(), **acts.summary(), **upd}
+            if schedule is not None:
+                rec["boards_level"] = round(schedule.level, 4)
+                if schedule.update(stats.placements):
+                    schedule.apply(env)
             if cfg.eval_every and (it + 1) % cfg.eval_every == 0:
                 t_ev = time.time()
                 ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed, rules,
                               env_threads=cfg.env_threads)
                 rec.update({f"eval_{k}": v for k, v in ev.items()})
-                rec["eval_s"] = round(time.time() - t_ev, 1)
                 score = ev.get("mean_placement")
+                if exam is not None:
+                    ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed, rules,
+                                  env_threads=cfg.env_threads, recordings=exam)
+                    rec.update({f"eval_boards_{k}": v for k, v in ev.items()})
+                    score = ev.get("mean_placement")
+                rec["eval_s"] = round(time.time() - t_ev, 1)
                 if score is not None and (best is None or score < best):
                     best = score
                     save(run / "best.pt", it + 1)
