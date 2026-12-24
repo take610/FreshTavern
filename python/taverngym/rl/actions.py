@@ -3,7 +3,7 @@
 A warband of seven minions has 42 legal moves (`Move(from, to)`) against a handful of buys and
 plays, so a near-uniform policy, the start of PPO, spends most of its decisions reordering
 minions, and pressing Freeze again unfreezes the Tavern. Neither moves the game on. Training
-therefore runs under three limits (all fields of `BCConfig` and `PPOConfig`):
+therefore runs under these limits (all fields of `BCConfig` and `PPOConfig`):
 
 - `turn_action_caps`: at most this many actions in each turn (`RulesConfig::turn_action_caps`;
   past it only End Turn and pending choices stay legal);
@@ -11,7 +11,8 @@ therefore runs under three limits (all fields of `BCConfig` and `PPOConfig`):
   (`RulesConfig::freeze_presses_per_turn`); 1 means the Tavern can be frozen but not unfrozen
   again;
 - `step_penalty` (PPO only): a small negative reward for every action that is neither End
-  Turn nor a pending choice, so padding a turn with actions costs something.
+  Turn nor a pending choice, so padding a turn with actions costs something;
+- `move_penalty` (PPO only, off by default): charged on top of it for every warband move.
 
 The two rule limits go into the games' `RulesConfig` (both the learner's and the bots' seats)
 and are saved with the checkpoint (`rules`); a key of `--rules` given explicitly wins over
@@ -34,6 +35,7 @@ _L = dict(layout())
 DEFAULT_TURN_ACTION_CAPS = [20, 25, 30, 35, 40]
 DEFAULT_FREEZE_PRESSES = 1
 DEFAULT_STEP_PENALTY = 0.001
+DEFAULT_MOVE_PENALTY = 0.0
 
 # (name, first index, end index) in the flat action space, in layout order.
 KINDS = [
@@ -57,6 +59,7 @@ _KIND_OF = np.empty(_L["N_ACTIONS"], dtype=np.int64)
 for _i, (_, _lo, _hi) in enumerate(KINDS):
     _KIND_OF[_lo:_hi] = _i
 _END, _CHOOSE = KIND_NAMES.index("end"), KIND_NAMES.index("choose")
+_MOVE = KIND_NAMES.index("move")
 
 
 def action_kinds(actions):
@@ -69,6 +72,12 @@ def penalized(actions):
     (a turn always ends once, and a pending choice must be answered)."""
     k = action_kinds(actions)
     return (k != _END) & (k != _CHOOSE)
+
+
+def action_costs(actions, step_penalty=0.0, move_penalty=0.0):
+    """What each action takes off the reward: `step_penalty` for the penalized ones, and
+    `move_penalty` more for a warband move."""
+    return step_penalty * penalized(actions) + move_penalty * (action_kinds(actions) == _MOVE)
 
 
 def training_rules(rules=None, turn_action_caps=None, freeze_presses=None):

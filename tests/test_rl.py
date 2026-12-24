@@ -385,6 +385,30 @@ def test_step_penalty_goes_to_padding_actions_only():
     assert seen == {True, False}
 
 
+def test_move_penalty_is_charged_on_top_for_moves():
+    from taverngym.rl.actions import action_costs
+
+    L = dict(taverngym.layout())
+    acts = [L["A_END"], L["A_CHOOSE"], L["A_BUY"], L["A_MOVE"], L["N_ACTIONS"] - 1]
+    assert action_costs(acts, 0.001, 0.005) == pytest.approx([0, 0, 0.001, 0.006, 0.006])
+    assert not action_costs(acts).any()
+
+    torch.manual_seed(0)
+    env = BatchEnv(4, seed=1)
+    col = RolloutCollector(env, ActorCritic.for_env(**SMALL), move_penalty=0.01)
+    moved = 0
+    for _ in range(80):
+        actions, _, a, _ = col._act_ready()
+        for t in col.traj:
+            if t:
+                move = t[-1].action >= L["A_MOVE"]
+                moved += move
+                assert t[-1].reward == pytest.approx(-0.01 if move else 0.0)
+        env.step(actions)
+        col.obs = env.observe()
+    assert moved
+
+
 def test_ppo_logs_action_kinds_and_saves_the_rules(tmp_path):
     run = tmp_path / "ppo"
     ppo.train(ppo.PPOConfig(run=str(run), games=4, iters=1, steps=32, minibatch=32,

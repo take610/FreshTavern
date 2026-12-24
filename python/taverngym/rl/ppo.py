@@ -30,10 +30,11 @@ over the decisions it applies to, and `bc_kl_coef`.
 
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
-per turn; 0 keeps the game's 10) and `--step-penalty` (reward per action other than End Turn
-and choices). The log carries `moves_per_turn`, `freezes_per_turn`, `actions_per_turn` and the
-share of every action kind (`act_move`, `act_buy`...), for the rollout and, with
-`--eval-every`, for the evaluation (`eval_moves_per_turn`...).
+per turn; 0 keeps the game's 10), `--step-penalty` (reward per action other than End Turn
+and choices) and `--move-penalty` (charged on top for a warband move). The log carries
+`moves_per_turn`, `freezes_per_turn`, `actions_per_turn` and the share of every action kind
+(`act_move`, `act_buy`...), for the rollout and, with `--eval-every`, for the evaluation
+(`eval_moves_per_turn`...).
 """
 
 import json
@@ -47,6 +48,7 @@ from torch.distributions import Categorical
 
 from taverngym.rl.actions import (
     DEFAULT_FREEZE_PRESSES,
+    DEFAULT_MOVE_PENALTY,
     DEFAULT_STEP_PENALTY,
     DEFAULT_TURN_ACTION_CAPS,
     ActionStats,
@@ -75,6 +77,7 @@ class PPOConfig:
     turn_action_caps: list = field(default_factory=lambda: list(DEFAULT_TURN_ACTION_CAPS))
     freeze_presses: int = DEFAULT_FREEZE_PRESSES
     step_penalty: float = DEFAULT_STEP_PENALTY
+    move_penalty: float = DEFAULT_MOVE_PENALTY
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -256,7 +259,8 @@ def train(cfg: PPOConfig):
 
     env = BatchEnv(cfg.games, seed=cfg.seed + start_iter * 7919, controlled=cfg.controlled,
                    config=rules, threads=cfg.env_threads)
-    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty)
+    collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
+                                 cfg.move_penalty)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
