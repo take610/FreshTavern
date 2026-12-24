@@ -63,6 +63,8 @@ GEM_ATK, GEM_HP, SPELL_ATK, SPELL_HP = 1844, 2827, 3989, 3990
 SCRIPT_DATA, SCRIPT_DATA_2, ATTACHED = 2, 3, 40
 # Enchantments on the player that hold the extra stats of the minions in the Tavern.
 SHOP_BUFFS = {"BG_ShopBuff": "tavern", "BG_ShopBuff_Elemental": "tavern_elemental"}
+# The enchantment that counts the Fodders waiting for the next Refresh, and the two after it.
+FODDER_QUEUE, FODDER_TAGS = "BG35_150pe", (SCRIPT_DATA, SCRIPT_DATA_2, 2889)
 Z_PLAY, Z_HAND, Z_SETASIDE = 1, 3, 6
 T_HERO, T_MINION, T_SPELL, T_HERO_POWER, T_BG_SPELL = 3, 4, 5, 10, 42
 BLOCK_PLAY = "7"
@@ -270,16 +272,22 @@ class _State:
             c["value"] = self.tag(e, SCRIPT_DATA)
         return c
 
-    def shop_buffs(self):
-        """The "minions in the Tavern have +X/+Y this game" bonuses, by snapshot field."""
+    def this_game(self):
+        """What enchantments on the player keep, by snapshot field: the "minions in the Tavern
+        have +X/+Y this game" bonuses and the Fodders waiting for the next Refreshes."""
         pe, _ = self.main_player
-        out = Counter()
+        out, fodder = Counter(), Counter()
         for e, card in self.card.items():
-            name = SHOP_BUFFS.get(card)
-            if name and self.tag(e, ATTACHED) == pe and self.tag(e, ZONE) == Z_PLAY:
-                out[name + "_atk"] += self.tag(e, SCRIPT_DATA)
-                out[name + "_hp"] += self.tag(e, SCRIPT_DATA_2)
-        return dict(out)
+            if card != FODDER_QUEUE and card not in SHOP_BUFFS:
+                continue
+            if self.tag(e, ATTACHED) != pe or self.tag(e, ZONE) != Z_PLAY:
+                continue
+            if card == FODDER_QUEUE:
+                fodder.update({i: self.tag(e, t) for i, t in enumerate(FODDER_TAGS)})
+            else:
+                out[SHOP_BUFFS[card] + "_atk"] += self.tag(e, SCRIPT_DATA)
+                out[SHOP_BUFFS[card] + "_hp"] += self.tag(e, SCRIPT_DATA_2)
+        return {**out, "fodder": [min(fodder[i], 255) for i in range(len(FODDER_TAGS))]}
 
     def snapshot(self):
         pe, _ = self.main_player
@@ -305,7 +313,7 @@ class _State:
             "gem_hp": self.tag(pe, GEM_HP),
             "spell_atk": self.tag(pe, SPELL_ATK),
             "spell_hp": self.tag(pe, SPELL_HP),
-            **self.shop_buffs(),
+            **self.this_game(),
             "opponents": self.opponents(),
         }
 

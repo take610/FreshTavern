@@ -182,9 +182,9 @@ and mask are exactly what TavernGym produces. The opponents are the ones of the 
 Health, Armor, Tier, place, who fights next and who fought last, and the warband each brought to
 its last combat against the player. The lobby's tribes, which the log does not state, are the five
 the Tavern offered most over the game. The extra stats of Blood Gems, Tavern spells and minions
-in the Tavern "this game", the Tier of a Triple Reward and countdowns ("5 left!") are read from
-the log. The rest (the pool, other "this game" effects, Fodders waiting for the next Refresh)
-comes from a template game with a new seed for each decision, so that a model cannot rely on it. Decisions whose action is not legal in the rebuilt position, or
+in the Tavern "this game", the Fodders waiting for the next Refreshes, the Tier of a Triple
+Reward and countdowns ("5 left!") are read from the log. The rest (the pool, other "this game"
+effects) comes from a template game with a new seed for each decision, so that a model cannot rely on it. Decisions whose action is not legal in the rebuilt position, or
 whose position holds a card the table lacks, are dropped and counted in the extraction report.
 Choose One modes and offers of several picks are not extracted.
 

@@ -157,6 +157,9 @@ pub struct Snapshot {
     pub tavern_elemental_atk: i32,
     #[serde(default)]
     pub tavern_elemental_hp: i32,
+    /// Fodders waiting for the next Refreshes, the next one first (`Player::fodder_queue`).
+    #[serde(default)]
+    pub fodder: Vec<u8>,
     /// Up to seven opponents, in any fixed order. Empty: the template game's.
     #[serde(default)]
     pub opponents: Vec<SnapOpponent>,
@@ -389,6 +392,7 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
     st.tavern_hp = snap.tavern_hp;
     st.tavern_elemental_atk = snap.tavern_elemental_atk;
     st.tavern_elemental_hp = snap.tavern_elemental_hp;
+    g.players[0].fodder_queue = snap.fodder.clone();
     if !snap.opponents.is_empty() {
         let n = g.players.len();
         let pl = &mut g.players[0];

@@ -134,7 +134,10 @@ def test_this_game_bonuses_are_read_from_the_log():
         st.card[e] = "BG_ShopBuff"
         st.tags[e] = {R.ATTACHED: owner, R.ZONE: R.Z_PLAY, R.SCRIPT_DATA: 4,
                       R.SCRIPT_DATA_2: 6}
+    st.card[52] = "BG35_150pe"
+    st.tags[52] = {R.ATTACHED: 2, R.ZONE: R.Z_PLAY, 2: 3, 3: 1, 2889: 0}
     s = st.snapshot()
+    assert s["fodder"] == [3, 1, 0]
     assert (s["gem_atk"], s["gem_hp"], s["spell_atk"], s["spell_hp"]) == (3, 1, 2, 5)
     assert (s["tavern_atk"], s["tavern_hp"]) == (4, 6)
 
@@ -159,6 +162,21 @@ def test_snapshot_bonuses_apply_to_the_next_action():
     plain, buffed = after(R.A_REFRESH), after(R.A_REFRESH, tavern_atk=4, tavern_hp=6)
     n = sum(bool(c.get("hp")) for c in plain["shop"])  # minions; a spell has no Health
     assert n and total(buffed) == total(plain) + 4 * n
+
+
+def test_waiting_fodders_feed_a_demon_at_the_next_refresh():
+    demon = next(c["id"] for c in json.loads(taverngym.catalog_json())
+                 if c["kind"] == "minion" and c["races"] == ["DEMON"] and not c["text"])
+    snap = {"turn": 8, "health": 30, "tier": 4, "gold": 5, "fodder": [2, 1],
+            "tavern_atk": 4, "tavern_hp": 6, "board": [{"id": demon, "atk": 5, "hp": 5}]}
+    g = taverngym.Game.from_snapshot(json.dumps(snap), 1)
+    got = []
+    for _ in range(3):
+        g.step(0, R.A_REFRESH)
+        m = json.loads(g.view(0))["me"]["board"][0]
+        got.append((m["atk"], m["hp"]))
+    # A Fodder is a 2/2 with the bonuses of the minions in the Tavern.
+    assert got == [(5 + 2 * 6, 5 + 2 * 8), (5 + 3 * 6, 5 + 3 * 8), (5 + 3 * 6, 5 + 3 * 8)]
 
 
 def test_snapshot_countdowns_go_on_where_the_replay_was():
