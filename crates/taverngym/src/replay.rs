@@ -12,7 +12,7 @@
 //! target choice offers can be matched with the replay's target.
 //!
 //! What a replay does not show comes from a template game (seeded bots played up to the first
-//! recruit turn): the pool, "this game" effects, and the opponents when the snapshot has none. The rebuilt game
+//! recruit turn): the pool, other "this game" effects, and the opponents when the snapshot has none. The rebuilt game
 //! is for observing, not for playing on: its pool is not conserved.
 
 use std::sync::Arc;
@@ -23,6 +23,7 @@ use crate::bot;
 use crate::cards::{CardId, CardKind, db};
 use crate::config::RulesConfig;
 use crate::engine::{Game, Phase};
+use crate::recruit::TRIPLE_REWARD;
 use crate::state::{HandCard, Item, Minion, Pending, Scouted, ShopSlot};
 
 /// The engine id for a snapshot card: its replay entity id moved past [`ENTITY_OFFSET`], or a
@@ -51,6 +52,10 @@ pub struct SnapCard {
     /// Keyword names (`Kw::NAMES`); when given, they replace the printed keywords.
     #[serde(default)]
     pub keywords: Option<Vec<String>>,
+    /// The first number the client fills into its text. Used for the Tier of a Triple Reward and
+    /// for what is left of a minion's countdown ("(5 left!)", see [`countdown`]).
+    #[serde(default)]
+    pub value: Option<i32>,
 }
 
 /// Engine ids of snapshot cards that carry a replay entity id `e` are `ENTITY_OFFSET + e`, far
@@ -134,6 +139,27 @@ pub struct Snapshot {
     pub won_last: bool,
     #[serde(default)]
     pub lost_last: bool,
+    /// "This game" bonuses: the extra stats of the player's Blood Gems and Tavern spells, and
+    /// of the minions (all / Elementals) in their Tavern.
+    #[serde(default)]
+    pub gem_atk: i32,
+    #[serde(default)]
+    pub gem_hp: i32,
+    #[serde(default)]
+    pub spell_atk: i32,
+    #[serde(default)]
+    pub spell_hp: i32,
+    #[serde(default)]
+    pub tavern_atk: i32,
+    #[serde(default)]
+    pub tavern_hp: i32,
+    #[serde(default)]
+    pub tavern_elemental_atk: i32,
+    #[serde(default)]
+    pub tavern_elemental_hp: i32,
+    /// Fodders waiting for the next Refreshes, the next one first (`Player::fodder_queue`).
+    #[serde(default)]
+    pub fodder: Vec<u8>,
     /// Up to seven opponents, in any fixed order. Empty: the template game's.
     #[serde(default)]
     pub opponents: Vec<SnapOpponent>,
@@ -156,6 +182,20 @@ fn card_of(c: &SnapCard) -> Result<CardId, String> {
         }
     }
     Ok(id)
+}
+
+/// N of a text with a countdown from N ("After you spend 5 Gold, ... (5 left!)"). Only texts
+/// whose every number is N: in the others the replay's first script value may be another one.
+fn countdown(text: &str) -> Option<i32> {
+    if !text.contains("left!)") {
+        return None;
+    }
+    let mut ns = text
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|w| !w.is_empty())
+        .map(|w| w.parse::<i32>().ok());
+    let n = ns.next()??;
+    ns.all(|m| m == Some(n)).then_some(n)
 }
 
 fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
@@ -181,6 +221,11 @@ fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
         m.kw = kw;
         m.shield_hits = u8::from(kw.has(Kw::DIVINE_SHIELD));
     }
+    if let (Some(left), Some(n)) = (c.value, countdown(&db().get(id).text))
+        && (1..=n).contains(&left)
+    {
+        m.counter = n - left;
+    }
     Ok(m)
 }
 
@@ -188,6 +233,10 @@ fn item(g: &mut Game, c: &SnapCard) -> Result<Item, String> {
     let id = card_of(c)?;
     Ok(match db().get(id).kind {
         CardKind::Minion => Item::Minion(minion(g, c)?),
+        _ if db().get(id).id == TRIPLE_REWARD => Item::Spell {
+            card: id,
+            data: c.value.unwrap_or(0),
+        },
         _ => Item::spell(id),
     })
 }
@@ -334,6 +383,16 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
     }
     g.players[0].stats.won_last = snap.won_last;
     g.players[0].stats.lost_last = snap.lost_last;
+    let st = &mut g.players[0].stats;
+    st.gem_atk = snap.gem_atk;
+    st.gem_hp = snap.gem_hp;
+    st.spell_atk = snap.spell_atk;
+    st.spell_hp = snap.spell_hp;
+    st.tavern_atk = snap.tavern_atk;
+    st.tavern_hp = snap.tavern_hp;
+    st.tavern_elemental_atk = snap.tavern_elemental_atk;
+    st.tavern_elemental_hp = snap.tavern_elemental_hp;
+    g.players[0].fodder_queue = snap.fodder.clone();
     if !snap.opponents.is_empty() {
         let n = g.players.len();
         let pl = &mut g.players[0];

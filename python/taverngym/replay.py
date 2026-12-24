@@ -57,6 +57,14 @@ KEYWORD_TAGS = {
     "TAUNT": 190, "DIVINE_SHIELD": 194, "WINDFURY": 189, "STEALTH": 191, "POISONOUS": 363,
     "REBORN": 1085, "VENOMOUS": 2853, "MEGA_WINDFURY": 1366, "MAGNETIC": 849,
 }
+# On the player: the extra stats of Blood Gems and Tavern spells "this game". On a card: the
+# first number its text fills in: what is left of a countdown, the Tier of a Triple Reward.
+GEM_ATK, GEM_HP, SPELL_ATK, SPELL_HP = 1844, 2827, 3989, 3990
+SCRIPT_DATA, SCRIPT_DATA_2, ATTACHED = 2, 3, 40
+# Enchantments on the player that hold the extra stats of the minions in the Tavern.
+SHOP_BUFFS = {"BG_ShopBuff": "tavern", "BG_ShopBuff_Elemental": "tavern_elemental"}
+# The enchantment that counts the Fodders waiting for the next Refresh, and the two after it.
+FODDER_QUEUE, FODDER_TAGS = "BG35_150pe", (SCRIPT_DATA, SCRIPT_DATA_2, 2889)
 Z_PLAY, Z_HAND, Z_SETASIDE = 1, 3, 6
 T_HERO, T_MINION, T_SPELL, T_HERO_POWER, T_BG_SPELL = 3, 4, 5, 10, 42
 BLOCK_PLAY = "7"
@@ -260,7 +268,26 @@ class _State:
             c["hp"] = self.tag(e, HEALTH) - self.tag(e, DAMAGE)
             c["golden"] = self.tag(e, PREMIUM) > 0
             c["keywords"] = [k for k, t in KEYWORD_TAGS.items() if self.tag(e, t)]
+        if self.tag(e, SCRIPT_DATA) > 0:
+            c["value"] = self.tag(e, SCRIPT_DATA)
         return c
+
+    def this_game(self):
+        """What enchantments on the player keep, by snapshot field: the "minions in the Tavern
+        have +X/+Y this game" bonuses and the Fodders waiting for the next Refreshes."""
+        pe, _ = self.main_player
+        out, fodder = Counter(), Counter()
+        for e, card in self.card.items():
+            if card != FODDER_QUEUE and card not in SHOP_BUFFS:
+                continue
+            if self.tag(e, ATTACHED) != pe or self.tag(e, ZONE) != Z_PLAY:
+                continue
+            if card == FODDER_QUEUE:
+                fodder.update({i: self.tag(e, t) for i, t in enumerate(FODDER_TAGS)})
+            else:
+                out[SHOP_BUFFS[card] + "_atk"] += self.tag(e, SCRIPT_DATA)
+                out[SHOP_BUFFS[card] + "_hp"] += self.tag(e, SCRIPT_DATA_2)
+        return {**out, "fodder": [min(fodder[i], 255) for i in range(len(FODDER_TAGS))]}
 
     def snapshot(self):
         pe, _ = self.main_player
@@ -282,6 +309,11 @@ class _State:
             "shop": [self.snap_card(e) for e in shop],
             "won_last": won,
             "lost_last": lost,
+            "gem_atk": self.tag(pe, GEM_ATK),
+            "gem_hp": self.tag(pe, GEM_HP),
+            "spell_atk": self.tag(pe, SPELL_ATK),
+            "spell_hp": self.tag(pe, SPELL_HP),
+            **self.this_game(),
             "opponents": self.opponents(),
         }
 
