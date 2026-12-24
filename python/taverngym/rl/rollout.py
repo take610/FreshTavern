@@ -9,7 +9,8 @@ transitions are returned with GAE advantages; an open last transition carries ov
 next rollout, so no reward is lost at a rollout boundary.
 
 `step_penalty` is subtracted from the reward of every action that is neither End Turn nor a
-pending choice (`taverngym.rl.actions.penalized`), so a policy cannot pad its turns for free.
+pending choice, and `move_penalty` more from a warband move's
+(`taverngym.rl.actions.action_costs`), so a policy cannot pad its turns for free.
 """
 
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
-from taverngym.rl.actions import penalized
+from taverngym.rl.actions import action_costs
 
 
 @dataclass
@@ -64,10 +65,11 @@ def _tensors(obs, idx, device):
 
 
 class RolloutCollector:
-    def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0):
+    def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
+                 move_penalty=0.0):
         self.env, self.model = env, model
         self.gamma, self.lam, self.device = gamma, lam, device
-        self.step_penalty = float(step_penalty)
+        self.step_penalty, self.move_penalty = float(step_penalty), float(move_penalty)
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
@@ -82,7 +84,7 @@ class RolloutCollector:
         a, logp, v = self.model.act(f, c, m)
         a, logp, v = a.cpu().numpy(), logp.cpu().numpy(), v.cpu().numpy()
         actions[ready] = a
-        cost = self.step_penalty * penalized(a) if self.step_penalty else np.zeros(a.size)
+        cost = action_costs(a, self.step_penalty, self.move_penalty)
         for k, s in enumerate(ready):
             t = self.traj[s]
             if t and not t[-1].done and t[-1].next_value is None:

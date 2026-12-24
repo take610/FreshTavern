@@ -220,7 +220,7 @@ of the learning seat, so the default discount is per decision, `gamma = 0.999`, 
 
 With seven minions in the warband, 42 of the legal actions are moves, and pressing Freeze a
 second time unfreezes the Tavern; neither advances the game, so an untrained policy spends many
-decisions on them. Training (`bc` and `ppo`) therefore runs under three limits, set in
+decisions on them. Training (`bc` and `ppo`) therefore runs under these limits, set in
 [actions.py](../python/taverngym/rl/actions.py):
 
 | Option | Default | Effect |
@@ -228,6 +228,7 @@ decisions on them. Training (`bc` and `ppo`) therefore runs under three limits, 
 | `--turn-action-caps` | `20 25 30 35 40` | At most this many actions in turn 1, 2, ... (the last value for later turns); past it only End Turn and pending choices are legal (`RulesConfig::turn_action_caps`). `--turn-action-caps` with no value removes the cap. |
 | `--freeze-presses` | `1` | Freeze presses per turn (`RulesConfig::freeze_presses_per_turn`): the Tavern can be frozen once and not unfrozen again. `0` keeps the game's 10. |
 | `--step-penalty` | `0.001` | PPO only: subtracted from the reward of every action other than End Turn and a pending choice. |
+| `--move-penalty` | `0` | PPO only: subtracted on top of it from the reward of every warband move. A policy making 5 moves a turn over 14 turns loses about one placement (2/7) at `0.004`. |
 
 The caps leave room for the scripted bot's turns (its 99th percentile over 100 games is 8
 actions in turn 1, about 20 by turn 7 and about 40 from turn 8 on; it rarely goes past 40). The two rule limits apply
