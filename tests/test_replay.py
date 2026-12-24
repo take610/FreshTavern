@@ -125,6 +125,61 @@ def test_snapshot_hero_choice_and_target_ids():
     assert board[0]["eid"] == replay.ENTITY_OFFSET + 55
 
 
+def test_this_game_bonuses_are_read_from_the_log():
+    st = replay._State()
+    st.main_player = (2, 7)
+    st.tags[2] = {R.GEM_ATK: 3, R.GEM_HP: 1, R.SPELL_ATK: 2, R.SPELL_HP: 5}
+    # A buff enchantment on the player counts; one on another player does not.
+    for e, owner in ((50, 2), (51, 3)):
+        st.card[e] = "BG_ShopBuff"
+        st.tags[e] = {R.ATTACHED: owner, R.ZONE: R.Z_PLAY, R.SCRIPT_DATA: 4,
+                      R.SCRIPT_DATA_2: 6}
+    s = st.snapshot()
+    assert (s["gem_atk"], s["gem_hp"], s["spell_atk"], s["spell_hp"]) == (3, 1, 2, 5)
+    assert (s["tavern_atk"], s["tavern_hp"]) == (4, 6)
+
+
+def test_snapshot_bonuses_apply_to_the_next_action():
+    def after(action, **extra):
+        snap = {"turn": 8, "health": 30, "tier": 4, "gold": 5,
+                "board": [{"id": "BG25_013", "atk": 10, "hp": 12, "entity": 55}],
+                "hand": [{"id": "BG20_GEM"}], **extra}
+        g = taverngym.Game.from_snapshot(json.dumps(snap), 1)
+        g.step(0, action)
+        if action != R.A_REFRESH:
+            g.step(0, R.A_CHOOSE)
+        return json.loads(g.view(0))["me"]
+
+    m = after(R.A_PLAY, gem_atk=3, gem_hp=1)["board"][0]
+    assert (m["atk"], m["hp"]) == (10 + 1 + 3, 12 + 1 + 1)
+
+    def total(me):
+        return sum(c["atk"] for c in me["shop"] if c.get("atk") is not None)
+
+    plain, buffed = after(R.A_REFRESH), after(R.A_REFRESH, tavern_atk=4, tavern_hp=6)
+    n = sum(bool(c.get("hp")) for c in plain["shop"])  # minions; a spell has no Health
+    assert n and total(buffed) == total(plain) + 4 * n
+
+
+def test_snapshot_countdowns_go_on_where_the_replay_was():
+    snap = {"turn": 8, "health": 30, "tier": 4, "gold": 5,
+            "board": [{"id": "DBF_134587", "value": 2}, {"id": "BG25_013", "value": 2}]}
+    board = json.loads(taverngym.Game.from_snapshot(json.dumps(snap)).view(0))["me"]["board"]
+    # "After you spend 5 Gold, ... (5 left!)"; a card without a countdown ignores the value.
+    assert [m["counter"] for m in board] == [3, 0]
+
+
+def test_a_triple_reward_keeps_its_tier():
+    tiers = {c["id"]: c["tier"] for c in json.loads(taverngym.catalog_json())}
+    snap = {"turn": 9, "health": 30, "tier": 5, "gold": 0,
+            "hand": [{"id": "TB_BaconShop_Triples_01", "value": 6}]}
+    g = taverngym.Game.from_snapshot(json.dumps(snap))
+    g.step(0, R.A_PLAY)
+    offer = json.loads(g.view(0))["me"]["pending"]
+    assert offer["kind"] == "discover"
+    assert {tiers[o["id"]] for o in offer["options"]} == {6}
+
+
 def test_unknown_cards_are_refused():
     with pytest.raises(ValueError, match="unknown card"):
         taverngym.Game.from_snapshot(json.dumps(
