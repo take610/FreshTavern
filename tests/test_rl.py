@@ -11,10 +11,10 @@ import taverngym
 from taverngym import BatchEnv
 from taverngym.rl import bc, ppo
 from taverngym.rl.evaluate import evaluate
-from taverngym.rl.growth import growth, table
+from taverngym.rl.growth import BOARD_AT, growth, table
 from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
 from taverngym.rl.opponents import BoardSchedule, PastPolicies, load_boards
-from taverngym.rl.rollout import EpisodeStats, RolloutCollector
+from taverngym.rl.rollout import EpisodeStats, RolloutCollector, _Step
 
 SMALL = {"hidden": 64, "card_dim": 8, "layers": 1}
 
@@ -637,3 +637,26 @@ def test_growth_compares_with_the_human(tmp_path):
     assert growth(model, recs, turns=[8], samples=2)[0]["positions"] == 1
     with pytest.raises(ValueError, match="starts"):
         growth("bot", recs, turns=[5])
+
+
+def test_growth_reward_pays_the_change_of_the_warband():
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    col = RolloutCollector(BatchEnv(1, seed=3), model, growth_reward=0.5)
+    before = np.zeros_like(col.obs["features"][0])
+    after = before.copy()
+    before[BOARD_AT + 1:BOARD_AT + 3] = 0.1, 0.2  # 1/2
+    after[BOARD_AT + 1:BOARD_AT + 3] = 0.3, 0.4  # 3/4
+    step = _Step(before, None, None, 0, 0.0, 0.0, reward=-0.001)
+    col.traj[0] = [step]
+    col._close(0, after, 0.25)
+    assert step.next_value == 0.25
+    assert step.reward == pytest.approx(-0.001 + 0.5 * np.log(8 / 4), abs=1e-5)
+    col._close(0, before, 1.0)  # already closed: counted once
+    assert step.next_value == 0.25
+    # Without the option nothing is added.
+    col.growth_reward = 0.0
+    step = _Step(before, None, None, 0, 0.0, 0.0)
+    col.traj[0] = [step]
+    col._close(0, after, 0.25)
+    assert step.reward == 0.0

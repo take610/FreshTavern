@@ -319,6 +319,12 @@ The log counts these games apart (`practice_mean_placement`...), and `--eval-eve
 ones (`eval_practice_mean_placement`...; `eval --practice 7 11` measures them alone). What a replay
 does not give (the pool, the opponents' hands, counters of the hero) starts afresh.
 
+Placements alone teach little there: against human warbands several times larger, a warband that
+grows by a tenth places like one that does not grow. `--growth-reward C` (default `0`) adds C x the
+change of log(1 + total stats of the warband) between two decisions, in every game: doubling the
+warband is worth about 0.7 C, and one place is worth 0.29. It changes what the policy aims for, so
+keep it small.
+
 `growth` shows what the practice is for: the stats a policy adds to a human's warband in one turn,
 next to what the human added.
 

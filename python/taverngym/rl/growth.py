@@ -17,10 +17,15 @@ import torch
 BOARD_AT, N_BOARD, CARD_F = 68, 7, 34  # crates/taverngym/src/obs.rs
 
 
+def warband_stats(features):
+    """Total Attack + Health of the warband in an observation."""
+    b = features[BOARD_AT:BOARD_AT + N_BOARD * CARD_F].reshape(N_BOARD, CARD_F)
+    return float(b[:, 1:3].sum() * 10)
+
+
 def _state(features):
     """(total stats of the warband, Gold) from an observation."""
-    b = features[BOARD_AT:BOARD_AT + N_BOARD * CARD_F].reshape(N_BOARD, CARD_F)
-    return float(b[:, 1:3].sum() * 10), float(features[7] * 10)
+    return warband_stats(features), float(features[7] * 10)
 
 
 def _positions(recordings, turns, rules, samples):
