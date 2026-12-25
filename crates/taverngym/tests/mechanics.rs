@@ -2197,6 +2197,7 @@ fn golden_pirates() {
         combined: false,
         held: false,
         held_gold: 0,
+        scroll: false,
     });
     play_last(&mut g, 0); // play the golden Laureate
     let x = g.players[0].hand[0].item.as_minion().unwrap();
@@ -5669,6 +5670,7 @@ fn demon_card_rules() {
         combined: false,
         held: false,
         held_gold: 0,
+        scroll: false,
     });
     g.apply(0, Action::Play { hand: 0, pos: 0 }).unwrap();
     assert!(g.players[0].pending.is_empty());
@@ -7444,10 +7446,8 @@ fn dark_gift_type_table_helpers() {
 #[test]
 fn timeworn_candelabra_follows_the_timewarp_offer_rules() {
     use taverngym::debug::{DebugCmd, run_debug};
-    use taverngym::types::Races;
     for seed in 0..40 {
-        // Major Timewarp, five Murlocs: two of the three options are tied to Murlocs, and no
-        // option is tied to a type that isn't in the lobby.
+        // Major Timewarp: no option is tied to a type that isn't in the lobby.
         let mut g = murloc_game(seed, 9, RulesConfig::default());
         let lobby = g.lobby_races;
         run_debug(
@@ -7468,13 +7468,6 @@ fn timeworn_candelabra_follows_the_timewarp_offer_rules() {
         assert!(
             o.iter()
                 .all(|m| tied(m).is_none() || tied(m).intersects(lobby))
-        );
-        assert!(
-            o.iter()
-                .filter(|m| tied(m).intersects(Races::MURLOC))
-                .count()
-                >= 2,
-            "seed {seed}"
         );
         // Minor Timewarp with an empty warband: cards that need four minions are not offered.
         let mut g = murloc_game(seed, 6, RulesConfig::default());
@@ -7606,8 +7599,7 @@ fn timewarp_discovers_and_menagerie_cards_follow_the_visit_rules() {
         for major in [false, true] {
             let offer = g.with_recruit(0, |c| timewarp::offer(c, 0, major));
             for (it, _) in offer {
-                let id = db().get(it.card()).id.as_str();
-                assert!(!["BG34_Giant_679", "BG34_Giant_205", "BG34_Giant_684"].contains(&id));
+                assert!(!db().get(it.card()).tw_menagerie);
             }
         }
     }

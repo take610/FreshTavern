@@ -20,7 +20,12 @@ follow 37.2.2.
   are written by hand in `tools/overlays/37.2.2.manual.json`; they are listed in
   `tools/overlays/37.2.2.review.json`.
 - Chinese texts get the new numbers when only numbers changed; otherwise they are left empty.
-- `tools/gen_carddb.py` applies 37.0.2, 37.2, 37.2.manual, 37.2.2 and 37.2.2.manual.
+- `tools/overlays/37.2.2.timewarp.json` holds the offer rules of the Timewarp cards from the client
+  data, five returning cards the 37.2 overlay had held back and the ban of Timewarped Looter
+  ([TIMEWARP.md](TIMEWARP.md)). Attack, Health, Cost and Tier of every Timewarp card agree with
+  the client data 37.2.2.260263.
+- `tools/gen_carddb.py` applies 37.0.2, 37.2, 37.2.manual, 37.2.2, 37.2.2.manual and
+  37.2.2.timewarp.
 
 ### Fixes to the 37.2 builder
 
@@ -41,7 +46,7 @@ source). Changes that alter behavior:
 - Geopriestess and Earthsong skip themselves; Sin'dorei Straight Shot also removes Reborn and
   Resilient.
 - Cage Gnawer has Avenge (3) casting Goldrinn's Blessing; Spawn of N'Zoth gives only peak Attack;
-  Recyclebot gives 2 (Golden 4) Satellites; Soldier returns in combat.
+  Recyclebot gives 2 Satellites (Golden: 2 Golden ones); Soldier returns in combat.
 - Sr. Scout's cap is 7 when Tier 7 is open; Timewarped Zerus can't become Sr. Scout or a Mission
   minion.
 - Tumultuous Growth can't be cast at random (Yogg, Untamed Sorcery, random spells).
@@ -57,7 +62,7 @@ source). Changes that alter behavior:
 
 ## Guesses
 
-- Recyclebot's Golden amount (4 Satellites) and the Golden numbers of "improve" effects (Eclectic
+- The Golden numbers of "improve" effects (Eclectic
   Shaman, Nether Drake, Land Upheaver) assume the Golden card doubles them.
 
 ## Not implemented

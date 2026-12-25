@@ -74,6 +74,11 @@ BLOCK_PLAY = "7"
 N_POS, N_BOARD = 8, 7
 A_END, A_REFRESH, A_FREEZE, A_UPGRADE, A_HERO_POWER = 0, 1, 2, 3, 4
 A_CHOOSE = 30
+# What opens a Timewarped Tavern visit: the turn 6 and 9 system and the Hero Powers of Murozond,
+# Morchie and Eternus. Its options are cards to buy with Chronum, not a Discover.
+TIMEWARP_SOURCES = {"BG34_BlackMarket", "BG34_HERO_000p", "BG34_HERO_004p", "BG37_HERO_301p"}
+TIMEWARP_CHRONUM = 2  # received at each visit
+INVESTMENT = "BG34_Treasure_300"  # 1 extra Chronum at the next visit
 ENTITY_OFFSET = 1 << 30  # taverngym::replay::ENTITY_OFFSET
 A_BUY, A_SELL, A_ACTIVATE, A_PLAY, A_MAGNETIZE, A_MOVE = 8, 16, 23, 46, 126, 196
 
@@ -345,8 +350,8 @@ def decisions(xml_bytes):
 
     A target entity is the replay entity a played card or Hero Power targeted: the engine asks
     for it as a pending choice after the action, which `extract` turns into a second
-    decision. Choices (Discover, hero, Hero Power and trinket offers) are decisions whose
-    snapshot holds the offer as `pending` and whose action chooses the picked option."""
+    decision. Choices (Discover, hero, Hero Power, trinket and Timewarp offers) are decisions
+    whose snapshot holds the offer as `pending` and whose action chooses the picked option."""
     root = ET.parse(io.BytesIO(xml_bytes)).getroot()
     game = root.find("Game")
     st = _State()
@@ -388,6 +393,7 @@ def decisions(xml_bytes):
         return None, "no_action"
 
     window = []
+    chronum = {"turn": None, "left": 0, "saved": 0}  # of the open Timewarp visit; for the next
     last_choice = None  # (snapshot, option entities, kind) of the open offer
     for el in events:
         t = el.tag
@@ -420,6 +426,13 @@ def decisions(xml_bytes):
                 src = st.card.get(int(el.get("source") or 0))
                 snap["pending"] = {"kind": kind, "options": [{"id": c} for c in cards],
                                    "source": card_id(src) if src else None}
+                if src in TIMEWARP_SOURCES:
+                    kind = "timewarp"
+                    if chronum["turn"] != snap["turn"] or chronum["left"] <= 0:
+                        chronum.update(turn=snap["turn"], saved=0,
+                                       left=TIMEWARP_CHRONUM + chronum["saved"])
+                    snap["pending"].update(kind=kind, chronum=chronum["left"],
+                                           costs=[st.tag(e, COST) for e in opts])
                 last_choice = (snap, opts, kind)
             else:
                 yield None, None, "choice_unsupported", None
@@ -428,6 +441,9 @@ def decisions(xml_bytes):
             # Choices ids repeat; a pick answers the player's latest open offer.
             (snap, opts, kind), last_choice = last_choice, None
             picked = [int(c.get("entity")) for c in el if c.tag == "Choice"]
+            if kind == "timewarp":
+                chronum["left"] -= sum(st.tag(e, COST) for e in picked)
+                chronum["saved"] += sum(st.card.get(e) == INVESTMENT for e in picked)
             if len(picked) == 1 and picked[0] in opts and opts.index(picked[0]) < 16:
                 yield snap, A_CHOOSE + opts.index(picked[0]), "choose_" + kind, None
             else:

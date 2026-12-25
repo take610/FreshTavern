@@ -460,6 +460,9 @@ pub struct HandCard {
     /// Tier (Faelin).
     #[serde(default)]
     pub held_gold: i32,
+    /// What Timewarped Scroll turned into: it changes again at the start of each turn in hand.
+    #[serde(default)]
+    pub scroll: bool,
 }
 
 /// The most Secrets a player can have in play (a rule of the game; the observation has a

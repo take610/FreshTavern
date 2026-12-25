@@ -243,6 +243,11 @@ pub struct CardDef {
     pub tw_types: Races,
     pub tw_weight: u32,
     pub tw_min_minions: u8,
+    /// Offered to players who don't collect its type too (or a card without a type). A card
+    /// that is not open and has no type is only met through a Discover or an empty warband.
+    pub tw_open: bool,
+    /// Offered only with minions of three different types.
+    pub tw_menagerie: bool,
     /// Dark Gift offer window (first turn, last turn inclusive; None = open ended).
     pub window: Option<(u8, Option<u8>)>,
 }
@@ -316,6 +321,10 @@ struct RawCard {
     tw_weight: Option<u32>,
     #[serde(default)]
     tw_min_minions: u8,
+    #[serde(default)]
+    tw_open: bool,
+    #[serde(default)]
+    tw_menagerie: bool,
     #[serde(default)]
     window: Option<(Option<u8>, Option<u8>)>,
 }
@@ -433,6 +442,8 @@ impl CardDb {
                         .fold(Races::NONE, |a, r| a.union(Races::from_name(r))),
                     tw_weight: c.tw_weight.unwrap_or(100),
                     tw_min_minions: c.tw_min_minions,
+                    tw_open: c.tw_open,
+                    tw_menagerie: c.tw_menagerie,
                     window: c.window.map(|(a, b)| (a.unwrap_or(0), b)),
                 }
             })

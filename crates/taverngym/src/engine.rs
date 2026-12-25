@@ -3251,6 +3251,7 @@ impl<'g> Ctx<'g> {
             combined: false,
             held: false,
             held_gold: 0,
+            scroll: false,
         });
         self.emit(Event::CardAdded { side, hid });
         if !self.combat {

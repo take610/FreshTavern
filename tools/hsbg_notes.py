@@ -8,7 +8,8 @@ turns that page into an overlay for tools/gen_carddb.py:
     python tools/hsbg_notes.py fetch 37.2.2     # write tools/snapshots/hsbg_37.2.2.json
     python tools/hsbg_notes.py overlay 37.2.2   # write tools/overlays/37.2.2.json
     python tools/gen_carddb.py --base crates/taverngym/data/cards.json \\
-        --overlay tools/overlays/37.2.2.json --overlay tools/overlays/37.2.2.manual.json
+        --overlay tools/overlays/37.2.2.json --overlay tools/overlays/37.2.2.manual.json \\
+        --overlay tools/overlays/37.2.2.timewarp.json
 
 `overlay` is offline. It matches cards by name against the previous patch's table
 (`tools/snapshots/cards_<base>.json.gz`) and checks every "old" value against it: a mismatch

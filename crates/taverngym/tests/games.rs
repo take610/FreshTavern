@@ -24,6 +24,37 @@ fn check_invariants(g: &Game) {
     }
 }
 
+/// Whole games with the Timewarped Tavern on: every player visits on turns 6 and 9, and the
+/// games end as usual.
+#[test]
+fn bot_games_with_the_timewarp_complete() {
+    let mut timewarped = 0;
+    for seed in 0..30u64 {
+        let cfg = RulesConfig {
+            timewarp_enabled: true,
+            record_log: true,
+            ..RulesConfig::default()
+        };
+        let g = run_bot_game(seed, cfg);
+        assert_eq!(g.phase, Phase::GameOver, "seed {seed}, turn {}", g.turn);
+        check_invariants(&g);
+        for kind in ["Minor", "Major"] {
+            let visits = g
+                .log
+                .iter()
+                .filter(|l| l.contains(&format!("visits the {kind} Timewarp")))
+                .count();
+            assert!(visits >= 4, "seed {seed}: {visits} {kind} visits");
+        }
+        timewarped += g
+            .log
+            .iter()
+            .filter(|l| l.contains("from the Timewarp"))
+            .count();
+    }
+    assert!(timewarped > 30 * 8, "{timewarped} cards bought");
+}
+
 #[test]
 fn bot_games_complete() {
     let mut turns = vec![];
