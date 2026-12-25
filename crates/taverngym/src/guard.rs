@@ -3,7 +3,8 @@
 //! A game worker that runs out of stack dies of a bare SIGSEGV inside the Python extension: a
 //! cdylib installs no overflow handler, so not even Rust's "has overflowed its stack" appears.
 //! The engine's re-entrant entry points (events, summons, deaths,
-//! Battlecries, casts, cards added to the hand, Discovers, attacks) call [`Ctx::guard`]: it notes
+//! Battlecries, casts, cards added to the hand, Discovers, attacks, minions that watch stat
+//! gains) call [`Ctx::guard`]: it notes
 //! the entry point in the context's trail and checks the stack against a floor. Below the floor it
 //! panics with the trail - in a runaway recursion, the cycle - and writes the game to a JSON file
 //! (directory `TAVERNGYM_GUARD_DIR`, else the current one).
@@ -70,9 +71,10 @@ pub enum Site {
     Magnetize,
     Attack,
     AttackNow,
+    StatWatcher,
 }
 
-const SITES: [(Site, &str); 15] = [
+const SITES: [(Site, &str); 16] = [
     (Site::Event, "event"),
     (Site::Summon, "summon"),
     (Site::Deathrattles, "deathrattles"),
@@ -88,6 +90,7 @@ const SITES: [(Site, &str); 15] = [
     (Site::Magnetize, "magnetize"),
     (Site::Attack, "attack"),
     (Site::AttackNow, "attack now"),
+    (Site::StatWatcher, "stat watcher"),
 ];
 
 /// `event::ev` bits in order.

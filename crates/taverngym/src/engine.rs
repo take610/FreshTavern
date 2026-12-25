@@ -622,6 +622,8 @@ pub struct Ctx<'g> {
     pub(crate) stack_floor: usize,
     pub(crate) trail: [(u8, u32); crate::guard::TRAIL],
     pub(crate) trail_n: u32,
+    /// A Tentacle of C'Thun is gaining stats (see `stat_watchers`).
+    tentacle_gain: bool,
 }
 
 impl<'g> Ctx<'g> {
@@ -683,6 +685,7 @@ impl<'g> Ctx<'g> {
             storm_offer: false,
             stack_floor: crate::guard::floor(),
             trail: [(0, 0); crate::guard::TRAIL],
+            tentacle_gain: false,
             trail_n: 0,
         };
         if combat {
@@ -1183,8 +1186,13 @@ impl<'g> Ctx<'g> {
     }
 
     /// Tentacle of C'Thun: after a different friendly minion gains stats, +1/+1 (+2/+2) until
-    /// next turn. Its own gains and Mishmash's don't trigger it again.
+    /// next turn. Its own gains and Mishmash's don't trigger it again, nor does what other cards
+    /// add because of a Tentacle's gain: with a Timewarped Whelp Smuggler, two Tentacles would
+    /// trigger each other forever.
     fn stat_watchers(&mut self, eid: EntityId) {
+        if self.tentacle_gain {
+            return;
+        }
         let (tentacle, mishmash, _) = stat_watcher_ids();
         if self.src.is_some_and(|s| {
             let n = db().normal_of(s);
@@ -1205,8 +1213,11 @@ impl<'g> Ctx<'g> {
             .collect();
         for (w, golden) in watchers {
             let g = if golden { 2 } else { 1 };
+            self.guard(crate::guard::Site::StatWatcher, tentacle.0);
             let prev = self.src.replace(tentacle);
+            self.tentacle_gain = true;
             self.buff_temp(w, g, g);
+            self.tentacle_gain = false;
             self.src = prev;
         }
     }
@@ -1305,6 +1316,7 @@ impl<'g> Ctx<'g> {
                 .map(|m| if m.golden { 6 } else { 3 })
                 .sum();
             if hp > 0 {
+                self.guard(crate::guard::Site::StatWatcher, smuggler.0);
                 let prev = self.src.replace(smuggler);
                 self.buff(eid, 0, hp);
                 self.src = prev;
