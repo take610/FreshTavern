@@ -289,3 +289,34 @@ def test_lobby_tribes_are_the_ones_the_tavern_offers():
     i = taverngym.OBS_FLOATS  # the lobby's tribes are visible in the observation
     f = np.frombuffer(g.observe(0)[0], dtype="<f4")
     assert len(f) == i and f[42:53].sum() == 5
+
+
+def test_a_replay_becomes_a_recorded_opponent(tmp_path):
+    rec = replay.recording(list(replay.decisions(tiny_replay())), "game1")
+    assert (rec["name"], rec["placement"], rec["hero"]) == ("game1", 3, "TB_BaconShop_HERO_01")
+    # Turn 1 ends with the minion that was bought and played.
+    assert [t["turn"] for t in rec["turns"]] == [1, 2]
+    assert [c["id"] for c in rec["turns"][0]["board"]] == ["BG25_001"]
+
+    names = [f"g{i}" for i in range(20)]
+    for n in names:
+        (tmp_path / f"{n}.xml").write_bytes(tiny_replay())
+    out = tmp_path / "boards.json"
+    assert replay.main(["boards", str(tmp_path), str(out)]) == 0
+    data = json.loads(out.read_text())
+    assert {r["name"] for r in data["eval"]} == {n for n in names if replay.held_out(n)}
+    assert len(data["eval"]) + len(data["train"]) == 20 and data["eval"] and data["train"]
+    env = taverngym.BatchEnv(1, seed=0)
+    assert env.set_recordings(data["train"]) == len(data["train"])
+
+
+def test_recordings_are_sorted_weakest_first(tmp_path):
+    paths = []
+    for place in (1, 8, 3):
+        xml = tiny_replay().decode().replace(f'tag="{R.LEADERBOARD_PLACE}" value="3"',
+                                             f'tag="{R.LEADERBOARD_PLACE}" value="{place}"')
+        paths.append(tmp_path / f"p{place}.xml")
+        paths[-1].write_text(xml)
+    (tmp_path / "bad.xml").write_text("<HSReplay>")
+    recs = replay.recordings([*paths, tmp_path / "bad.xml"], log=lambda *_: None)
+    assert [r["placement"] for r in recs] == [8, 3, 1]

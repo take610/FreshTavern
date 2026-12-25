@@ -12,7 +12,8 @@ from taverngym import BatchEnv
 from taverngym.rl import bc, ppo
 from taverngym.rl.evaluate import evaluate
 from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
-from taverngym.rl.rollout import RolloutCollector
+from taverngym.rl.opponents import BoardSchedule, PastPolicies, load_boards
+from taverngym.rl.rollout import EpisodeStats, RolloutCollector
 
 SMALL = {"hidden": 64, "card_dim": 8, "layers": 1}
 
@@ -511,3 +512,81 @@ def test_ppo_run_with_the_kl_term_decays_and_resumes(tmp_path):
     assert [r["bc_kl_coef"] for r in recs] == [0.0, 0.375, 0.25, 0.125, 0.0]
     assert all(np.isfinite(r["bc_kl"]) for r in recs)
     assert recs[0]["bc_kl"] == pytest.approx(0, abs=1e-6) and recs[-1]["bc_kl"] > 0
+
+
+def boards_file(tmp_path):
+    big = [{"id": "BG25_001", "atk": 500, "hp": 500}] * 7
+    rec = {"placement": 1, "turns": [{"turn": 1, "tier": 3, "health": 30, "gold": 0, "board": big}]}
+    path = tmp_path / "boards.json"
+    path.write_text(json.dumps({"train": [rec], "eval": [rec, rec]}))
+    return path
+
+
+def test_evaluate_against_human_boards(tmp_path):
+    path = boards_file(tmp_path)
+    assert len(load_boards(path, "eval")) == 2
+    kw = dict(episodes=8, games=8, env_threads=1)
+    hard = evaluate("bot", recordings=load_boards(path, "eval"), **kw)
+    assert hard["mean_placement"] >= 6 and hard["mean_placement"] > evaluate(
+        "bot", **kw)["mean_placement"]
+    path.write_text(json.dumps({"train": [], "eval": []}))
+    with pytest.raises(ValueError, match="train"):
+        load_boards(path, "train")
+
+
+def test_board_schedule_follows_the_mean_placement():
+    s = BoardSchedule(level=0.1, target=4.5, window=4, step=0.05)
+    assert not s.update([1, 1, 1])  # too few games to judge
+    assert s.update([1]) and s.level == pytest.approx(0.15)
+    assert not s.update([4, 5, 4, 5])
+    for _ in range(5):
+        s.update([8, 8, 8, 8])
+    assert s.level == 0.0
+    fixed = BoardSchedule(level=0.4, target=0, window=1)
+    assert not fixed.update([1, 1]) and fixed.level == 0.4
+    with pytest.raises(ValueError):
+        BoardSchedule(level=2)
+
+
+def test_past_policies_play_their_seats_only(tmp_path):
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    for name in ("a", "b"):
+        save_checkpoint(tmp_path / f"{name}.pt", ActorCritic.for_env(**SMALL))
+    env = BatchEnv(4, seed=1, controlled=(0, 6, 7))
+    env.set_learners([0])
+    slots = [i for i in range(env.n_slots) if i % 3]
+    past = PastPolicies([tmp_path / "a.pt", tmp_path / "b.pt"], env, slots)
+    obs = env.observe()
+    actions = np.full(env.n_slots, -1)
+    past.act(obs, actions)
+    ready = np.flatnonzero(obs["ready"])
+    assert all(actions[s] == -1 for s in ready if s % 3 == 0)
+    assert all(obs["action_mask"][s][actions[s]] for s in ready if s % 3)
+    stats = EpisodeStats()
+    col = RolloutCollector(env, model, past=past)
+    for _ in range(12):
+        col.collect(100, stats)
+        assert all(not t for s, t in enumerate(col.traj) if s % 3)
+    # Only the learner's episodes are counted: one per game that started again.
+    assert sum(env.episode_index(i) for i in range(4)) == len(stats.placements) > 0
+    assert past.episode == [env.episode_index(i) for i in range(4)]
+
+
+def test_ppo_with_human_boards_and_past_policies(tmp_path):
+    save_checkpoint(tmp_path / "old.pt", ActorCritic.for_env(**SMALL))
+    run = tmp_path / "ppo"
+    common = dict(run=str(run), games=4, steps=16, minibatch=32, env_threads=1,
+                  torch_threads=1, eval_every=2, eval_episodes=2, eval_games=2, save_every=2,
+                  keep_every=0, device="cpu", boards=str(boards_file(tmp_path)),
+                  past_policies=[str(tmp_path / "old.pt")], **SMALL)
+    ppo.train(ppo.PPOConfig(iters=2, boards_share=0.3, **common))
+    recs = [json.loads(x) for x in (run / "log.jsonl").read_text().splitlines()]
+    assert recs[0]["boards_level"] == 0.3 and "eval_boards_episodes" in recs[1]
+    assert load_checkpoint(run / "final.pt")[1]["boards_level"] == 0.3
+    # A resumed run goes on from the level it had reached, not from --boards-share.
+    ppo.train(ppo.PPOConfig(iters=3, resume="auto", **common))
+    recs = [json.loads(x) for x in (run / "log.jsonl").read_text().splitlines()]
+    assert recs[2]["boards_level"] == 0.3
+    with pytest.raises(ValueError, match="past-seats"):
+        ppo.train(ppo.PPOConfig(iters=3, **{**common, "past_seats": 8}))

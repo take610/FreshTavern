@@ -120,3 +120,29 @@ def test_bot_actions_are_legal_and_do_not_change_the_games():
         ra, da, _ = a.step(act)
         rb, db, _ = b.step(act)
         assert np.array_equal(ra, rb) and np.array_equal(da, db)
+
+
+def test_recorded_opponents_and_learners():
+    env = BatchEnv(2, seed=3, controlled=(0, 7))
+    with pytest.raises(ValueError, match="no recordings"):
+        env.set_recorded_mix(0.5)
+    with pytest.raises(ValueError, match="no turns"):
+        env.set_recordings([{"placement": 1, "turns": []}])
+    big = [{"id": "BG25_001", "atk": 500, "hp": 500}] * 7
+    rec = {"placement": 1, "turns": [{"turn": 1, "tier": 3, "health": 30, "gold": 0, "board": big}]}
+    assert env.set_recordings([rec]) == 1
+    with pytest.raises(ValueError):
+        env.set_recorded_mix(1.5)
+    with pytest.raises(ValueError):
+        env.set_recorded_mix(0.5, 0.6, 0.4)
+    env.set_recorded_mix(1.0)
+    env.restart()
+    with pytest.raises(ValueError, match="learners"):
+        env.set_learners([1])
+    env.set_learners([0])
+    # The bot loses to 500/500 minions from the first turn on.
+    places = []
+    while len(places) < 2:
+        _, dones, info = env.step(np.maximum(env.bot_actions(), 0))
+        places += [int(info["placement"][s]) for s in np.flatnonzero(dones) if s % 2 == 0]
+    assert min(places) >= 6

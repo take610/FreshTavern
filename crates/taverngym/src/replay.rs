@@ -24,7 +24,7 @@ use crate::cards::{CardId, CardKind, db};
 use crate::config::RulesConfig;
 use crate::engine::{Game, Phase};
 use crate::recruit::TRIPLE_REWARD;
-use crate::state::{HandCard, Item, Minion, Pending, Scouted, ShopSlot};
+use crate::state::{HandCard, Item, Minion, Pending, Player, Scouted, ShopSlot};
 
 /// The engine id for a snapshot card: its replay entity id moved past [`ENTITY_OFFSET`], or a
 /// fresh id.
@@ -198,7 +198,7 @@ fn countdown(text: &str) -> Option<i32> {
     ns.all(|m| m == Some(n)).then_some(n)
 }
 
-fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
+pub(crate) fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
     let id = card_of(c)?;
     if db().get(id).kind != CardKind::Minion {
         return Err(format!("{} is not a minion", c.id));
@@ -239,6 +239,20 @@ fn item(g: &mut Game, c: &SnapCard) -> Result<Item, String> {
         },
         _ => Item::spell(id),
     })
+}
+
+/// Give `pl` the "this game" bonuses of `snap`.
+pub(crate) fn apply_bonuses(pl: &mut Player, snap: &Snapshot) {
+    let st = &mut pl.stats;
+    st.gem_atk = snap.gem_atk;
+    st.gem_hp = snap.gem_hp;
+    st.spell_atk = snap.spell_atk;
+    st.spell_hp = snap.spell_hp;
+    st.tavern_atk = snap.tavern_atk;
+    st.tavern_hp = snap.tavern_hp;
+    st.tavern_elemental_atk = snap.tavern_elemental_atk;
+    st.tavern_elemental_hp = snap.tavern_elemental_hp;
+    pl.fodder_queue = snap.fodder.clone();
 }
 
 /// A game in the recruit phase whose seat 0 is in the position of `snap`; see the module
@@ -383,16 +397,7 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
     }
     g.players[0].stats.won_last = snap.won_last;
     g.players[0].stats.lost_last = snap.lost_last;
-    let st = &mut g.players[0].stats;
-    st.gem_atk = snap.gem_atk;
-    st.gem_hp = snap.gem_hp;
-    st.spell_atk = snap.spell_atk;
-    st.spell_hp = snap.spell_hp;
-    st.tavern_atk = snap.tavern_atk;
-    st.tavern_hp = snap.tavern_hp;
-    st.tavern_elemental_atk = snap.tavern_elemental_atk;
-    st.tavern_elemental_hp = snap.tavern_elemental_hp;
-    g.players[0].fodder_queue = snap.fodder.clone();
+    apply_bonuses(&mut g.players[0], snap);
     if !snap.opponents.is_empty() {
         let n = g.players.len();
         let pl = &mut g.players[0];
