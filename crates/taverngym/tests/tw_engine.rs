@@ -35,6 +35,26 @@ fn whelp_smuggler_gives_health_for_attack_gains() {
 }
 
 #[test]
+fn whelp_smuggler_and_two_tentacles_come_to_an_end() {
+    let mut g = game(4);
+    let tentacle = "TB_BaconShop_HERO_29_Buddy"; // 3/3
+    set_board(
+        &mut g,
+        0,
+        &["BG34_Giant_064", "BG36_345", tentacle, tentacle],
+    );
+    let before = stats(&g, 0);
+    let other = g.players[0].board[1].eid;
+    g.with_recruit(0, |c| c.buff(other, 1, 0));
+    let b = stats(&g, 0);
+    assert_eq!(b[1], (before[1].0 + 1, before[1].1 + 3));
+    // Each Tentacle reacts to the gain and to the Smuggler's Health on it; each time the
+    // Smuggler gives it 3 Health for the Attack, which the other Tentacle leaves alone.
+    assert_eq!(b[2], (3 + 2, 3 + 2 + 6));
+    assert_eq!(b[3], b[2]);
+}
+
+#[test]
 fn astrogill_grows_in_hand_when_murlocs_gain_stats() {
     let mut g = game(3);
     set_board(&mut g, 0, &["BG32_330", "BG36_345"]); // a Murloc, a non-Murloc
