@@ -43,6 +43,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -589,13 +590,16 @@ def extract(paths, seed=0, config=None, log=print):
     }
 
 
-def recording(items, name=""):
-    """The recording player's game as an opponent for `BatchEnv.set_recordings`, from the
-    `decisions` of a replay: the position each recruit turn ended in. None when the replay shows
-    no place or no turn."""
-    last = {}
-    for snap, *_ in items[:-1]:
-        if snap and not snap.get("pending"):
+def recording(items, name="", start_turns=range(4, 14)):
+    """The recording player's game for `BatchEnv.set_recordings`, from the `decisions` of a
+    replay: the position each recruit turn ended in (`turns`, for an opponent) and the whole
+    position of the first free decision of the turns in `start_turns` (`starts`, for games that
+    begin there). None when the replay shows no place or no turn."""
+    first, last = {}, {}
+    snaps = [i[0] for i in items[:-1] if i[0]]
+    for snap in snaps:
+        if not snap.get("pending"):
+            first.setdefault(snap["turn"], snap)
             last[snap["turn"]] = snap
     placement = items[-1]["placement"]
     if not last or not placement:
@@ -606,21 +610,31 @@ def recording(items, name=""):
     turns = [{k: s[k] for k in keep if k in s} for _, s in sorted(last.items())]
     hero = last[max(last)]["hero"]
     return {"name": name, "placement": placement, "turns": turns,
-            "hero": hero if card_kind(hero) == "hero" else None}
+            "hero": hero if card_kind(hero) == "hero" else None,
+            "starts": [s for t, s in sorted(first.items()) if t in start_turns],
+            "lobby_types": lobby_tribes(snaps)}
 
 
-def recordings(paths, log=print):
-    """`recording` of every replay in `paths`, weakest first: by place, then by the stats of the
-    last warband."""
-    out = []
-    for path in paths:
-        try:
-            r = recording(list(decisions(read_xml(path))), Path(path).name.split(".")[0])
-        except (ET.ParseError, zipfile.BadZipFile, StopIteration, KeyError, TypeError) as exc:
-            log(f"{path}: {exc}")
-            continue
-        if r is not None:
-            out.append(r)
+def _recording_of(path):
+    """(`recording` of a replay file, None) or (None, why it can't be read)."""
+    try:
+        return recording(list(decisions(read_xml(path))), Path(path).name.split(".")[0]), None
+    except (ET.ParseError, zipfile.BadZipFile, StopIteration, KeyError, TypeError) as exc:
+        return None, f"{path}: {exc!r}"
+
+
+def recordings(paths, log=print, jobs=1):
+    """`recording` of every replay in `paths`, read by `jobs` processes, weakest first: by place,
+    then by the stats of the last warband."""
+    if jobs > 1:
+        with ProcessPoolExecutor(jobs) as pool:
+            read = list(pool.map(_recording_of, paths))
+    else:
+        read = [_recording_of(p) for p in paths]
+    for _, why in read:
+        if why:
+            log(why)
+    out = [r for r, _ in read if r is not None]
 
     def strength(r):
         return -r["placement"], sum(c["atk"] + c["hp"] for c in r["turns"][-1]["board"])
@@ -658,6 +672,7 @@ def main(argv=None):
                         "(BatchEnv.set_recordings), split into train and eval")
     bo.add_argument("replays", help="directory of .xml / .xml.zip replays")
     bo.add_argument("out", help="output .json")
+    bo.add_argument("--jobs", type=int, default=1, help="processes that read replays")
     for p in (ex, bo):
         p.add_argument("--index", help="CSV with reviewId and mode columns")
         p.add_argument("--modes", nargs="+", default=["battlegrounds"])
@@ -666,7 +681,7 @@ def main(argv=None):
     files = replay_files(a.replays, a.index, a.modes)[:a.limit]
     if a.cmd == "boards":
         out = {"train": [], "eval": []}
-        for r in recordings(files):
+        for r in recordings(files, jobs=a.jobs):
             out["eval" if held_out(r["name"]) else "train"].append(r)
         Path(a.out).write_text(json.dumps(out), encoding="utf-8")
         print(f"{len(out['train'])} train and {len(out['eval'])} eval recordings -> {a.out}")

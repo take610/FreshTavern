@@ -15,6 +15,9 @@ warbands of its held-out human games instead (`taverngym.rl.opponents`); `--boar
 leaves some of them to the bot. The warbands do not react and carry on after the human's own
 last turn, so a mean placement here compares policies: it is not a rank among humans.
 
+`--practice FIRST LAST` begins every game in the middle, on one of those turns, in the place of
+the human of a held-out game: how well the policy plays on from a warband it would not build.
+
 A checkpoint is played under the rules it was trained with (`turn_action_caps` and the like)
 unless `--rules` is given; `--rules '{}'` forces the default rules. Rules that differ from the
 training ones are played as given, with a warning.
@@ -29,14 +32,15 @@ from taverngym.rl.rollout import EpisodeStats
 
 def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=False,
              env_threads=4, torch_threads=None, device="auto", recordings=None,
-             recorded_share=1.0):
+             recorded_share=1.0, practice=None):
     """`policy` is a checkpoint path, an `ActorCritic`, "bot" or "random". Returns the
     episode summary (mean placement, top-4 and first-place rates). A checkpoint is loaded on
     `device`; a model passed in stays on its own device and its train/eval mode is restored
     afterwards, so a training run can call this between iterations. A checkpoint path is played
     under its training rules when `rules` is None (`rules_for_checkpoint`); a model passed in
     uses `rules` as given. `recordings` (`load_boards`) are the human games that the opponent
-    seats field, each with chance `recorded_share`; without them all are scripted bots."""
+    seats field, each with chance `recorded_share`; without them all are scripted bots. `practice`
+    (first turn, last turn) begins the games in the middle, from the recordings' starts."""
     from taverngym.rl.model import load_checkpoint, resolve_device, rules_for_checkpoint
 
     if torch_threads is not None:
@@ -54,14 +58,14 @@ def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=Fals
         dev = next(model.parameters()).device
     try:
         return _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
-                    recordings, recorded_share)
+                    recordings, recorded_share, practice)
     finally:
         if was_training:
             model.train()
 
 
 def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
-         recordings=None, recorded_share=1.0):
+         recordings=None, recorded_share=1.0, practice=None):
     from taverngym import BatchEnv
 
     rng = np.random.default_rng(seed)
@@ -69,6 +73,8 @@ def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
     if recordings:
         env.set_recordings(recordings)
         env.set_recorded_mix(recorded_share)
+        if practice:
+            env.set_practice(1.0, *practice)
         env.restart()
     stats, acts = EpisodeStats(), ActionStats()
     # Only the first episode of each game counts until enough are in, so every game index

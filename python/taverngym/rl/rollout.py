@@ -14,6 +14,9 @@ pending choice, and `move_penalty` more from a warband move's
 
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
 policies: they get actions, but no trajectory and no statistics.
+
+Episodes that began in the middle of a game (`BatchEnv.set_practice`) are learned from like the
+others, but counted apart: their placements say nothing about whole games.
 """
 
 from dataclasses import dataclass, field
@@ -101,11 +104,12 @@ class RolloutCollector:
                            int(a[k]), float(logp[k]), float(v[k]), reward=-float(cost[k])))
         return actions, ready, a, v
 
-    def collect(self, n_steps, stats=None, action_stats=None):
+    def collect(self, n_steps, stats=None, action_stats=None, practice_stats=None):
         """Step the environment `n_steps` times; returns a dict of flat arrays (features,
         cards, mask, action, logp, value, advantage, ret) of the closed transitions.
-        `stats` (`EpisodeStats`) gets the placements of the episodes that end, and
-        `action_stats` (`ActionStats`) the actions taken."""
+        `stats` (`EpisodeStats`) gets the placements of the whole games that end,
+        `practice_stats` those of the games that began in the middle, and `action_stats`
+        (`ActionStats`) the actions taken."""
         self.model.eval()
         for _ in range(n_steps):
             actions, _, a, _ = self._act_ready()
@@ -121,8 +125,9 @@ class RolloutCollector:
                     t[-1].reward += float(rewards[s])
                     if dones[s]:
                         t[-1].done = True
-                if dones[s] and stats is not None:
-                    stats.add(info["placement"][s])
+                to = practice_stats if info["practice"][s] else stats
+                if dones[s] and to is not None:
+                    to.add(info["placement"][s])
             self.obs = self.env.observe()
         # Close the transitions of slots that must act now with their current values.
         ready = np.flatnonzero(self.obs["ready"] & self.learner)

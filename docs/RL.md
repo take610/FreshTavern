@@ -203,6 +203,7 @@ of replays to them.
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 | [opponents.py](../python/taverngym/rl/opponents.py) | Human games and past checkpoints as opponents, and the schedule of their share. |
+| [growth.py](../python/taverngym/rl/growth.py) | Stats added in one turn from human positions, by the human and by a policy. |
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
@@ -273,7 +274,7 @@ games, and past checkpoints.
 
 ```bash
 # The warband, Tier and "this game" bonuses the recording player ended each turn with,
-# one replay in five held out for evaluation
+# one replay in five held out for evaluation (--jobs N reads them with N processes)
 python -m taverngym.replay boards replays/ boards.json --index replays/index.csv
 
 # Mean placement when every opponent fields a held-out human game, or three in ten do
@@ -299,6 +300,31 @@ last turn, so placements against it compare policies but are not a rank among hu
 | `--past-seats` | `2` | The seats they play. |
 
 A run resumed with `--resume` goes on from the share it had reached.
+
+### Practice from human positions
+
+A policy that never builds a strong warband never learns what to do with one. `--practice-share`
+begins that share of the games in the middle, in the place of the human of a `--boards` game: hero,
+warband, hand, Tavern, Gold, Health and bonuses at the first free decision of a turn (after the
+Timewarp visit of turns 6 and 9), against opponents with the Health the replay shows that all
+field human games. The reward is still the final placement, a few turns away instead of a whole
+game.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--practice-share` | `0` | The share of the games that begin in the middle. They are shorter, so their share of the decisions is lower. |
+| `--practice-turns` | `7 11` | The first and last turn to begin on; each turn is as likely. |
+
+The log counts these games apart (`practice_mean_placement`...), and `--eval-every` adds held-out
+ones (`eval_practice_mean_placement`...; `eval --practice 7 11` measures them alone). What a replay
+does not give (the pool, the opponents' hands, counters of the hero) starts afresh.
+
+`growth` shows what the practice is for: the stats a policy adds to a human's warband in one turn,
+next to what the human added.
+
+```bash
+python -m taverngym.rl growth runs/ppo2/best.pt --boards boards.json
+```
 
 ## Patches and checkpoints
 

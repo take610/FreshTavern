@@ -6,15 +6,20 @@
 //! combats run as usual and its Health follows from its fights here. After its last recorded turn
 //! it keeps the last warband.
 //!
-//! It does not react to anything. What a replay does not give (see [`crate::replay`]) is missing.
+//! A recording can also hold positions to start from ([`Recording::starts`]): [`practice_game`]
+//! begins a game at one of them, with seat 0 where the human was, so that a learner practises
+//! turns it would not reach by itself.
+//!
+//! A seat that plays a recording does not react to anything. What a replay does not give (see [`crate::replay`]) is missing.
 
 use serde::Deserialize;
 
 use crate::actions::{A_END, Action, N_BOARD};
 use crate::bot;
 use crate::cards::db;
+use crate::config::RulesConfig;
 use crate::engine::Game;
-use crate::replay::{Snapshot, apply_bonuses, minion};
+use crate::replay::{SnapCard, Snapshot, apply_bonuses, game_from_snapshot, minion};
 use crate::state::Pending;
 use crate::types::PlayerId;
 
@@ -31,6 +36,16 @@ pub struct Recording {
     /// The position at the end of each recruit turn, by rising `turn`. Only the turn, Tier,
     /// warband and bonuses are used.
     pub turns: Vec<Snapshot>,
+    /// Positions a game can start from: the player's first free decision of a turn, whole.
+    #[serde(default)]
+    pub starts: Vec<Snapshot>,
+    /// The minion types of the lobby (`RulesConfig::lobby_types`), for games from `starts`.
+    #[serde(default)]
+    pub lobby_types: Vec<String>,
+}
+
+fn known(cards: &[SnapCard]) -> bool {
+    cards.iter().all(|c| db().find(&c.id).is_some())
 }
 
 impl Recording {
@@ -50,7 +65,19 @@ impl Recording {
                 c.entity = None;
             }
         }
+        self.starts
+            .retain(|s| s.pending.is_none() && known(&s.board) && known(&s.hand) && known(&s.shop));
+        for s in &mut self.starts {
+            let own = s.board.iter_mut().chain(&mut s.hand).chain(&mut s.shop);
+            let seen = s.opponents.iter_mut().flat_map(|o| &mut o.board);
+            own.chain(seen).for_each(|c| c.entity = None);
+        }
         Ok(self)
+    }
+
+    /// The last turn it holds.
+    pub fn last_turn(&self) -> u32 {
+        self.turns.last().map_or(0, |t| t.turn)
     }
 
     /// The recorded position for recruit turn `turn`: that turn's, else the last one before it.
@@ -99,4 +126,53 @@ pub fn play_turn(g: &mut Game, p: PlayerId, rec: &Recording) -> bool {
         return g.apply_index(p, A_END).is_ok() || acted;
     }
     acted
+}
+
+/// A game that goes on from position `start` of `rec`, seat 0 in the human's place. The opponents
+/// have the Health, Tier and places the replay shows; seat `p` plays `others[p]` (its warband is
+/// also what is left of an opponent that is already out), so every living seat but 0 needs one.
+///
+/// The pool, the opponents' hands and seat 0's counters are not in a replay: they start afresh.
+pub fn practice_game(
+    seed: u64,
+    cfg: &RulesConfig,
+    rec: &Recording,
+    start: usize,
+    others: &[Option<&Recording>],
+) -> Result<Game, String> {
+    let snap = rec.starts.get(start).ok_or("no such start")?;
+    let mut cfg = cfg.clone();
+    if !rec.lobby_types.is_empty() {
+        cfg.lobby_types = rec.lobby_types.clone();
+    }
+    cfg.validate()?;
+    let mut g = game_from_snapshot(seed, cfg, snap)?;
+    for p in 1..g.players.len() {
+        if let Some(r) = others.get(p).copied().flatten() {
+            let cards = &r.at(snap.turn).board;
+            let board: Vec<_> = cards
+                .iter()
+                .filter_map(|c| minion(&mut g, c).ok())
+                .collect();
+            let pl = &mut g.players[p];
+            pl.last_board = board.clone();
+            pl.board = board;
+        }
+        let pl = &mut g.players[p];
+        pl.ended_turn = false;
+        if !pl.alive {
+            pl.pending.clear();
+            pl.hand.clear();
+        }
+    }
+    let mut out: Vec<PlayerId> = (0..g.players.len())
+        .filter(|&p| !g.players[p].alive)
+        .collect();
+    out.sort_by_key(|&p| std::cmp::Reverse(g.players[p].placement));
+    g.eliminated = out;
+    if g.players.iter().filter(|p| p.alive).count() < 2 {
+        return Err("no opponent is left".into());
+    }
+    g.decide_pairs();
+    Ok(g)
 }
