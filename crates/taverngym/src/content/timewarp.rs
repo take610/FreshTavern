@@ -6,11 +6,12 @@
 //! turns 6 (Minor) and 9 (Major) when `RulesConfig::timewarp_enabled`, and by Morchie
 //! (turn 5, Minor) and Murozond (turn 8, Major) through their hero powers.
 //!
-//! Offer rules implemented: 3 minions + 2 non-minions; three cards costing 1 and two costing 2 or
-//! more; the Minor Timewarp includes a second Hero Power while the player has only one; typed cards
-//! (`CardDef::tw_types`) need their type in the lobby and the player "in" it (2 minions for Minor,
-//! 3 for Major); two of the three minions are tied to the most common type of the warband and hand;
-//! at most one card of each other type; the card conditions listed in the Developer Insight.
+//! Offer rules (client tags of 37.2.2, checked against the 445 visits of 227 replays of 37.2;
+//! `docs/TIMEWARP.md`): 3 minions + 2 non-minions, two costing 2 and three costing 1. One minion
+//! is tied to the most common type of the warband and hand; the others are any the player can be
+//! offered: cards open to everyone (`CardDef::tw_open`), and cards of a type the player is "in"
+//! (2 minions for Minor, 3 for Major). At most one card of each other type. The Minor Timewarp
+//! includes a second Hero Power while the player has only one, and its spell costs 1.
 //! Unspent Chronum is lost; only Timewarped Investment (offered in the Minor Timewarp of the global
 //! system) carries one Chronum over to the Major Timewarp.
 
@@ -21,9 +22,13 @@ use crate::state::Pending;
 /// Timewarped Investment ("gain 1 extra Chronum at your next Timewarp").
 const INVESTMENT: &str = "BG34_Treasure_300";
 
+/// Timewarped Scroll ("each turn this is in your hand, transform into a random 2-Cost card from
+/// the Minor Timewarp").
+const SCROLL: &str = "BG34_Treasure_610";
+
 /// Timewarp "Power of X" spells (a second Hero Power; Minor Timewarp only).
-fn is_power(d: &CardDef) -> bool {
-    d.id.starts_with("BG34_HeroPowerSpell_")
+pub fn is_power(d: &CardDef) -> bool {
+    d.pools.timewarp && d.kind == CardKind::TavernSpell && d.text.contains("second Hero Power")
 }
 
 /// Heroes whose Hero Power bans Timewarped Clan Trainer and Skipper (37.2.2): Voone, Reno,
@@ -71,6 +76,16 @@ fn card_ok(c: &Ctx, side: Side, d: &CardDef) -> bool {
     let board = &c.boards[side];
     let hero = pl.hero.map(|h| db().get(h).id.as_str()).unwrap_or("");
     let has = |f: fn(&Minion) -> bool| board.iter().any(f);
+    if d.tw_menagerie {
+        let races: Vec<Races> = board
+            .iter()
+            .map(|m| m.races)
+            .chain(c.hand_minions(side).into_iter().map(|x| x.2))
+            .collect();
+        if distinct_types_of(&races) < 3 {
+            return false;
+        }
+    }
     match d.id.as_str() {
         // Timewarped Skipper: not for heroes whose minions sell or cost differently, nor (37.2.2)
         // with a Hero Power from the `TRAINER_BANS` heroes.
@@ -102,24 +117,15 @@ fn card_ok(c: &Ctx, side: Side, d: &CardDef) -> bool {
         "BG34_Giant_599" => has(|m| crate::script::minion_has(m, crate::script::Hook::Deathrattle)),
         // Timewarped Murk-Eye: needs a Battlecry minion.
         "BG34_Giant_318" => has(|m| crate::script::minion_has(m, crate::script::Hook::Battlecry)),
-        // Cards about "a friendly minion of each type" / "minions of different types": the
-        // player must be "in" menagerie, three minions of different types (Developer
-        // Insight; the cards carry no tag for it, so they are listed here).
-        "BG34_Giant_679" | "BG34_Giant_205" | "BG34_Giant_684" => {
-            let races: Vec<Races> = board
-                .iter()
-                .map(|m| m.races)
-                .chain(c.hand_minions(side).into_iter().map(|x| x.2))
-                .collect();
-            distinct_types_of(&races) >= 3
-        }
         _ => true,
     }
 }
 
 /// The cards a visit could offer this player, and the player's most common minion type
-/// (warband and hand; ties random; `Races::NONE` without typed minions).
-fn eligible(c: &mut Ctx, side: Side, major: bool) -> (Vec<&'static CardDef>, Races) {
+/// (warband and hand; ties random; `Races::NONE` without typed minions). `gated`: cards that
+/// are not `tw_open` need the player to be "in" their type, as in a visit. A Discover shows
+/// every type of the lobby, and so does a visit without any typed minion (Eternus's on turn 1).
+fn eligible(c: &mut Ctx, side: Side, major: bool, gated: bool) -> (Vec<&'static CardDef>, Races) {
     let Some(p) = c.owner[side] else {
         return (vec![], Races::NONE);
     };
@@ -163,6 +169,7 @@ fn eligible(c: &mut Ctx, side: Side, major: bool) -> (Vec<&'static CardDef>, Rac
         .collect();
     let most = c.g.rng.pick(&tied).copied().unwrap_or(Races::NONE);
     in_types = in_types.union(most);
+    let gated = gated && !most.is_none();
     let warband = c.boards[side].len();
     let powers = c.g.players[p].powers.len();
     let owned: Vec<CardId> = c.g.players[p].power_cards().collect();
@@ -171,9 +178,10 @@ fn eligible(c: &mut Ctx, side: Side, major: bool) -> (Vec<&'static CardDef>, Rac
         .iter()
         .filter(|d| d.pools.timewarp && d.normal.is_none() && d.tier == tier)
         .filter(|d| all || script(d.cid).is_some())
+        .filter(|d| d.tw_types.is_none() || d.tw_types.intersects(lobby))
         .filter(|d| {
             // One and the same type must be in the lobby and one the player is in.
-            d.tw_types.is_none() || d.tw_types.intersects(Races(lobby.0 & in_types.0))
+            !gated || d.tw_open || d.tw_types.intersects(Races(lobby.0 & in_types.0))
         })
         .filter(|d| warband >= d.tw_min_minions as usize)
         .filter(|d| {
@@ -201,17 +209,16 @@ fn eligible(c: &mut Ctx, side: Side, major: bool) -> (Vec<&'static CardDef>, Rac
     (cands, most)
 }
 
-/// Minions for a Discover from the Timewarp ("Discover a 2-Cost minion from the Minor Timewarp",
-/// Timeworn Candelabra): `n` different minions costing `cost` Chronum, chosen by the visit's own
-/// rules -- only cards this player could be offered there, two of them tied to the most common type
-/// when there are such cards, at most one of each other type. No source describes this Discover
-/// itself; the simulator follows the visit's rules.
+/// Minions for a Discover from the Timewarp ("Discover a 2-Cost minion from the Minor Timewarp"):
+/// `n` different minions costing `cost` Chronum. See `discover_cards`.
 pub fn discover_minions(c: &mut Ctx, side: Side, major: bool, cost: i32, n: usize) -> Vec<CardId> {
     discover_cards(c, side, major, cost, n, true)
 }
 
 /// As `discover_minions`, for "Discover a 1-Cost card from the Major Timewarp" (Timewarped
-/// Beanstalk): spells too unless `minions_only`. Second Hero Powers are never Discovered.
+/// Beanstalk): spells too unless `minions_only`. Second Hero Powers are never Discovered. Any
+/// card of the lobby's types can come, whatever the player collects (replays of Timewarped
+/// Morchie and Revelation).
 pub fn discover_cards(
     c: &mut Ctx,
     side: Side,
@@ -220,150 +227,82 @@ pub fn discover_cards(
     n: usize,
     minions_only: bool,
 ) -> Vec<CardId> {
-    let (cands, most) = eligible(c, side, major);
-    let cands: Vec<&CardDef> = cands
+    let (cands, _) = eligible(c, side, major, false);
+    let ws: Vec<(CardId, u64)> = cands
         .into_iter()
         .filter(|d| d.cost == cost && !is_power(d))
         .filter(|d| d.kind == CardKind::Minion || !minions_only)
+        .map(|d| (d.cid, d.tw_weight as u64))
         .collect();
-    let mut picked: Vec<&CardDef> = vec![];
-    let mut used = Races::NONE;
-    while picked.len() < n {
-        let lead = picked.len() < 2 && !most.is_none();
-        let pool = |strict: bool| -> Vec<(CardId, u64)> {
-            cands
-                .iter()
-                .filter(|d| !picked.iter().any(|x| x.cid == d.cid))
-                .filter(|d| {
-                    if strict {
-                        d.tw_types.intersects(most)
-                    } else {
-                        d.tw_types.intersects(most) || !d.tw_types.intersects(used)
-                    }
-                })
-                .map(|d| (d.cid, d.tw_weight as u64))
-                .collect()
-        };
-        let mut ws = if lead { pool(true) } else { vec![] };
-        if ws.is_empty() {
-            ws = pool(false);
-        }
-        let Some(&cid) = c.weighted_distinct(ws, 1).first() else {
-            break;
-        };
-        let d = db().get(cid);
-        if !d.tw_types.intersects(most) {
-            used = used.union(d.tw_types);
-        }
-        picked.push(d);
-    }
-    picked.into_iter().map(|d| d.cid).collect()
+    c.weighted_distinct(ws, n)
 }
 
-/// Build the offer: (card, Chronum cost), arranged by cost.
+/// The dearest card a visit offers. (Timewarped Murozond, Secrecy and Master Thief cost 3: no
+/// visit of the replays has one.)
+const MAX_COST: i32 = 2;
+
+/// Build the offer: (card, Chronum cost), the two 2-Chronum cards first.
 pub fn offer(c: &mut Ctx, side: Side, major: bool) -> Vec<(Item, i32)> {
     if c.owner[side].is_none() {
         return vec![];
     }
-    let (cands, most) = eligible(c, side, major);
+    let (cands, most) = eligible(c, side, major, true);
     let experimental = c.g.cfg.experimental_mode;
-
-    // Buckets: (minion?, costs 1?).
-    let bucket = |d: &CardDef| (d.kind == CardKind::Minion, d.cost <= 1);
-    let weight = |d: &CardDef| -> u64 { d.tw_weight as u64 };
-    let draw = |c: &mut Ctx, pool: Vec<&'static CardDef>| -> Option<&'static CardDef> {
-        let ws: Vec<(CardId, u64)> = pool.iter().map(|d| (d.cid, weight(d))).collect();
-        c.weighted_distinct(ws, 1).first().map(|x| db().get(*x))
-    };
-    // Two minions of the most common type come first (as many as there are): the shape of
-    // the offer is then chosen around their costs.
-    let mut lead: Vec<&'static CardDef> = vec![];
-    for _ in 0..2 {
-        if most.is_none() {
-            break;
-        }
-        let pool: Vec<&CardDef> = cands
+    let mut picked: Vec<&'static CardDef> = vec![];
+    // Draw one more card among those that pass `f`, by offer weight.
+    let take = |c: &mut Ctx, picked: &mut Vec<&'static CardDef>, f: &dyn Fn(&CardDef) -> bool| {
+        let ws: Vec<(CardId, u64)> = cands
             .iter()
-            .copied()
-            .filter(|d| d.kind == CardKind::Minion && d.tw_types.intersects(most))
-            .filter(|d| !lead.iter().any(|x| x.cid == d.cid))
-            .filter(|d| !experimental || !is_starcraft(d) || !lead.iter().any(|x| is_starcraft(x)))
+            .filter(|d| d.cost <= MAX_COST && f(d))
+            .filter(|d| !picked.iter().any(|x| x.cid == d.cid))
+            .filter(|d| {
+                !experimental || !is_starcraft(d) || !picked.iter().any(|x| is_starcraft(x))
+            })
+            .map(|d| (d.cid, d.tw_weight as u64))
             .collect();
-        let Some(d) = draw(c, pool) else { break };
-        lead.push(d);
+        let card = c.weighted_distinct(ws, 1).first().copied();
+        picked.extend(card.map(|x| db().get(x)));
+        card.is_some()
+    };
+    let minion = |d: &CardDef| d.kind == CardKind::Minion;
+    let spell = |d: &CardDef| d.kind != CardKind::Minion && !is_power(d);
+    let cheap = |d: &CardDef| d.cost <= 1;
+
+    // 1. The two non-minions. Minor: a second Hero Power of any cost and a cheap spell (two of
+    // them without a Hero Power). Major: a cheap spell and one of either cost, each cost as
+    // often as the other.
+    if major {
+        let second_cheap = c.g.rng.below(2) == 0;
+        take(c, &mut picked, &|d| spell(d) && cheap(d));
+        let _ = take(c, &mut picked, &|d| spell(d) && cheap(d) == second_cheap)
+            || take(c, &mut picked, &spell);
+    } else {
+        let _ = take(c, &mut picked, &is_power) || take(c, &mut picked, &|d| spell(d) && cheap(d));
+        take(c, &mut picked, &|d| spell(d) && cheap(d));
     }
-    let cheap_lead = lead.iter().filter(|d| bucket(d).1).count();
-    // (cheap minions, cheap non-minions): 3 minions + 2 non-minions, 3 cheap + 2 dear.
-    let mut shapes = [(3usize, 0usize), (2, 1), (1, 2)];
-    c.g.rng.shuffle(&mut shapes);
-    let mut best: Vec<&CardDef> = vec![];
-    // The Minor Timewarp always offers a Hero Power. Since 37.2 every one costs 1, so a
-    // shape without a cheap non-minion would leave it out.
-    let needs_power = !major && cands.iter().any(|d| is_power(d));
-    for (m1, s1) in shapes {
-        if needs_power && s1 == 0 {
+    // 2. Three minions, so that the offer has three cheap cards and two dear ones. The first is
+    // tied to the most common type.
+    for k in 0..3 {
+        let cheaps = picked.iter().filter(|d| cheap(d)).count();
+        let room = [picked.len() - cheaps < 2, cheaps < 3]; // [dear, cheap]
+        let fits = |d: &CardDef| minion(d) && room[usize::from(cheap(d))];
+        if k == 0 && take(c, &mut picked, &|d| fits(d) && d.tw_types.intersects(most)) {
             continue;
         }
-        if cheap_lead > m1 || lead.len() - cheap_lead > 3 - m1 {
-            continue; // the leading minions don't fit this shape
-        }
-        let mut room = [[2 - s1, s1], [3 - m1, m1]]; // [minion?][cheap?]
-        let mut picked: Vec<&CardDef> = vec![];
-        let mut used = Races::NONE;
-        let take = |d: &'static CardDef,
-                    room: &mut [[usize; 2]; 2],
-                    picked: &mut Vec<&CardDef>,
-                    used: &mut Races| {
-            let (m, cheap) = bucket(d);
-            room[usize::from(m)][usize::from(cheap)] -= 1;
-            if !d.tw_types.intersects(most) {
-                *used = used.union(d.tw_types);
-            }
-            picked.push(d);
-        };
-        let fits = |d: &CardDef, room: &[[usize; 2]; 2], picked: &[&CardDef], used: Races| {
-            let (m, cheap) = bucket(d);
-            room[usize::from(m)][usize::from(cheap)] > 0
-                && !picked.iter().any(|x| x.cid == d.cid)
-                && (!experimental || !is_starcraft(d) || !picked.iter().any(|x| is_starcraft(x)))
-                // At most one card of a type that isn't the most common one.
-                && (d.tw_types.intersects(most) || !d.tw_types.intersects(used))
-        };
-        // 1. The two minions of the most common type.
-        for d in lead.iter().copied() {
-            take(d, &mut room, &mut picked, &mut used);
-        }
-        // 2. The second Hero Power of the Minor Timewarp.
-        if !major {
-            let pool: Vec<&CardDef> = cands
-                .iter()
-                .copied()
-                .filter(|d| is_power(d) && fits(d, &room, &picked, used))
-                .collect();
-            if let Some(d) = draw(c, pool) {
-                take(d, &mut room, &mut picked, &mut used);
-            }
-        }
-        // 3. The rest (no further Hero Power).
-        loop {
-            let pool: Vec<&CardDef> = cands
-                .iter()
-                .copied()
-                .filter(|d| !is_power(d) && fits(d, &room, &picked, used))
-                .collect();
-            let Some(d) = draw(c, pool) else { break };
-            take(d, &mut room, &mut picked, &mut used);
-        }
-        if picked.len() > best.len() {
-            best = picked;
-        }
-        if best.len() == 5 {
-            break;
-        }
+        // At most one card of a type that isn't the most common one.
+        let used = picked
+            .iter()
+            .filter(|d| !d.tw_types.intersects(most))
+            .fold(Races::NONE, |a, d| a.union(d.tw_types));
+        let _ = take(c, &mut picked, &|d| {
+            fits(d) && (d.tw_types.intersects(most) || !d.tw_types.intersects(used))
+        }) || take(c, &mut picked, &fits)
+            || take(c, &mut picked, &minion);
     }
-    // (When no shape can be filled completely, the fullest one is offered.)
-    best.sort_by_key(|d| (d.cost, d.cid));
-    best.into_iter()
+    c.g.rng.shuffle(&mut picked);
+    picked.sort_by_key(|d| cheap(d));
+    picked
+        .into_iter()
         .map(|d| {
             let item = if d.kind == CardKind::Minion {
                 Item::Minion(c.new_minion(side, d.cid))
@@ -432,6 +371,40 @@ fn bought_inner(c: &mut Ctx, side: Side, item: Item) {
         c.g.players[p].hand_queue.push(item);
     } else {
         c.add_to_hand(side, item);
+    }
+    turn_scrolls(c, side, false);
+}
+
+/// Timewarped Scrolls in hand turn into a random 2-Cost card from the Minor Timewarp; what they
+/// became turns again (`all`: at the start of each turn in hand). A visit comes before the start
+/// of the turn, so a Scroll bought there turns at once (`!all`). Never a second Hero Power.
+pub fn turn_scrolls(c: &mut Ctx, side: Side, all: bool) {
+    let Some(p) = c.owner[side] else { return };
+    let scroll = cid(SCROLL);
+    let turning: Vec<EntityId> = c.g.players[p]
+        .hand
+        .iter()
+        .filter(|h| h.item.card() == scroll || (all && h.scroll))
+        .map(|h| h.hid)
+        .collect();
+    for hid in turning {
+        let cands = super::tw_quilboar_neutral::minor_timewarp(c, |d| d.cost == 2);
+        let Some(&card) = c.g.rng.pick(&cands) else {
+            return;
+        };
+        let item = if db().get(card).kind == CardKind::Minion {
+            Item::Minion(c.new_minion(side, card))
+        } else {
+            Item::spell(card)
+        };
+        if let Some(h) = c.g.players[p].hand.iter_mut().find(|h| h.hid == hid) {
+            // A minion in hand goes by its own id.
+            if let Item::Minion(m) = &item {
+                h.hid = m.eid;
+            }
+            h.item = item;
+            h.scroll = true;
+        }
     }
 }
 

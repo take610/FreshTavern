@@ -143,6 +143,41 @@ fn use_per_turn(c: &mut Ctx, eid: EntityId, limit: i32) -> bool {
     }
 }
 
+/// Timewarped Summoning: a minion without a type changes nothing; one of several types gives
+/// minions of any of them.
+fn summoning() -> Script {
+    Script {
+        spell: Some(|c, me, t| {
+            let Some(p) = c.owner[me.side] else { return };
+            let races = c.find_any(t).map_or(Races::NONE, |m| m.races);
+            if races.is_none() {
+                return;
+            }
+            for sid in c.tavern_minions(me.side) {
+                let tier = c.g.players[p]
+                    .shop
+                    .iter()
+                    .find(|s| s.sid == sid)
+                    .and_then(|s| s.item.as_minion().map(|m| m.tier));
+                let Some(new) = tier.and_then(|t| c.draw_pool_minion(me.side, t, t, races)) else {
+                    continue;
+                };
+                let Some(slot) = c.g.players[p].shop.iter_mut().find(|s| s.sid == sid) else {
+                    continue;
+                };
+                let sid = new.eid;
+                let old =
+                    std::mem::replace(slot, crate::state::ShopSlot::new(sid, Item::Minion(new)));
+                if let Item::Minion(m) = old.item {
+                    c.g.pool.return_minion(&m);
+                }
+            }
+        }),
+        spell_target: TargetSpec::FriendlyOrTavern,
+        ..E
+    }
+}
+
 fn reset_counter(c: &mut Ctx, me: Me) {
     if let Some(m) = c.minion_mut(me.eid) {
         m.counter = 0;
@@ -696,6 +731,42 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                 ..E
             },
         ),
+        // Timewarped Goldrinn: Deathrattle: cast Goldrinn's Blessing twice (Golden: four times).
+        (
+            "BG34_Giant_362",
+            Script {
+                deathrattle: Some(|c, me| {
+                    for _ in 0..2 * me.g() {
+                        c.you_cast(me.side, cid(GOLDRINNS_BLESSING), 0, 0, 0);
+                    }
+                }),
+                ..E
+            },
+        ),
+        // Timewarped Vaelastrasz: Rally: get 1 (2) random Dragons.
+        (
+            "BG34_Giant_585",
+            Script {
+                rally: Some(|c, me, _| {
+                    let tier = c.tier(me.side);
+                    for _ in 0..me.g() {
+                        if let Some(d) =
+                            c.random_minion(|d| d.races.intersects(Races::DRAGON) && d.tier <= tier)
+                        {
+                            c.give_card(me.side, d);
+                        }
+                    }
+                }),
+                ..E
+            },
+        ),
+        // Timewarped Scroll: turns into another card in hand (`timewarp::turn_scrolls`).
+        ("BG34_Treasure_610", E),
+        // Timewarped Summoner: Spellcraft: choose a minion; transform the Tavern's minions into
+        // ones of its type, keeping Tiers (both forms).
+        ("BG34_Giant_324", E),
+        ("BG34_Giant_324t", summoning()),
+        ("BG34_Giant_324_Gt", summoning()),
         // Timewarped Cub: Deathrattle: get a Goldrinn's Blessing.
         (
             "DBF_136232",
@@ -783,16 +854,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Timewarped Tumor: whenever you discard a minion, gain its Bonus Keywords and stats
         // (`on_discard_item`).
         (TUMOR, E),
-        // Timewarped Recyclebot: when you sell this, get 2 (Golden: 4, a guess: the notes have
-        // no Golden text) Magnetic Satellites with this minion's Bonus Keywords and stats
-        // (37.2.2; one Satellite before).
+        // Timewarped Recyclebot: when you sell this, get 2 (Golden: 2 Golden, client text)
+        // Magnetic Satellites with this minion's Bonus Keywords and stats (37.2.2; one Satellite
+        // before).
         (
             "DBF_136276",
             Script {
                 on_sell: Some(|c, me| {
                     let Some((a, h, kw)) = c.selling else { return };
-                    for _ in 0..2 * me.g() {
-                        let mut m = c.new_minion(me.side, cid(SATELLITE));
+                    let mut satellite = cid(SATELLITE);
+                    if me.golden {
+                        satellite = db().golden_of(satellite);
+                    }
+                    for _ in 0..2 {
+                        let mut m = c.new_minion(me.side, satellite);
                         m.set_stats(a, h);
                         for k in BONUS_KWS {
                             if kw.has(k) {

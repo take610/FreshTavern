@@ -392,11 +392,11 @@ fn minor_visit_includes_second_power_and_offers_have_fixed_shape() {
                 3
             );
             assert_eq!(offer.iter().filter(|x| x.1 == 1).count(), 3);
-            assert!(offer.windows(2).all(|x| x[0].1 <= x[1].1));
+            assert!(offer.windows(2).all(|x| x[0].1 >= x[1].1));
             assert_eq!(
                 offer
                     .iter()
-                    .filter(|x| db().get(x.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
+                    .filter(|x| taverngym::content::timewarp::is_power(db().get(x.0.card())))
                     .count(),
                 usize::from(!major)
             );
@@ -417,7 +417,7 @@ fn minor_visit_includes_second_power_and_offers_have_fixed_shape() {
     assert!(
         offer
             .iter()
-            .all(|x| !db().get(x.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
+            .all(|x| !taverngym::content::timewarp::is_power(db().get(x.0.card())))
     );
 }
 

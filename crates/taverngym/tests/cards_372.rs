@@ -222,3 +222,122 @@ fn every_pool_card_has_a_script() {
         .collect();
     assert!(missing.is_empty(), "{missing:?}");
 }
+
+#[test]
+fn timewarped_goldrinn_casts_two_blessings() {
+    for (id, casts) in [("BG34_Giant_362", 2), ("BG34_Giant_362_G", 4)] {
+        let mut g = game(60);
+        set_board(&mut g, 0, &[id]);
+        let e = eid(&g, 0, 0);
+        g.with_recruit(0, |c| {
+            c.destroy(e);
+            c.resolve_deaths();
+        });
+        let st = &g.players[0].stats;
+        assert_eq!((st.beast_atk, st.beast_hp), (2 * casts, 2 * casts), "{id}");
+    }
+}
+
+#[test]
+fn timewarped_vaelastrasz_gets_a_dragon() {
+    let mut g = (61..)
+        .map(game)
+        .find(|g| g.lobby_races.intersects(Races::DRAGON))
+        .unwrap();
+    g.players[0].hand.clear();
+    set_board(&mut g, 0, &["BG34_Giant_585"]);
+    let mut wall = minion(&mut g, 1, GOLEM);
+    wall.set_stats(0, 100);
+    g.players[1].board = vec![wall];
+    let mut c = combat_ctx(&mut g);
+    let e = c.boards[0][0].eid;
+    taverngym::combat::attack_now(&mut c, 0, e);
+    drop(c);
+    let hand = &g.players[0].hand;
+    assert_eq!(hand.len(), 1);
+    assert!(
+        db().get(hand[0].item.card())
+            .races
+            .intersects(Races::DRAGON)
+    );
+}
+
+#[test]
+fn timewarped_summoner_turns_the_tavern_into_one_type() {
+    let mut g = game(62);
+    let race = Races::ALL
+        .iter()
+        .find(|r| g.lobby_races.intersects(*r))
+        .unwrap();
+    let typed = g
+        .universe
+        .iter()
+        .copied()
+        .find(|c| db().get(*c).races == race)
+        .unwrap();
+    let id = db().get(typed).id.clone();
+    set_board(&mut g, 0, &[&id]);
+    let tiers = |g: &Game| -> Vec<u8> {
+        let minions = g.players[0].shop.iter().filter_map(|s| s.item.as_minion());
+        minions.map(|m| m.tier).collect()
+    };
+    let before = tiers(&g);
+    assert!(!before.is_empty());
+    give(&mut g, 0, "BG34_Giant_324t");
+    cast_on(&mut g, 0, 0);
+    assert_eq!(tiers(&g), before);
+    for s in g.players[0].shop.iter().filter_map(|s| s.item.as_minion()) {
+        assert!(s.races.intersects(race));
+    }
+}
+
+#[test]
+fn timewarped_scroll_turns_at_once_and_every_turn() {
+    use taverngym::content::timewarp;
+    let mut g = game(63);
+    g.players[0].hand.clear();
+    g.with_recruit(0, |c| {
+        timewarp::bought(c, 0, Item::spell(cid("BG34_Treasure_610")))
+    });
+    let two_cost = |g: &Game| {
+        assert_eq!(g.players[0].hand.len(), 1);
+        let h = &g.players[0].hand[0];
+        let d = db().get(h.item.card());
+        assert!(d.pools.timewarp && d.tier == 3 && d.cost == 2, "{}", d.name);
+        assert!(!timewarp::is_power(d));
+        if let Some(m) = h.item.as_minion() {
+            assert_eq!(m.eid, h.hid);
+        }
+        d.cid
+    };
+    let mut seen = vec![two_cost(&g)];
+    for _ in 0..6 {
+        g.with_recruit(0, |c| taverngym::content::hand_start_of_turn(c, 0));
+        seen.push(two_cost(&g));
+    }
+    seen.dedup();
+    assert!(seen.len() > 3, "{seen:?}");
+}
+
+#[test]
+fn the_second_timewarp_choice_shows_what_is_still_affordable() {
+    let mut g = game(64);
+    g.with_recruit(0, |c| taverngym::content::timewarp::open(c, 0, true));
+    let cheap = |g: &Game| match g.players[0].pending.last() {
+        Some(Pending::Timewarp {
+            options, chronum, ..
+        }) => Some((options.clone(), *chronum)),
+        _ => None,
+    };
+    let (options, chronum) = cheap(&g).unwrap();
+    assert_eq!((options.len(), chronum), (5, 2));
+    // A minion costing 1: it opens no choice of its own.
+    let i = options
+        .iter()
+        .position(|o| o.1 == 1 && o.0.as_minion().is_some())
+        .unwrap();
+    g.apply(0, Action::Choose(i)).unwrap();
+    let (rest, chronum) = cheap(&g).unwrap();
+    assert_eq!((rest.len(), chronum), (2, 1));
+    assert!(rest.iter().all(|o| o.1 == 1));
+}

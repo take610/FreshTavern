@@ -66,12 +66,18 @@ pub const ENTITY_OFFSET: EntityId = 1 << 30;
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct SnapPending {
     /// "discover" (cards to add to the hand), "hero" (the hero choice at the start),
-    /// "hero_power" (a Hero Power offer) or "trinket" (a trinket offer).
+    /// "hero_power" (a Hero Power offer), "trinket" (a trinket offer) or "timewarp" (a visit to
+    /// the Timewarped Tavern).
     pub kind: String,
     pub options: Vec<SnapCard>,
     /// The card that offers the Discover, when known.
     #[serde(default)]
     pub source: Option<String>,
+    /// Timewarp: the Chronum to spend, and what each option costs (empty: the table's costs).
+    #[serde(default)]
+    pub chronum: i32,
+    #[serde(default)]
+    pub costs: Vec<i32>,
 }
 
 /// What the leaderboard shows of an opponent, and the warband last fought.
@@ -331,6 +337,7 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
             combined: false,
             held: false,
             held_gold: 0,
+            scroll: false,
         });
     }
     let mut slots = Vec::with_capacity(shop.len());
@@ -374,6 +381,21 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
                     _ => options.first().map(Item::card).ok_or("empty Discover")?,
                 };
                 Pending::Discover { source, options }
+            }
+            "timewarp" => {
+                let mut options = Vec::with_capacity(p.options.len());
+                for (i, c) in p.options.iter().enumerate() {
+                    let it = item(&mut g, c)?;
+                    let cost = p.costs.get(i).copied();
+                    let cost = cost.unwrap_or_else(|| db().get(it.card()).cost);
+                    options.push((it, cost));
+                }
+                let major = options.iter().any(|o| db().get(o.0.card()).tier == 5);
+                Pending::Timewarp {
+                    options,
+                    chronum: p.chronum,
+                    major,
+                }
             }
             "hero_power" | "trinket" => {
                 let options = p
@@ -624,6 +646,7 @@ mod tests {
                 kind: "discover".into(),
                 options: vec![c(None), c(None), c(None)],
                 source: None,
+                ..Default::default()
             }),
             ..Default::default()
         };
@@ -632,6 +655,33 @@ mod tests {
         let mask = g.legal_mask(0);
         let a = crate::actions::A_CHOOSE;
         assert!(mask[a] && mask[a + 2] && !mask[a + 3] && !mask[crate::actions::A_END]);
+
+        // A Timewarp visit: with 1 Chronum left, a card for 2 can't be taken; the choice after
+        // the last option leaves.
+        let tw = |cost: i32| {
+            let d = db()
+                .iter()
+                .find(|d| d.pools.timewarp && d.normal.is_none() && d.tier == 3 && d.cost == cost);
+            SnapCard {
+                id: d.unwrap().id.clone(),
+                ..Default::default()
+            }
+        };
+        let snap = Snapshot {
+            turn: 6,
+            health: 30,
+            tier: 3,
+            pending: Some(SnapPending {
+                kind: "timewarp".into(),
+                options: vec![tw(2), tw(1)],
+                chronum: 1,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let g = game_from_snapshot(1, RulesConfig::default(), &snap).unwrap();
+        let mask = g.legal_mask(0);
+        assert!(!mask[a] && mask[a + 1] && mask[a + 2] && !mask[a + 3]);
 
         let heroes: Vec<SnapCard> = db()
             .iter()
@@ -647,6 +697,7 @@ mod tests {
                 kind: "hero".into(),
                 options: heroes.clone(),
                 source: None,
+                ..Default::default()
             }),
             ..Default::default()
         };

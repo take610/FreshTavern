@@ -208,8 +208,9 @@ fn t20_yshaarj_lobby_bans() {
 /// Temporarily banned objects are in no pool.
 #[test]
 fn t21_temporary_bans_are_in_no_pool() {
-    // Gentle Djinni (BGS_121), banned before, is back in 37.2.
-    for id in ["BG34_Giant_585", "BG34_Giant_585_G", "BG32_MagicItem_300"] {
+    // Gentle Djinni (BGS_121) and Timewarped Vaelastrasz (BG34_Giant_585), banned before, are
+    // back: 37.2 replays have both. Timewarped Looter is banned since 2026-12-11.
+    for id in ["DBF_136304", "BG32_MagicItem_300"] {
         let p = db().get(cid(id)).pools;
         assert!(!p.minion && !p.tier7 && !p.trinket && !p.timewarp, "{id}");
     }
@@ -362,84 +363,115 @@ fn timewarp(g: &Game, p: PlayerId) -> Option<Visit> {
     }
 }
 
-/// The offer: 5 cards arranged by cost, 3 minions + 2 non-minions, three costing 1 and two
-/// costing 2 or more; a second Hero Power in the Minor Timewarp; typed cards only for types
-/// the player is in, at most one per type other than the most common one.
+/// The offer, as in every one of the 445 visits of the 37.2 replays: two cards costing 2, then
+/// three costing 1; 3 minions + 2 non-minions, at least one non-minion costing 1; in the Minor
+/// Timewarp a second Hero Power and a spell costing 1. One minion is tied to the most common
+/// type; a card of a type the player doesn't collect is one open to everyone.
 #[test]
-fn timewarp_offer_follows_the_official_rules() {
+fn timewarp_offer_follows_the_replays() {
     use taverngym::content::timewarp;
-    for seed in 0..40u64 {
+    let (mut tied_total, mut foreign) = (0, 0);
+    for seed in 0..60u64 {
         let mut g = game(800 + seed);
-        g.cfg.content = taverngym::config::ContentMode::AllVanilla;
-        // Three minions of one lobby type in the warband (when the lobby has such a card).
         let lobby = g.lobby_races;
-        let typed: Vec<_> = g
+        // Three minions of one type of the lobby in the warband.
+        let typed = *g
             .universe
             .iter()
-            .filter(|c| db().get(**c).races != Races::ALL && db().get(**c).races.intersects(lobby))
-            .take(1)
-            .map(|c| [*c; 3])
-            .next()
-            .unwrap()
-            .to_vec();
-        let ids: Vec<String> = typed.iter().map(|c| db().get(*c).id.clone()).collect();
-        let b: Vec<Minion> = ids.iter().map(|id| minion(&mut g, 0, id)).collect();
-        g.players[0].board = b;
+            .find(|c| {
+                let r = db().get(**c).races;
+                Races::ALL.iter().filter(|t| r.intersects(*t)).count() == 1 && r.intersects(lobby)
+            })
+            .unwrap();
+        let most = db().get(typed).races;
+        let id = db().get(typed).id.clone();
+        g.players[0].board = (0..3).map(|_| minion(&mut g, 0, &id)).collect();
+        g.players[0].hand.clear();
         for major in [false, true] {
             let offer = g.with_recruit(0, |c| timewarp::offer(c, 0, major));
-            assert_eq!(offer.len(), 5, "seed {seed} major {major}");
             let costs: Vec<i32> = offer.iter().map(|o| o.1).collect();
-            assert!(costs.windows(2).all(|w| w[0] <= w[1]), "by cost: {costs:?}");
-            assert_eq!(costs.iter().filter(|c| **c == 1).count(), 3, "{costs:?}");
-            let minions = offer.iter().filter(|o| o.0.as_minion().is_some()).count();
-            assert_eq!(minions, 3);
-            let powers = offer
-                .iter()
-                .filter(|o| db().get(o.0.card()).id.starts_with("BG34_HeroPowerSpell_"))
-                .count();
+            assert_eq!(costs, [2, 2, 1, 1, 1], "seed {seed} major {major}");
+            let defs: Vec<_> = offer.iter().map(|o| db().get(o.0.card())).collect();
+            let minions: Vec<_> = defs.iter().filter(|d| d.is_minion()).collect();
+            assert_eq!(minions.len(), 3);
+            assert!(defs.iter().any(|d| !d.is_minion() && d.cost == 1));
+            let powers = defs.iter().filter(|d| timewarp::is_power(d)).count();
             assert_eq!(powers, usize::from(!major), "seed {seed} major {major}");
-            // Two of the three minions are tied to the most common type (the warband is
-            // three minions of one type), when the pool has that many.
-            let most = db().get(typed[0]).races;
-            let tied = offer
+            let tied = minions
                 .iter()
-                .filter(|o| {
-                    o.0.as_minion().is_some() && db().get(o.0.card()).tw_types.intersects(most)
-                })
+                .filter(|d| d.tw_types.intersects(most))
                 .count();
-            let tier0 = if major { 5 } else { 3 };
-            let available = db()
-                .iter()
-                .filter(|d| {
-                    d.pools.timewarp
-                        && d.normal.is_none()
-                        && d.tier == tier0
-                        && d.kind == CardKind::Minion
-                        && d.tw_types.intersects(most)
-                })
-                .count();
-            if typed.len() == 3 && available >= 2 {
-                assert!(
-                    tied >= 2,
-                    "seed {seed} major {major}: {tied} of the most common type"
-                );
-            }
-            let tier = if major { 5 } else { 3 };
-            let mut seen = Races::NONE;
-            for (it, cost) in &offer {
-                let d = db().get(it.card());
-                assert!(d.pools.timewarp && d.tier == tier, "{}", d.name);
+            assert!(tied >= 1, "seed {seed} major {major}");
+            tied_total += tied;
+            for (d, cost) in defs.iter().zip(&costs) {
+                assert!(d.pools.timewarp && d.tier == if major { 5 } else { 3 });
                 assert_eq!(*cost, d.cost);
-                assert!(
-                    d.tw_types.is_none() || d.tw_types.intersects(lobby),
-                    "{}",
-                    d.name
-                );
-                seen = seen.union(d.tw_types);
+                assert!(d.tw_types.is_none() || d.tw_types.intersects(lobby));
+                assert!(d.tw_open || d.tw_types.intersects(most), "{}", d.name);
+                if !d.tw_types.is_none() && !d.tw_types.intersects(most) {
+                    foreign += 1;
+                }
+                assert!(!d.tw_menagerie, "one type is no menagerie: {}", d.name);
             }
-            let _ = seen;
         }
     }
+    // The other two minions are drawn freely: neither all of the type nor never.
+    assert!(tied_total > 120 && tied_total < 240, "{tied_total}");
+    assert!(foreign > 20, "{foreign}");
+}
+
+/// Every Timewarp card knows how it is offered: a card without the client's tags would be
+/// offered to nobody (or, before 37.2.2.timewarp.json, to everybody).
+#[test]
+fn timewarp_cards_carry_their_offer_tags() {
+    let find = |n: &str| {
+        db().iter()
+            .find(|d| d.name == n && d.pools.timewarp && d.normal.is_none())
+            .unwrap_or_else(|| panic!("{n} is not in the pool"))
+    };
+    let cub = find("Timewarped Cub");
+    assert_eq!((cub.tw_types, cub.tw_open), (Races::BEAST, false));
+    let rot = find("Timewarped Rot");
+    assert_eq!((rot.tw_types, rot.tw_open), (Races::ABERRATION, false));
+    let mycologist = find("Timewarped Mycologist");
+    assert_eq!(
+        (mycologist.tw_types, mycologist.tw_open),
+        (Races::MURLOC, true)
+    );
+    assert_eq!(find("Timewarped Astrogill").tw_weight, 400);
+    assert!(find("Timewarped Phalanx").tw_menagerie);
+    // Returning in 37.2.
+    for n in ["Goldrinn", "Vaelastrasz", "Glowscale", "Summoner", "Scroll"] {
+        find(&format!("Timewarped {n}"));
+    }
+    // Neither tagged as open nor tied to a type: only Discovers and turn-1 visits have them.
+    let odd: Vec<&str> = db()
+        .iter()
+        .filter(|d| d.pools.timewarp && d.normal.is_none())
+        .filter(|d| !d.tw_open && d.tw_types.is_none())
+        .map(|d| d.name.as_str())
+        .collect();
+    assert_eq!(odd.len(), 3, "{odd:?}");
+}
+
+/// Without a warband (Eternus visits the Major Timewarp on turn 1) every type of the lobby can
+/// come.
+#[test]
+fn a_visit_without_minions_offers_every_type() {
+    use taverngym::content::timewarp;
+    let mut foreign = 0;
+    for seed in 0..40u64 {
+        let mut g = game(900 + seed);
+        g.players[0].board.clear();
+        g.players[0].hand.clear();
+        let offer = g.with_recruit(0, |c| timewarp::offer(c, 0, true));
+        assert_eq!(offer.len(), 5);
+        foreign += offer
+            .iter()
+            .filter(|o| !db().get(o.0.card()).tw_open)
+            .count();
+    }
+    assert!(foreign > 0);
 }
 
 #[test]
@@ -460,15 +492,16 @@ fn timewarp_visit_spends_chronum_and_keeps_the_rest() {
     assert!(legal.contains(&Action::Choose(5).encode()), "leave");
     // Buy a 1-Chronum card: it is in hand (no Gold spent), the visit goes on with 1 Chronum.
     let gold = g.players[0].gold;
-    let first = options[0].0.card();
-    g.apply(0, Action::Choose(0)).unwrap();
+    let buy = options.iter().position(|o| o.1 == 1).unwrap();
+    let first = options[buy].0.card();
+    let cheap = options.iter().filter(|o| o.1 == 1).count();
+    g.apply(0, Action::Choose(buy)).unwrap();
     assert_eq!(g.players[0].gold, gold);
     assert!(g.players[0].hand.iter().any(|h| h.item.card() == first));
     let (rest, chronum, _) = timewarp(&g, 0).expect("still visiting");
-    assert_eq!((rest.len(), chronum), (4, 1));
-    // The 2-Chronum cards are no longer affordable.
-    let dear = rest.iter().position(|o| o.1 >= 2).unwrap();
-    assert!(g.apply(0, Action::Choose(dear)).is_err());
+    // The 2-Chronum cards are no longer affordable, so they are gone from the offer.
+    assert_eq!((rest.len(), chronum), (cheap - 1, 1));
+    assert!(rest.iter().all(|o| o.1 == 1));
     // Leave with 1 Chronum: it is lost; the next visit has 2 again.
     g.apply(0, Action::Choose(rest.len())).unwrap();
     assert!(timewarp(&g, 0).is_none());

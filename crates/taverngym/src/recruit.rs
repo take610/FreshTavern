@@ -2476,6 +2476,10 @@ impl Game {
                 let bought = (i < options.len()).then(|| options.remove(i));
                 if let Some((_, cost)) = &bought {
                     chronum -= cost;
+                    // The next choice shows only what the rest still buys.
+                    if !self.cfg.experimental_mode {
+                        options.retain(|o| o.1 <= chronum);
+                    }
                 }
                 if self.cfg.experimental_mode {
                     self.players[p].chronum_balance = chronum;

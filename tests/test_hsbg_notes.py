@@ -44,7 +44,8 @@ def test_the_overlays_turn_the_37_2_table_into_the_committed_one(tmp_path):
     base.write_text(json.dumps(base_table(), ensure_ascii=False), encoding="utf-8")
     text = gen.generate(["--base", str(base),
                          "--overlay", str(hn.OVERLAYS / f"{PATCH}.json"),
-                         "--overlay", str(hn.OVERLAYS / f"{PATCH}.manual.json")])
+                         "--overlay", str(hn.OVERLAYS / f"{PATCH}.manual.json"),
+                         "--overlay", str(hn.OVERLAYS / f"{PATCH}.timewarp.json")])
     assert text == (ROOT / "crates" / "taverngym" / "data" / "cards.json").read_text(encoding="utf-8")
     cards = {c["id"]: c for c in json.loads(text)["cards"]}
     # Stats, Tier, Golden stats, a derived Golden text and a hand-written one.

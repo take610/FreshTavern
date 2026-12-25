@@ -26,12 +26,12 @@ fn tavern_this_game(c: &mut Ctx, side: Side, a: i32, h: i32) {
 /// Cards of the Minor Timewarp (Tier 3 of the Timewarp pool) that can exist in this lobby:
 /// scripted, their bound type in the lobby, no second Hero Powers. Player-specific offer rules
 /// (being "in" a type, warband size) are not applied to random gets.
-fn minor_timewarp(c: &Ctx, f: impl Fn(&CardDef) -> bool) -> Vec<CardId> {
+pub(super) fn minor_timewarp(c: &Ctx, f: impl Fn(&CardDef) -> bool) -> Vec<CardId> {
     let all = c.g.cfg.content == crate::config::ContentMode::AllVanilla;
     let lobby = c.g.lobby_races;
     db().iter()
         .filter(|d| d.pools.timewarp && d.normal.is_none() && d.tier == 3)
-        .filter(|d| !d.id.starts_with("BG34_HeroPowerSpell_"))
+        .filter(|d| !super::timewarp::is_power(d))
         .filter(|d| d.tw_types.is_none() || d.tw_types.intersects(lobby))
         .filter(|d| all || script(d.cid).is_some())
         .filter(|d| f(d))

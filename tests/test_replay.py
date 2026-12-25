@@ -320,3 +320,32 @@ def test_recordings_are_sorted_weakest_first(tmp_path):
     (tmp_path / "bad.xml").write_text("<HSReplay>")
     recs = replay.recordings([*paths, tmp_path / "bad.xml"], log=lambda *_: None)
     assert [r["placement"] for r in recs] == [8, 3, 1]
+
+
+def test_a_timewarp_visit_is_read_with_its_chronum():
+    offer = [(40, "BG34_Giant_302", 2), (41, "BG34_Treasure_300", 1), (42, "BG34_Giant_009", 1)]
+
+    def visit(entities, pick):
+        return ('<Choices id="0" max="1" min="1" playerID="2" source="39" type="2">'
+                + "".join(f'<Choice entity="{e}" index="0" />' for e in entities) + "</Choices>"
+                + f'<ChosenEntities id="0" playerID="2"><Choice entity="{pick}" index="0" />'
+                + "</ChosenEntities>")
+
+    cards = ent(39, "BG34_BlackMarket", **{str(R.ZONE): 1, str(R.CONTROLLER): 1}) + "".join(
+        ent(e, c, **{str(R.ZONE): 6, str(R.CONTROLLER): 1, str(R.COST): cost}) for e, c, cost in offer)
+    log = (cards + change(2, R.TURN, 6) + visit([40, 41, 42], 41) + visit([42], 42)
+           + change(2, R.TURN, 9) + visit([40, 41, 42], 40))
+    xml = tiny_replay().decode().replace("</Game>", log + "</Game>").encode()
+    got = [(s["pending"]["chronum"], s["pending"]["costs"], a) for s, a, why, _ in
+           list(replay.decisions(xml))[:-1] if why == "choose_timewarp"]
+    # Investment (1 Chronum) leaves 1 for the second card and gives 3 at the next visit.
+    c = R.A_CHOOSE
+    assert got == [(2, [2, 1, 1], c + 1), (1, [1], c), (3, [2, 1, 1], c)]
+
+    snap = {"turn": 6, "health": 30, "tier": 3, "gold": 5, "pending": {
+        "kind": "timewarp", "chronum": 1, "costs": [2, 1],
+        "options": [{"id": "BG34_Giant_302"}, {"id": "BG34_Giant_009"}]}}
+    g = taverngym.Game.from_snapshot(json.dumps(snap))
+    assert json.loads(g.view(0))["me"]["pending"]["kind"] == "timewarp"
+    mask = g.legal_mask(0)
+    assert not mask[c] and mask[c + 1]
