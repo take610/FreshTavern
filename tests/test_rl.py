@@ -644,6 +644,7 @@ def test_growth_reward_pays_the_change_of_the_warband():
     model = ActorCritic.for_env(**SMALL)
     col = RolloutCollector(BatchEnv(1, seed=3), model, growth_reward=0.5)
     before = np.zeros_like(col.obs["features"][0])
+    before[0] = 5 / 20  # turn 5
     after = before.copy()
     before[BOARD_AT + 1:BOARD_AT + 3] = 0.1, 0.2  # 1/2
     after[BOARD_AT + 1:BOARD_AT + 3] = 0.3, 0.4  # 3/4
@@ -654,7 +655,14 @@ def test_growth_reward_pays_the_change_of_the_warband():
     assert step.reward == pytest.approx(-0.001 + 0.5 * np.log(8 / 4), abs=1e-5)
     col._close(0, before, 1.0)  # already closed: counted once
     assert step.next_value == 0.25
-    # Without the option nothing is added.
+    # Nothing before the turn it counts from, nor without the option.
+    col.growth_from = 7
+    for turn, paid in ((6, False), (7, True)):
+        before[0] = turn / 20
+        step = _Step(before, None, None, 0, 0.0, 0.0)
+        col.traj[0] = [step]
+        col._close(0, after, 0.25)
+        assert (step.reward > 0) == paid
     col.growth_reward = 0.0
     step = _Step(before, None, None, 0, 0.0, 0.0)
     col.traj[0] = [step]
