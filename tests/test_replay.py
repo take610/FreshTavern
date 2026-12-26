@@ -298,6 +298,12 @@ def test_a_replay_becomes_a_recorded_opponent(tmp_path):
     assert [t["turn"] for t in rec["turns"]] == [1, 2]
     assert [c["id"] for c in rec["turns"][0]["board"]] == ["BG25_001"]
 
+    # Positions to start from: the first free decision of a turn, with its Tavern.
+    assert rec["starts"] == []
+    items = list(replay.decisions(tiny_replay()))
+    starts = replay.recording(items, start_turns=[1])["starts"]
+    assert [(s["turn"], len(s["board"]), len(s["shop"])) for s in starts] == [(1, 0, 2)]
+
     names = [f"g{i}" for i in range(20)]
     for n in names:
         (tmp_path / f"{n}.xml").write_bytes(tiny_replay())

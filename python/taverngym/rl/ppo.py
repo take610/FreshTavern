@@ -34,6 +34,15 @@ the learner's mean placement passes `--boards-target`, and `--past-policies CKPT
 periodic evaluation also plays the held-out human games (`eval_boards_mean_placement`...), and
 `best.pt` is chosen on them. The log carries `boards_level`.
 
+`--practice-share P` begins that share of the games in the middle, in the place of a human of the
+`--boards` file at the start of a turn of `--practice-turns FIRST LAST`: the policy practises
+late turns from warbands it does not reach by itself. The log counts these games apart
+(`practice_mean_placement`...), and the evaluation adds held-out ones
+(`eval_practice_mean_placement`...).
+
+`--growth-reward C` adds C x the change of the logarithm of the warband's total stats to the
+reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement.
+
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
 per turn; 0 keeps the game's 10), `--step-penalty` (reward per action other than End Turn
@@ -84,6 +93,7 @@ class PPOConfig:
     freeze_presses: int = DEFAULT_FREEZE_PRESSES
     step_penalty: float = DEFAULT_STEP_PENALTY
     move_penalty: float = DEFAULT_MOVE_PENALTY
+    growth_reward: float = 0.0
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -116,6 +126,8 @@ class PPOConfig:
     boards: str | None = None
     boards_share: float = 0.0
     boards_target: float = 4.5
+    practice_share: float = 0.0
+    practice_turns: list = field(default_factory=lambda: [7, 11])
     past_policies: list = field(default_factory=list)
     past_seats: int = 2
     device: str = "auto"
@@ -285,22 +297,26 @@ def train(cfg: PPOConfig):
         env.set_recordings(load_boards(cfg.boards, "train"))
         schedule = BoardSchedule(ckpt.get("boards_level", cfg.boards_share), cfg.boards_target)
         schedule.apply(env)
+        if cfg.practice_share:
+            env.set_practice(cfg.practice_share, *cfg.practice_turns)
         env.restart()
+    elif cfg.practice_share:
+        raise ValueError("--practice-share needs the human games of --boards")
     past = None
     if past_seats:
         k = len(env.controlled)
         slots = [i for i in range(env.n_slots) if i % k >= len(cfg.controlled)]
         past = PastPolicies(cfg.past_policies, env, slots, dev, cfg.seed + start_iter)
     collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
-                                 cfg.move_penalty, past)
+                                 cfg.move_penalty, past, cfg.growth_reward)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
             for g in opt.param_groups:
                 g["lr"] = lr_at(it)
-            stats, acts = EpisodeStats(), ActionStats()
+            stats, practice, acts = EpisodeStats(), EpisodeStats(), ActionStats()
             t_roll = time.time()
-            batch = collector.collect(cfg.steps, stats, acts)
+            batch = collector.collect(cfg.steps, stats, acts, practice)
             t_roll = time.time() - t_roll
             if batch is None:
                 continue
@@ -314,6 +330,8 @@ def train(cfg: PPOConfig):
                    "rollout_s": round(t_roll, 2),
                    "update_s": round(t_upd, 2), "elapsed_s": round(time.time() - t0, 1),
                    "lr": lr_at(it), "critic_only": warm, **stats.summary(), **acts.summary(), **upd}
+            if cfg.practice_share:
+                rec.update({f"practice_{k}": v for k, v in practice.summary().items()})
             if schedule is not None:
                 rec["boards_level"] = round(schedule.level, 4)
                 if schedule.update(stats.placements):
@@ -329,6 +347,11 @@ def train(cfg: PPOConfig):
                                   env_threads=cfg.env_threads, recordings=exam)
                     rec.update({f"eval_boards_{k}": v for k, v in ev.items()})
                     score = ev.get("mean_placement")
+                    if cfg.practice_share:
+                        ev = evaluate(model, cfg.eval_episodes, cfg.eval_games, cfg.eval_seed,
+                                      rules, env_threads=cfg.env_threads, recordings=exam,
+                                      practice=cfg.practice_turns)
+                        rec.update({f"eval_practice_{k}": v for k, v in ev.items()})
                 rec["eval_s"] = round(time.time() - t_ev, 1)
                 if score is not None and (best is None or score < best):
                     best = score

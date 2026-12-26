@@ -12,8 +12,15 @@ next rollout, so no reward is lost at a rollout boundary.
 pending choice, and `move_penalty` more from a warband move's
 (`taverngym.rl.actions.action_costs`), so a policy cannot pad its turns for free.
 
+`growth_reward` C adds C x the change of log(1 + total stats of the warband) between two decisions
+of a slot: doubling the warband is worth about 0.7 C, whatever its size. The placement alone hardly
+tells a small growth from none against much stronger warbands.
+
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
 policies: they get actions, but no trajectory and no statistics.
+
+Episodes that began in the middle of a game (`BatchEnv.set_practice`) are learned from like the
+others, but counted apart: their placements say nothing about whole games.
 """
 
 from dataclasses import dataclass, field
@@ -22,6 +29,7 @@ import numpy as np
 import torch
 
 from taverngym.rl.actions import action_costs
+from taverngym.rl.growth import warband_stats
 
 
 @dataclass
@@ -69,16 +77,27 @@ def _tensors(obs, idx, device):
 
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
-                 move_penalty=0.0, past=None):
+                 move_penalty=0.0, past=None, growth_reward=0.0):
         self.env, self.model, self.past = env, model, past
         self.learner = np.ones(env.n_slots, dtype=bool)
         if past is not None:
             self.learner[past.slots] = False
         self.gamma, self.lam, self.device = gamma, lam, device
         self.step_penalty, self.move_penalty = float(step_penalty), float(move_penalty)
+        self.growth_reward = float(growth_reward)
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
+
+    def _close(self, slot, features, value):
+        """The slot must act again: close its last transition, if open, with what followed."""
+        t = self.traj[slot]
+        if not t or t[-1].done or t[-1].next_value is not None:
+            return
+        t[-1].next_value = float(value)
+        if self.growth_reward:
+            before, after = warband_stats(t[-1].features), warband_stats(features)
+            t[-1].reward += self.growth_reward * float(np.log1p(after) - np.log1p(before))
 
     def _act_ready(self):
         obs = self.obs
@@ -94,18 +113,17 @@ class RolloutCollector:
         actions[ready] = a
         cost = action_costs(a, self.step_penalty, self.move_penalty)
         for k, s in enumerate(ready):
-            t = self.traj[s]
-            if t and not t[-1].done and t[-1].next_value is None:
-                t[-1].next_value = float(v[k])
-            t.append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
+            self._close(s, obs["features"][s], v[k])
+            self.traj[s].append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
                            int(a[k]), float(logp[k]), float(v[k]), reward=-float(cost[k])))
         return actions, ready, a, v
 
-    def collect(self, n_steps, stats=None, action_stats=None):
+    def collect(self, n_steps, stats=None, action_stats=None, practice_stats=None):
         """Step the environment `n_steps` times; returns a dict of flat arrays (features,
         cards, mask, action, logp, value, advantage, ret) of the closed transitions.
-        `stats` (`EpisodeStats`) gets the placements of the episodes that end, and
-        `action_stats` (`ActionStats`) the actions taken."""
+        `stats` (`EpisodeStats`) gets the placements of the whole games that end,
+        `practice_stats` those of the games that began in the middle, and `action_stats`
+        (`ActionStats`) the actions taken."""
         self.model.eval()
         for _ in range(n_steps):
             actions, _, a, _ = self._act_ready()
@@ -121,8 +139,9 @@ class RolloutCollector:
                     t[-1].reward += float(rewards[s])
                     if dones[s]:
                         t[-1].done = True
-                if dones[s] and stats is not None:
-                    stats.add(info["placement"][s])
+                to = practice_stats if info["practice"][s] else stats
+                if dones[s] and to is not None:
+                    to.add(info["placement"][s])
             self.obs = self.env.observe()
         # Close the transitions of slots that must act now with their current values.
         ready = np.flatnonzero(self.obs["ready"] & self.learner)
@@ -130,9 +149,7 @@ class RolloutCollector:
             f, c, m = _tensors(self.obs, ready, self.device)
             _, _, v = self.model.act(f, c, m)
             for k, s in enumerate(ready):
-                t = self.traj[s]
-                if t and not t[-1].done and t[-1].next_value is None:
-                    t[-1].next_value = float(v[k])
+                self._close(s, self.obs["features"][s], v[k])
         return self._drain()
 
     def _drain(self):

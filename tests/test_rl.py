@@ -11,9 +11,10 @@ import taverngym
 from taverngym import BatchEnv
 from taverngym.rl import bc, ppo
 from taverngym.rl.evaluate import evaluate
+from taverngym.rl.growth import BOARD_AT, growth, table
 from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
 from taverngym.rl.opponents import BoardSchedule, PastPolicies, load_boards
-from taverngym.rl.rollout import EpisodeStats, RolloutCollector
+from taverngym.rl.rollout import EpisodeStats, RolloutCollector, _Step
 
 SMALL = {"hidden": 64, "card_dim": 8, "layers": 1}
 
@@ -522,6 +523,22 @@ def boards_file(tmp_path):
     return path
 
 
+def practice_file(tmp_path):
+    """One human game with a start on turn 8, two opponents left."""
+    def card(n):
+        return {"id": "BG25_001", "atk": n, "hp": n}
+
+    opponents = [{"health": 10, "alive": True}] * 2 + [
+        {"health": 0, "alive": False, "placement": p} for p in range(4, 9)]
+    start = {"turn": 8, "tier": 4, "health": 30, "gold": 9, "board": [card(20)],
+             "hand": [card(3)], "shop": [card(2)], "opponents": opponents}
+    turn = {"turn": 8, "tier": 4, "health": 30, "gold": 0, "board": [card(30)]}
+    rec = {"placement": 1, "turns": [turn], "starts": [start], "lobby_types": []}
+    path = tmp_path / "practice.json"
+    path.write_text(json.dumps({"train": [rec], "eval": [rec]}))
+    return path
+
+
 def test_evaluate_against_human_boards(tmp_path):
     path = boards_file(tmp_path)
     assert len(load_boards(path, "eval")) == 2
@@ -590,3 +607,56 @@ def test_ppo_with_human_boards_and_past_policies(tmp_path):
     assert recs[2]["boards_level"] == 0.3
     with pytest.raises(ValueError, match="past-seats"):
         ppo.train(ppo.PPOConfig(iters=3, **{**common, "past_seats": 8}))
+
+
+def test_practice_games_are_counted_apart(tmp_path):
+    path = practice_file(tmp_path)
+    run = tmp_path / "ppo"
+    common = dict(run=str(run), games=4, steps=64, minibatch=32, env_threads=1,
+                  torch_threads=1, eval_every=2, eval_episodes=2, eval_games=2, iters=2,
+                  device="cpu", practice_share=1.0, **SMALL)
+    with pytest.raises(ValueError, match="boards"):
+        ppo.train(ppo.PPOConfig(**common))
+    ppo.train(ppo.PPOConfig(boards=str(path), practice_turns=[7, 8], **common))
+    recs = [json.loads(x) for x in (run / "log.jsonl").read_text().splitlines()]
+    assert recs[1]["episodes"] == 0 and recs[1]["practice_episodes"] > 0
+    assert recs[1]["eval_practice_episodes"] == 2
+    # From turn 8 with two opponents left, no place below the third is possible.
+    res = evaluate("bot", episodes=8, games=8, env_threads=1, practice=(8, 8),
+                   recordings=load_boards(path, "eval"))
+    assert 1 <= res["mean_placement"] <= 3
+
+
+def test_growth_compares_with_the_human(tmp_path):
+    recs = load_boards(practice_file(tmp_path), "eval")
+    rows = growth("bot", recs, turns=[8], samples=2)
+    assert [(r["turn"], r["positions"], r["start"], r["human"]) for r in rows] == [(8, 1, 40, 20)]
+    # The bot plays the minion in its hand.
+    assert rows[0]["policy"] > 0 and "gold_left" in table(rows)
+    model = ActorCritic.for_env(**SMALL)
+    assert growth(model, recs, turns=[8], samples=2)[0]["positions"] == 1
+    with pytest.raises(ValueError, match="starts"):
+        growth("bot", recs, turns=[5])
+
+
+def test_growth_reward_pays_the_change_of_the_warband():
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    col = RolloutCollector(BatchEnv(1, seed=3), model, growth_reward=0.5)
+    before = np.zeros_like(col.obs["features"][0])
+    after = before.copy()
+    before[BOARD_AT + 1:BOARD_AT + 3] = 0.1, 0.2  # 1/2
+    after[BOARD_AT + 1:BOARD_AT + 3] = 0.3, 0.4  # 3/4
+    step = _Step(before, None, None, 0, 0.0, 0.0, reward=-0.001)
+    col.traj[0] = [step]
+    col._close(0, after, 0.25)
+    assert step.next_value == 0.25
+    assert step.reward == pytest.approx(-0.001 + 0.5 * np.log(8 / 4), abs=1e-5)
+    col._close(0, before, 1.0)  # already closed: counted once
+    assert step.next_value == 0.25
+    # Without the option nothing is added.
+    col.growth_reward = 0.0
+    step = _Step(before, None, None, 0, 0.0, 0.0)
+    col.traj[0] = [step]
+    col._close(0, after, 0.25)
+    assert step.reward == 0.0

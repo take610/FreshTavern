@@ -243,6 +243,15 @@ impl PySoloEnv {
     }
 }
 
+/// (rewards, dones, placements, rejected, practice turns), see `PyBatchEnv::step`.
+type BatchStep<'py> = (
+    Bound<'py, PyBytes>,
+    Bound<'py, PyBytes>,
+    Bound<'py, PyBytes>,
+    Bound<'py, PyBytes>,
+    Bound<'py, PyBytes>,
+);
+
 type BatchObs<'py> = (
     Bound<'py, PyBytes>,
     Bound<'py, PyBytes>,
@@ -310,8 +319,8 @@ impl PyBatchEnv {
         ))
     }
     /// One action per slot as little-endian int64 bytes; returns (rewards f32, dones u8,
-    /// placements u8, rejected u8) as bytes, one entry per slot.
-    fn step<'py>(&mut self, py: Python<'py>, actions: &[u8]) -> PyResult<BatchObs<'py>> {
+    /// placements u8, rejected u8, practice u8) as bytes, one entry per slot.
+    fn step<'py>(&mut self, py: Python<'py>, actions: &[u8]) -> PyResult<BatchStep<'py>> {
         let n = self.env.n_slots();
         if actions.len() != n * 8 {
             return Err(PyValueError::new_err(format!(
@@ -330,11 +339,13 @@ impl PyBatchEnv {
         let dones: Vec<u8> = out.iter().map(|r| r.done as u8).collect();
         let places: Vec<u8> = out.iter().map(|r| r.placement).collect();
         let rejected: Vec<u8> = out.iter().map(|r| r.rejected as u8).collect();
+        let practice: Vec<u8> = out.iter().map(|r| r.practice.min(255) as u8).collect();
         Ok((
             f32_bytes(py, &rewards),
             PyBytes::new(py, &dones),
             PyBytes::new(py, &places),
             PyBytes::new(py, &rejected),
+            PyBytes::new(py, &practice),
         ))
     }
     /// The scripted bot's action for every ready slot (-1 for the others) as little-endian
@@ -363,6 +374,13 @@ impl PyBatchEnv {
     fn set_recorded_mix(&mut self, share: f64, from: f64, to: f64) -> PyResult<()> {
         self.env
             .set_recorded_mix(taverngym::batch::RecordedMix { share, from, to })
+            .map_err(PyValueError::new_err)
+    }
+    /// The chance that a game begins in the middle, from a recording's start, and the turns to
+    /// begin on; for the games that start from now on.
+    fn set_practice(&mut self, share: f64, from: u32, to: u32) -> PyResult<()> {
+        self.env
+            .set_practice(taverngym::batch::Practice { share, from, to })
             .map_err(PyValueError::new_err)
     }
     /// The controlled seats a game goes on for.

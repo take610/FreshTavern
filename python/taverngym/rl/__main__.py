@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth} ..."""
 
 import argparse
 import dataclasses
@@ -19,6 +19,9 @@ def _add_config_args(p, cfg_cls):
             p.add_argument(name, type=int, nargs="*", default=default,
                            help="most actions in turn 1, 2, ... (the last holds for later "
                            "turns); no value: no cap")
+        elif f.name == "practice_turns":
+            p.add_argument(name, type=int, nargs=2, default=default, metavar=("FIRST", "LAST"),
+                           help="turns the games of --practice-share begin on")
         elif f.name == "past_policies":
             p.add_argument(name, type=str, nargs="*", default=default,
                            help="checkpoints that play --past-seats seats")
@@ -83,6 +86,8 @@ def main(argv=None):
     ev.add_argument("--boards-split", default="eval", choices=["eval", "train"])
     ev.add_argument("--boards-share", type=float, default=1.0,
                     help="chance that an opponent seat fields a human game, else the bot")
+    ev.add_argument("--practice", type=int, nargs=2, default=None, metavar=("FIRST", "LAST"),
+                    help="begin the games on one of these turns, in a human's place (--boards)")
     ev.add_argument("--env-threads", type=int, default=4)
     ev.add_argument("--torch-threads", type=int, default=4)
     ev.add_argument("--device", default="auto", help="auto (a CUDA GPU if any), cpu, cuda...")
@@ -129,7 +134,27 @@ def main(argv=None):
     op.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
     op.add_argument("--device", default="auto")
     op.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    gr = sub.add_parser("growth", help="stats added in one turn from human positions, by the "
+                        "human and by a policy")
+    gr.add_argument("policy", help="checkpoint path or 'bot'")
+    gr.add_argument("--boards", required=True, help="the .json of taverngym.replay boards")
+    gr.add_argument("--boards-split", default="eval", choices=["eval", "train"])
+    gr.add_argument("--turns", type=int, nargs=2, default=[6, 12], metavar=("FIRST", "LAST"))
+    gr.add_argument("--samples", type=int, default=8, help="times each position is played")
+    gr.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
+    gr.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
+    gr.add_argument("--device", default="auto")
+    gr.add_argument("--json", action="store_true", help="print JSON instead of a table")
     a = ap.parse_args(argv)
+    if a.cmd == "growth":
+        from taverngym.rl.growth import growth, table
+        from taverngym.rl.opponents import load_boards
+
+        rows = growth(a.policy, load_boards(a.boards, a.boards_split),
+                      range(a.turns[0], a.turns[1] + 1), a.samples, a.rules, a.greedy,
+                      device=a.device)
+        print(json.dumps(rows, indent=2) if a.json else table(rows))
+        return 0
     if a.cmd == "opening":
         from taverngym.rl.opening import opening, table
 
@@ -148,13 +173,15 @@ def main(argv=None):
         trace(a.policy, a.out, a.seed, a.seat, a.rules, a.greedy, a.top, a.policy_seed)
         return 0
     if a.cmd == "eval":
+        if a.practice and not a.boards:
+            ap.error("--practice needs --boards")
         from taverngym.rl.evaluate import evaluate
         from taverngym.rl.opponents import load_boards
 
         res = evaluate(a.policy, a.episodes, a.games, a.seed, a.rules, a.greedy,
                        a.env_threads, a.torch_threads, a.device,
                        load_boards(a.boards, a.boards_split) if a.boards else None,
-                       a.boards_share)
+                       a.boards_share, a.practice)
         print(json.dumps(res, indent=2))
         return 0
     if a.cmd == "bench":

@@ -75,17 +75,20 @@ class BatchEnv:
     def step(self, actions):
         """Apply one action per slot. Returns (rewards float32 [n_slots], dones bool
         [n_slots], info) with `info["placement"]` (uint8, the final placement where done;
-        0 if a simulator guard stopped the game) and `info["rejected"]` (bool)."""
+        0 if a simulator guard stopped the game), `info["rejected"]` (bool) and
+        `info["practice"]` (uint8, the turn the game began on when it began in the middle, else
+        0: see `set_practice`)."""
         a = np.ascontiguousarray(np.asarray(actions).reshape(-1), dtype="<i8")
         if a.shape[0] != self.n_slots:
             raise ValueError(f"{a.shape[0]} actions for {self.n_slots} slots")
-        rw, dn, pl, rj = self._env.step(a.tobytes())
+        rw, dn, pl, rj, pr = self._env.step(a.tobytes())
         return (
             np.frombuffer(rw, dtype="<f4").copy(),
             np.frombuffer(dn, dtype=np.uint8).astype(bool),
             {
                 "placement": np.frombuffer(pl, dtype=np.uint8).copy(),
                 "rejected": np.frombuffer(rj, dtype=np.uint8).astype(bool),
+                "practice": np.frombuffer(pr, dtype=np.uint8).copy(),
             },
         )
 
@@ -105,6 +108,13 @@ class BatchEnv:
         the part `start`..`end` of the list, else the scripted bot. Holds for the games that
         start from now on; `restart()` applies it to all at once."""
         self._env.set_recorded_mix(float(share), float(start), float(end))
+
+    def set_practice(self, share, first_turn=1, last_turn=99):
+        """Begin a `share` of the games in the middle, on a turn of `first_turn`..`last_turn`: seat
+        0 takes a human's place at the start of that turn (the `starts` of the recordings) and
+        every other seat plays a recording, so other controlled seats sit the game out. Only
+        seat 0 can learn from it. Holds for the games that start from now on."""
+        self._env.set_practice(float(share), int(first_turn), int(last_turn))
 
     def set_learners(self, seats):
         """The controlled seats a game goes on for (default: all of them). A game starts again
