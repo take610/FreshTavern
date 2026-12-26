@@ -14,7 +14,8 @@ pending choice, and `move_penalty` more from a warband move's
 
 `growth_reward` C adds C x the change of log(1 + total stats of the warband) between two decisions
 of a slot: doubling the warband is worth about 0.7 C, whatever its size. The placement alone hardly
-tells a small growth from none against much stronger warbands.
+tells a small growth from none against much stronger warbands. Decisions before turn `growth_from`
+get none: early on, what grows the warband at once delays the Tavern upgrades.
 
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
 policies: they get actions, but no trajectory and no statistics.
@@ -77,14 +78,15 @@ def _tensors(obs, idx, device):
 
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
-                 move_penalty=0.0, past=None, growth_reward=0.0):
+                 move_penalty=0.0, past=None, growth_reward=0.0,
+                 growth_from=1):
         self.env, self.model, self.past = env, model, past
         self.learner = np.ones(env.n_slots, dtype=bool)
         if past is not None:
             self.learner[past.slots] = False
         self.gamma, self.lam, self.device = gamma, lam, device
         self.step_penalty, self.move_penalty = float(step_penalty), float(move_penalty)
-        self.growth_reward = float(growth_reward)
+        self.growth_reward, self.growth_from = float(growth_reward), int(growth_from)
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
@@ -95,7 +97,8 @@ class RolloutCollector:
         if not t or t[-1].done or t[-1].next_value is not None:
             return
         t[-1].next_value = float(value)
-        if self.growth_reward:
+        # The first feature is turn / 20 (crates/taverngym/src/obs.rs).
+        if self.growth_reward and round(float(t[-1].features[0]) * 20) >= self.growth_from:
             before, after = warband_stats(t[-1].features), warband_stats(features)
             t[-1].reward += self.growth_reward * float(np.log1p(after) - np.log1p(before))
 

@@ -41,7 +41,7 @@ late turns from warbands it does not reach by itself. The log counts these games
 (`eval_practice_mean_placement`...).
 
 `--growth-reward C` adds C x the change of the logarithm of the warband's total stats to the
-reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement.
+reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement; from turn `--growth-from` on.
 
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
@@ -94,6 +94,7 @@ class PPOConfig:
     step_penalty: float = DEFAULT_STEP_PENALTY
     move_penalty: float = DEFAULT_MOVE_PENALTY
     growth_reward: float = 0.0
+    growth_from: int = 1
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -308,7 +309,8 @@ def train(cfg: PPOConfig):
         slots = [i for i in range(env.n_slots) if i % k >= len(cfg.controlled)]
         past = PastPolicies(cfg.past_policies, env, slots, dev, cfg.seed + start_iter)
     collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
-                                 cfg.move_penalty, past, cfg.growth_reward)
+                                 cfg.move_penalty, past, cfg.growth_reward,
+                                 cfg.growth_from)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
