@@ -78,8 +78,7 @@ def _tensors(obs, idx, device):
 
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
-                 move_penalty=0.0, past=None, growth_reward=0.0,
-                 growth_from=1):
+                 move_penalty=0.0, past=None, growth_reward=0.0, growth_from=1):
         self.env, self.model, self.past = env, model, past
         self.learner = np.ones(env.n_slots, dtype=bool)
         if past is not None:

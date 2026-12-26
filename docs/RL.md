@@ -324,7 +324,7 @@ grows by a tenth places like one that does not grow. `--growth-reward C` (defaul
 change of log(1 + total stats of the warband) between two decisions, in every game: doubling the
 warband is worth about 0.7 C, and one place is worth 0.29. It changes what the policy aims for, so
 keep it small. It also favours what grows the warband at once over Tavern upgrades: with
-`--growth-from 7` only the decisions of turn 7 and later get it (default `1`: all).
+`--growth-from 9` only the decisions of turn 9 and later get it (default `1`: all).
 
 `growth` shows what the practice is for: the stats a policy adds to a human's warband in one turn,
 next to what the human added.

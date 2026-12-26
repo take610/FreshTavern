@@ -41,7 +41,8 @@ late turns from warbands it does not reach by itself. The log counts these games
 (`eval_practice_mean_placement`...).
 
 `--growth-reward C` adds C x the change of the logarithm of the warband's total stats to the
-reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement; from turn `--growth-from` on.
+reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement;
+`--growth-from T` pays it only for the decisions of turn T and later.
 
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
