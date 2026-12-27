@@ -861,3 +861,113 @@ def test_potential_and_gold_left_over():
     end &= b["ret"] > -0.5  # not the last of a game, which brings the placement
     assert end.sum() > 5 and np.allclose(b["ret"][end], -0.1 * b["features"][end, 7], atol=1e-6)
     assert np.allclose(b["ret"][b["action"] != 0], 0)
+
+
+def human_turn_file(tmp_path, n=60):
+    """`n` turns of each of three turn numbers, all with a Tier of 6 and nothing else."""
+    from taverngym.rl.gail import TURN_FEATURES
+
+    x = np.zeros((3 * n, len(TURN_FEATURES)), dtype=np.float32)
+    x[:, 0] = 1
+    path = tmp_path / "turns.npz"
+    np.savez(path, x=x, turn=np.repeat([1, 2, 3], n), names=np.array(TURN_FEATURES))
+    return str(path)
+
+
+def test_turn_tracker_counts_the_turn():
+    from taverngym.rl.gail import TURN_FEATURES, TurnTracker
+
+    at = {k: i for i, k in enumerate(TURN_FEATURES)}
+    lay = dict(taverngym.layout())
+    tracker, slot = TurnTracker(2), np.array([1])
+
+    def see(turn, gold, action):
+        f = np.zeros((1, lay["OBS_FLOATS"]), dtype=np.float32)
+        f[0, 0], f[0, 7] = turn / 20, gold / 10
+        x, t, new = tracker.see(slot, f)
+        tracker.act(slot, np.array([action]))
+        assert t[0] == turn
+        return x[0], new[0]
+
+    assert see(4, 6, lay["A_REFRESH"])[1]
+    assert not see(4, 5, lay["A_BUY"] + 2)[1]
+    see(4, 2, lay["A_SELL"] + 6)
+    x, _ = see(4, 3, lay["A_END"])
+    assert x[at["gold_spent"]] == pytest.approx(0.4) and x[at["gold_earned"]] == pytest.approx(0.1)
+    assert x[at["gold_left"]] == pytest.approx(0.3)
+    assert [round(float(x[at[k]]), 3) for k in ("refreshes", "buys", "sells", "upgrades", "plays")
+            ] == [0.1, 0.1, 0.1, 0, 0]
+    x, new = see(5, 7, lay["A_END"])
+    assert new and x[at["gold_earned"]] == x[at["refreshes"]] == 0
+
+
+def test_gail_learns_what_tells_the_human(tmp_path):
+    from taverngym.rl.gail import Gail
+
+    torch.manual_seed(0)
+    gail = Gail.load(human_turn_file(tmp_path), lr=1e-2, penalty=0.01)
+    x = np.zeros((300, gail.human[1].shape[1]), dtype=np.float32)
+    turns = [(v, 1 + i % 5) for i, v in enumerate(x)]
+    assert gail.update(turns[:10]) == {} and not gail.ready
+    for _ in range(20):
+        log = gail.update(turns)
+    assert log["gail_acc"] > 0.9
+    human = x.copy()
+    human[:, 0] = 1
+    turn = np.array([t for _, t in turns])
+    assert (gail.score(human, turn) > gail.usual(turn)).all()
+    assert gail.score(x, turn) == pytest.approx(gail.usual(turn), abs=1e-5)
+    other = Gail.load(human_turn_file(tmp_path))
+    other.restore(gail.state())
+    assert (other.score(x, turn) == gail.score(x, turn)).all() and other.ready
+
+
+@pytest.mark.parametrize("steps", [[60], [7] * 8 + [4]])
+def test_gail_pays_a_turn_its_score(tmp_path, monkeypatch, steps):
+    """Wherever the rollouts end, the rewards of a turn add up to its score less the usual."""
+    from taverngym.rl.gail import Gail
+
+    torch.manual_seed(0)
+    gail = Gail.load(human_turn_file(tmp_path))
+    gail.ready, gail.mean[:] = True, 0.3
+    drained, drain = [], RolloutCollector._drain
+
+    def spy(self):
+        before = [list(t) for t in self.traj]
+        out = drain(self)
+        for old, left in zip(before, self.traj):
+            drained.extend(s.reward for s in old[:len(old) - len(left)])
+        return out
+
+    monkeypatch.setattr(RolloutCollector, "_drain", spy)
+
+    def play(weight):
+        drained.clear()
+        torch.manual_seed(1)
+        col = RolloutCollector(BatchEnv(2, seed=3), ActorCritic.for_env(**SMALL), gail=gail,
+                               gail_weight=weight)
+        for n in steps:
+            col.collect(n)
+        return sum(drained) + sum(s.reward for t in col.traj for s in t), col
+
+    (plain, _), (paid, col) = play(0.0), play(1.0)
+    x, turn = np.stack([t[0] for t in col.turns]), np.array([t[1] for t in col.turns])
+    due = float((gail.score(x, turn) - gail.usual(turn)).sum())
+    # The turns still open are paid up to where they are.
+    for s in range(col.env.n_slots):
+        now = round(float(col.obs["features"][s][0]) * 20)
+        if col.obs["ready"][s] and now == col.tracker.turn[s]:
+            due += col.score[s] - gail.usual(now)
+    assert len(turn) > 3 and paid - plain == pytest.approx(due, abs=1e-3)
+
+
+def test_ppo_with_gail(tmp_path):
+    turns = human_turn_file(tmp_path)
+    small = dict(games=16, steps=128, minibatch=512, hidden=32, layers=1, card_dim=8,
+                 save_every=1, device="cpu", gail=0.1, gail_human=turns)
+    ppo.train(ppo.PPOConfig(run=str(tmp_path / "g"), iters=3, **small))
+    ppo.train(ppo.PPOConfig(run=str(tmp_path / "g"), iters=4, resume="auto", **small))
+    log = [json.loads(x) for x in (tmp_path / "g" / "log.jsonl").read_text().splitlines()]
+    assert [r["iter"] for r in log] == [1, 2, 3, 4] and "gail_acc" in log[2]
+    with pytest.raises(ValueError, match="gail-human"):
+        ppo.train(ppo.PPOConfig(run=str(tmp_path / "h"), iters=1, **{**small, "gail_human": None}))

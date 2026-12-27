@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets,turns} ..."""
 
 import argparse
 import dataclasses
@@ -132,6 +132,9 @@ def main(argv=None):
     tg = sub.add_parser("targets", help="median warband stats of humans at the end of each turn "
                         "(TARGET_STATS of --shaping)")
     tg.add_argument("data", help="the .npz of taverngym.replay extract")
+    tu = sub.add_parser("turns", help="summaries of a human's turns, for --gail-human")
+    tu.add_argument("data", help="the .npz of taverngym.replay extract")
+    tu.add_argument("--out", required=True)
     op = sub.add_parser("opening", help="upgrades, buys and Tier in the first turns, for human "
                         "replays or a policy")
     op.add_argument("source", help="replay directory, checkpoint path or 'bot'")
@@ -176,6 +179,11 @@ def main(argv=None):
         from taverngym.rl.shaping import human_targets
 
         print(json.dumps(human_targets(a.data)))
+        return 0
+    if a.cmd == "turns":
+        from taverngym.rl.gail import write_turns
+
+        print(f"{write_turns(a.data, a.out)} turns to {a.out}")
         return 0
     if a.cmd == "actions":
         from taverngym.rl.actions import report

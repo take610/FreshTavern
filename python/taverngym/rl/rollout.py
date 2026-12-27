@@ -21,6 +21,8 @@ get none: early on, what grows the warband at once delays the Tavern upgrades.
 `shaping` C and `gold_penalty` are described in `taverngym.rl.shaping`: a potential over positions,
 and a price for Gold left at End Turn.
 
+`gail` is a `taverngym.rl.gail.Gail`: `gail_weight` x the change of how human the turn so far looks.
+
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
 policies: they get actions, but no trajectory and no statistics.
 
@@ -34,6 +36,7 @@ import numpy as np
 import torch
 
 from taverngym.rl.actions import action_costs
+from taverngym.rl.gail import TurnTracker, turns_of
 from taverngym.rl.growth import warband_stats
 from taverngym.rl.shaping import A_END, DEFAULT_WEIGHTS, gold_of, potential
 
@@ -84,7 +87,7 @@ def _tensors(obs, idx, device):
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
                  move_penalty=0.0, past=None, growth_reward=0.0, growth_from=1, shaping=0.0,
-                 shaping_weights=DEFAULT_WEIGHTS, gold_penalty=0.0):
+                 shaping_weights=DEFAULT_WEIGHTS, gold_penalty=0.0, gail=None, gail_weight=0.0):
         self.env, self.model, self.past = env, model, past
         self.learner = np.ones(env.n_slots, dtype=bool)
         if past is not None:
@@ -94,6 +97,10 @@ class RolloutCollector:
         self.growth_reward, self.growth_from = float(growth_reward), int(growth_from)
         self.shaping, self.shaping_weights = float(shaping), list(shaping_weights)
         self.gold_penalty = float(gold_penalty)
+        self.gail, self.gail_weight = gail, float(gail_weight)
+        self.tracker = TurnTracker(env.n_slots)
+        self.score = np.zeros(env.n_slots)  # of each slot's turn so far
+        self.turns = []  # the turns that ended, for `Gail.update`
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
@@ -117,6 +124,36 @@ class RolloutCollector:
     def _phi(self, features, cards):
         return potential(features, cards, self.shaping_weights)
 
+    def _look_human(self, slots, features, actions=None):
+        """Pay the slots' last decisions for how their turns look now. Returns what is due to the
+        present ones: the first score of a turn that ends with its first decision. Without
+        `actions` (the end of a rollout) the slots will be seen here again, to act."""
+        if actions is None:
+            same = turns_of(features) == self.tracker.turn[slots]
+            slots, features = slots[same], features[same]
+            actions = np.full(len(slots), -1)
+            if not len(slots):
+                return None
+        x, turn, new = self.tracker.see(slots, features)
+        self.tracker.act(slots[actions >= 0], actions[actions >= 0])
+        due = np.zeros(len(slots))
+        ends = actions == A_END
+        self.turns.extend((x[k], turn[k]) for k in np.flatnonzero(ends & (turn > 0)))
+        if not self.gail.ready:
+            return due
+        score = self.gail.score(x, turn)
+        # A turn starts from the usual score of its number, whatever its first position is.
+        before = np.where(new, self.gail.usual(turn), self.score[slots])
+        # Turn 0 is the choice of the hero.
+        gain = self.gail_weight * (score - before) * (turn > 0)
+        for k, s in enumerate(slots):
+            if not new[k] and self.traj[s]:
+                self.traj[s][-1].reward += gain[k]
+            elif new[k] and ends[k]:
+                due[k] = gain[k]
+        self.score[slots] = np.where(new, before, score)
+        return due
+
     def _act_ready(self):
         obs = self.obs
         ready = np.flatnonzero(obs["ready"] & self.learner)
@@ -133,6 +170,8 @@ class RolloutCollector:
         if self.gold_penalty:
             for k in np.flatnonzero(a == A_END):
                 cost[k] += self.gold_penalty * gold_of(obs["features"][ready[k]])
+        if self.gail is not None:
+            cost -= self._look_human(ready, obs["features"][ready], a)
         for k, s in enumerate(ready):
             self._close(s, obs["features"][s], obs["cards"][s], v[k])
             self.traj[s].append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
@@ -160,6 +199,7 @@ class RolloutCollector:
                     t[-1].reward += float(rewards[s])
                     if dones[s]:
                         t[-1].done = True
+                        self.tracker.forget(s)
                         if self.shaping:  # the potential after the end is 0
                             t[-1].reward -= self.shaping * self._phi(t[-1].features, t[-1].cards)
                 to = practice_stats if info["practice"][s] else stats
@@ -171,6 +211,8 @@ class RolloutCollector:
         if ready.size:
             f, c, m = _tensors(self.obs, ready, self.device)
             _, _, v = self.model.act(f, c, m)
+            if self.gail is not None:
+                self._look_human(ready, self.obs["features"][ready])
             for k, s in enumerate(ready):
                 self._close(s, self.obs["features"][s], self.obs["cards"][s], v[k])
         return self._drain()
