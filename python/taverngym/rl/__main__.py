@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets} ..."""
 
 import argparse
 import dataclasses
@@ -19,6 +19,10 @@ def _add_config_args(p, cfg_cls):
             p.add_argument(name, type=int, nargs="*", default=default,
                            help="most actions in turn 1, 2, ... (the last holds for later "
                            "turns); no value: no cap")
+        elif f.name == "shaping_weights":
+            p.add_argument(name, type=float, nargs=4, default=default,
+                           metavar=("LIFE", "TIER", "STATS", "HAND"),
+                           help="weights of the potential of --shaping")
         elif f.name == "practice_turns":
             p.add_argument(name, type=int, nargs=2, default=default, metavar=("FIRST", "LAST"),
                            help="turns the games of --practice-share begin on")
@@ -125,6 +129,9 @@ def main(argv=None):
     ac = sub.add_parser("actions", help="actions per turn and share of each action kind in a "
                         "replay extraction (the human reference for moves and freezes)")
     ac.add_argument("data", help="the .npz of taverngym.replay extract")
+    tg = sub.add_parser("targets", help="median warband stats of humans at the end of each turn "
+                        "(TARGET_STATS of --shaping)")
+    tg.add_argument("data", help="the .npz of taverngym.replay extract")
     op = sub.add_parser("opening", help="upgrades, buys and Tier in the first turns, for human "
                         "replays or a policy")
     op.add_argument("source", help="replay directory, checkpoint path or 'bot'")
@@ -164,6 +171,11 @@ def main(argv=None):
         res = opening(a.source, a.index, a.modes, episodes=a.episodes, turns=a.turns,
                       seed=a.seed, rules=a.rules, greedy=a.greedy, device=a.device)
         print(json.dumps(res, indent=2) if a.json else table(res))
+        return 0
+    if a.cmd == "targets":
+        from taverngym.rl.shaping import human_targets
+
+        print(json.dumps(human_targets(a.data)))
         return 0
     if a.cmd == "actions":
         from taverngym.rl.actions import report

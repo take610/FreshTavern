@@ -18,6 +18,9 @@ from the hand in combat counts (`growth.warband_stats`). The placement alone har
 growth from none against much stronger warbands. Decisions before turn `growth_from`
 get none: early on, what grows the warband at once delays the Tavern upgrades.
 
+`shaping` C and `gold_penalty` are described in `taverngym.rl.shaping`: a potential over positions,
+and a price for Gold left at End Turn.
+
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
 policies: they get actions, but no trajectory and no statistics.
 
@@ -32,6 +35,7 @@ import torch
 
 from taverngym.rl.actions import action_costs
 from taverngym.rl.growth import warband_stats
+from taverngym.rl.shaping import A_END, DEFAULT_WEIGHTS, gold_of, potential
 
 
 @dataclass
@@ -79,7 +83,8 @@ def _tensors(obs, idx, device):
 
 class RolloutCollector:
     def __init__(self, env, model, gamma=0.999, lam=0.95, device="cpu", step_penalty=0.0,
-                 move_penalty=0.0, past=None, growth_reward=0.0, growth_from=1):
+                 move_penalty=0.0, past=None, growth_reward=0.0, growth_from=1, shaping=0.0,
+                 shaping_weights=DEFAULT_WEIGHTS, gold_penalty=0.0):
         self.env, self.model, self.past = env, model, past
         self.learner = np.ones(env.n_slots, dtype=bool)
         if past is not None:
@@ -87,6 +92,8 @@ class RolloutCollector:
         self.gamma, self.lam, self.device = gamma, lam, device
         self.step_penalty, self.move_penalty = float(step_penalty), float(move_penalty)
         self.growth_reward, self.growth_from = float(growth_reward), int(growth_from)
+        self.shaping, self.shaping_weights = float(shaping), list(shaping_weights)
+        self.gold_penalty = float(gold_penalty)
         self.traj = [[] for _ in range(env.n_slots)]
         self.obs = env.observe()
         self.env_steps = 0
@@ -97,11 +104,18 @@ class RolloutCollector:
         if not t or t[-1].done or t[-1].next_value is not None:
             return
         t[-1].next_value = float(value)
+        if self.shaping:
+            phi = self._phi(features, cards)
+            t[-1].reward += self.shaping * (self.gamma * phi - self._phi(t[-1].features,
+                                                                         t[-1].cards))
         # The first feature is turn / 20 (crates/taverngym/src/obs.rs).
         if self.growth_reward and round(float(t[-1].features[0]) * 20) >= self.growth_from:
             before = warband_stats(t[-1].features, t[-1].cards)
             after = warband_stats(features, cards)
             t[-1].reward += self.growth_reward * float(np.log1p(after) - np.log1p(before))
+
+    def _phi(self, features, cards):
+        return potential(features, cards, self.shaping_weights)
 
     def _act_ready(self):
         obs = self.obs
@@ -115,7 +129,10 @@ class RolloutCollector:
         a, logp, v = self.model.act(f, c, m)
         a, logp, v = a.cpu().numpy(), logp.cpu().numpy(), v.cpu().numpy()
         actions[ready] = a
-        cost = action_costs(a, self.step_penalty, self.move_penalty)
+        cost = np.asarray(action_costs(a, self.step_penalty, self.move_penalty), dtype=np.float64)
+        if self.gold_penalty:
+            for k in np.flatnonzero(a == A_END):
+                cost[k] += self.gold_penalty * gold_of(obs["features"][ready[k]])
         for k, s in enumerate(ready):
             self._close(s, obs["features"][s], obs["cards"][s], v[k])
             self.traj[s].append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
@@ -143,6 +160,8 @@ class RolloutCollector:
                     t[-1].reward += float(rewards[s])
                     if dones[s]:
                         t[-1].done = True
+                        if self.shaping:  # the potential after the end is 0
+                            t[-1].reward -= self.shaping * self._phi(t[-1].features, t[-1].cards)
                 to = practice_stats if info["practice"][s] else stats
                 if dones[s] and to is not None:
                     to.add(info["placement"][s])

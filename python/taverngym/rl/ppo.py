@@ -44,6 +44,10 @@ late turns from warbands it does not reach by itself. The log counts these games
 reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement;
 `--growth-from T` pays it only for the decisions of turn T and later.
 
+`--shaping C` pays the change of a potential over positions (Health, Tier, stats against the human
+median of the turn, minions in hand; `taverngym.rl.shaping`), and `--gold-penalty G` charges for
+each Gold left at End Turn.
+
 `--amp` runs the attention layers of `--arch tokens` in bfloat16, which is faster on a GPU.
 
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
@@ -81,6 +85,7 @@ from taverngym.rl.model import (
     setup_torch,
 )
 from taverngym.rl.rollout import EpisodeStats, RolloutCollector
+from taverngym.rl.shaping import DEFAULT_WEIGHTS
 
 
 @dataclass
@@ -98,6 +103,9 @@ class PPOConfig:
     move_penalty: float = DEFAULT_MOVE_PENALTY
     growth_reward: float = 0.0
     growth_from: int = 1
+    shaping: float = 0.0
+    shaping_weights: list = field(default_factory=lambda: list(DEFAULT_WEIGHTS))
+    gold_penalty: float = 0.0
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -317,7 +325,8 @@ def train(cfg: PPOConfig):
         past = PastPolicies(cfg.past_policies, env, slots, dev, cfg.seed + start_iter)
     collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
                                  cfg.move_penalty, past, cfg.growth_reward,
-                                 cfg.growth_from)
+                                 cfg.growth_from, cfg.shaping, cfg.shaping_weights,
+                                 cfg.gold_penalty)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):

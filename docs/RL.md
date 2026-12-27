@@ -215,6 +215,7 @@ of replays to them.
 | [ppo.py](../python/taverngym/rl/ppo.py) | Clipped PPO with an early stop on KL, entropy bonus, value warm-up, periodic evaluation with a best checkpoint, linear learning-rate decay, resumption. |
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 | [opponents.py](../python/taverngym/rl/opponents.py) | Human games and past checkpoints as opponents, and the schedule of their share. |
+| [shaping.py](../python/taverngym/rl/shaping.py) | The potential of `--shaping`, the human stats per turn it compares with, and the price of Gold left over. |
 | [growth.py](../python/taverngym/rl/growth.py) | Stats added in one turn from human positions, by the human and by a policy. |
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
@@ -233,6 +234,23 @@ The reward is the placement reward when the seat's episode ends (1st = 1, 8th = 
 step penalty below for each action; masked sampling never takes an illegal action. A game is about 100 to 150 decisions
 of the learning seat, so the default discount is per decision, `gamma = 0.999`, with
 `lambda = 0.95`.
+
+### Rewards between the placements
+
+`--shaping C` (default `0`) adds C x (gamma x phi(next) - phi(now)) to every decision, where phi is
+a potential over positions ([shaping.py](../python/taverngym/rl/shaping.py)): Health and Armor,
+Tavern Tier, the warband's stats against the human median of the turn, and minions in hand. It is
+taken back at the end of the game, so it speeds up learning without changing which play is best.
+`--growth-reward` is not of this kind and counts the stats too: do not use both.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--shaping` | `0` | Scale of the potential; `1` is meant for the placement reward. |
+| `--shaping-weights` | `0.6 0.15 0.2 0.1` | Life (in 40s), Tier (in 6s), log(stats / target), minions in hand (in 10s). |
+| `--gold-penalty` | `0` | Off the reward for each Gold left at End Turn. This one does change the aim: keep it small (`0.01`). |
+
+Give `--critic-warmup` when starting from a policy, as the values to learn shift by phi. The targets
+come from `python -m taverngym.rl targets replays.npz`.
 
 ## Wasted actions: moves and Freeze
 
