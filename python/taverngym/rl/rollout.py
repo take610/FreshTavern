@@ -13,8 +13,9 @@ pending choice, and `move_penalty` more from a warband move's
 (`taverngym.rl.actions.action_costs`), so a policy cannot pad its turns for free.
 
 `growth_reward` C adds C x the change of log(1 + total stats of the warband) between two decisions
-of a slot: doubling the warband is worth about 0.7 C, whatever its size. The placement alone hardly
-tells a small growth from none against much stronger warbands. Decisions before turn `growth_from`
+of a slot: doubling the warband is worth about 0.7 C, whatever its size. What the warband takes
+from the hand in combat counts (`growth.warband_stats`). The placement alone hardly tells a small
+growth from none against much stronger warbands. Decisions before turn `growth_from`
 get none: early on, what grows the warband at once delays the Tavern upgrades.
 
 With `past` (`taverngym.rl.opponents.PastPolicies`) some controlled slots are played by frozen
@@ -90,7 +91,7 @@ class RolloutCollector:
         self.obs = env.observe()
         self.env_steps = 0
 
-    def _close(self, slot, features, value):
+    def _close(self, slot, features, cards, value):
         """The slot must act again: close its last transition, if open, with what followed."""
         t = self.traj[slot]
         if not t or t[-1].done or t[-1].next_value is not None:
@@ -98,7 +99,8 @@ class RolloutCollector:
         t[-1].next_value = float(value)
         # The first feature is turn / 20 (crates/taverngym/src/obs.rs).
         if self.growth_reward and round(float(t[-1].features[0]) * 20) >= self.growth_from:
-            before, after = warband_stats(t[-1].features), warband_stats(features)
+            before = warband_stats(t[-1].features, t[-1].cards)
+            after = warband_stats(features, cards)
             t[-1].reward += self.growth_reward * float(np.log1p(after) - np.log1p(before))
 
     def _act_ready(self):
@@ -115,7 +117,7 @@ class RolloutCollector:
         actions[ready] = a
         cost = action_costs(a, self.step_penalty, self.move_penalty)
         for k, s in enumerate(ready):
-            self._close(s, obs["features"][s], v[k])
+            self._close(s, obs["features"][s], obs["cards"][s], v[k])
             self.traj[s].append(_Step(obs["features"][s], obs["cards"][s], obs["action_mask"][s],
                            int(a[k]), float(logp[k]), float(v[k]), reward=-float(cost[k])))
         return actions, ready, a, v
@@ -151,7 +153,7 @@ class RolloutCollector:
             f, c, m = _tensors(self.obs, ready, self.device)
             _, _, v = self.model.act(f, c, m)
             for k, s in enumerate(ready):
-                self._close(s, self.obs["features"][s], v[k])
+                self._close(s, self.obs["features"][s], self.obs["cards"][s], v[k])
         return self._drain()
 
     def _drain(self):

@@ -8,10 +8,10 @@ import pytest
 torch = pytest.importorskip("torch")
 
 import taverngym
-from taverngym import BatchEnv
+from taverngym import BatchEnv, Game
 from taverngym.rl import bc, ppo
 from taverngym.rl.evaluate import evaluate
-from taverngym.rl.growth import BOARD_AT, growth, table
+from taverngym.rl.growth import BOARD_AT, growth, snapshot_stats, table, warband_stats
 from taverngym.rl.model import ActorCritic, load_checkpoint, save_checkpoint
 from taverngym.rl.opponents import BoardSchedule, PastPolicies, load_boards
 from taverngym.rl.rollout import EpisodeStats, RolloutCollector, _Step
@@ -643,31 +643,49 @@ def test_growth_reward_pays_the_change_of_the_warband():
     torch.manual_seed(0)
     model = ActorCritic.for_env(**SMALL)
     col = RolloutCollector(BatchEnv(1, seed=3), model, growth_reward=0.5)
-    before = np.zeros_like(col.obs["features"][0])
+    before, cards = np.zeros_like(col.obs["features"][0]), col.obs["cards"][0]
     before[0] = 5 / 20  # turn 5
     after = before.copy()
     before[BOARD_AT + 1:BOARD_AT + 3] = 0.1, 0.2  # 1/2
     after[BOARD_AT + 1:BOARD_AT + 3] = 0.3, 0.4  # 3/4
-    step = _Step(before, None, None, 0, 0.0, 0.0, reward=-0.001)
+    step = _Step(before, cards, None, 0, 0.0, 0.0, reward=-0.001)
     col.traj[0] = [step]
-    col._close(0, after, 0.25)
+    col._close(0, after, cards, 0.25)
     assert step.next_value == 0.25
     assert step.reward == pytest.approx(-0.001 + 0.5 * np.log(8 / 4), abs=1e-5)
-    col._close(0, before, 1.0)  # already closed: counted once
+    col._close(0, before, cards, 1.0)  # already closed: counted once
     assert step.next_value == 0.25
     # Nothing before the turn it counts from, nor without the option.
     col.growth_from = 7
     for turn, paid in ((6, False), (7, True)):
         before[0] = turn / 20
-        step = _Step(before, None, None, 0, 0.0, 0.0)
+        step = _Step(before, cards, None, 0, 0.0, 0.0)
         col.traj[0] = [step]
-        col._close(0, after, 0.25)
+        col._close(0, after, cards, 0.25)
         assert (step.reward > 0) == paid
     col.growth_reward = 0.0
-    step = _Step(before, None, None, 0, 0.0, 0.0)
+    step = _Step(before, cards, None, 0, 0.0, 0.0)
     col.traj[0] = [step]
-    col._close(0, after, 0.25)
+    col._close(0, after, cards, 0.25)
     assert step.reward == 0.0
+
+
+def test_the_hand_counts_when_the_warband_fights_with_it():
+    def stats(board, golden=False):
+        card = {"atk": 6, "hp": 6, "golden": golden}
+        snap = {"turn": 9, "health": 30, "tier": 6, "gold": 0,
+                "board": [{"id": board, **card}],
+                "hand": [{"id": "BG26_137", "atk": 100, "hp": 200},  # a Murloc
+                         {"id": "BG25_001", "atk": 300, "hp": 300}, {"id": "BG28_810"}]}
+        f, c = Game.from_snapshot(json.dumps(snap), 1, None).observe(0)
+        seen = warband_stats(np.frombuffer(f, "<f4"), np.frombuffer(c, "<i4"))
+        assert seen == pytest.approx(snapshot_stats(snap), rel=1e-5)
+        return round(seen)
+
+    assert stats("BG25_001") == 12  # nothing takes from the hand
+    assert stats("BG26_354") == 12 + 900  # Choral Mrrrglr
+    assert stats("BG26_354_G", True) == 12 + 1800
+    assert stats("BG27_556") == 12 + 300  # Diremuck Forager: the Murloc only
 
 
 TOKENS = {"arch": "tokens", "hidden": 32, "layers": 1}
@@ -711,6 +729,10 @@ def test_token_policy_reads_the_layout(tmp_path):
     buy = lay["A_BUY"]
     order[buy], order[buy + 1] = buy + 1, buy
     assert torch.allclose(swapped, logits[:, order], atol=1e-5)
+    # Empty slots are left out as the batch allows: alone, an observation scores the same.
+    with torch.no_grad():
+        alone = torch.cat([model(f[i:i + 1], c[i:i + 1], m[i:i + 1])[0] for i in range(len(f))])
+        assert torch.allclose(alone, model(f, c, m)[0], atol=1e-5)
     # A checkpoint brings its architecture and the attributes of the cards.
     save_checkpoint(tmp_path / "t.pt", model)
     again = load_checkpoint(tmp_path / "t.pt")[0].eval()
@@ -722,7 +744,55 @@ def test_token_policy_reads_the_layout(tmp_path):
 def test_token_policy_trains_with_ppo(tmp_path):
     common = dict(run=str(tmp_path / "p"), games=2, steps=16, minibatch=16, env_threads=1,
                   torch_threads=1, device="cpu")
-    ppo.train(ppo.PPOConfig(iters=1, **common, **TOKENS))
-    ppo.train(ppo.PPOConfig(iters=2, resume="auto", bc_kl=0.1,
+    ppo.train(ppo.PPOConfig(iters=1, critic_warmup=1, **common, **TOKENS))
+    ppo.train(ppo.PPOConfig(iters=2, resume="auto", bc_kl=0.1, amp=True,
                             bc_ref=str(tmp_path / "p" / "final.pt"), **common))
     assert load_checkpoint(tmp_path / "p" / "final.pt")[0].dims["arch"] == "tokens"
+
+
+def test_imitation_learns_which_card_fits_the_warband(tmp_path):
+    from taverngym import layout
+    from taverngym.rl import bc_replay
+    from taverngym.rl.fit import OFFERS, FitTask, buy_logits, fit_accuracy, fit_loss
+
+    # Late positions of bot games stand in for the replays.
+    env, rows = BatchEnv(8, seed=2), []
+    for _ in range(260):
+        obs, a = env.observe(), np.maximum(env.bot_actions(), 0)
+        for s in np.flatnonzero(obs["ready"]):
+            rows.append((obs["features"][s], obs["cards"][s], obs["action_mask"][s], a[s], s))
+        env.step(a)
+    f, c, m, a, g = (np.stack(x) for x in zip(*rows))
+    d = {"features": f, "cards": c, "mask": m, "action": a.astype(np.int64), "game": g,
+         "placement": np.ones(len(a), np.uint8)}
+    task = FitTask(d, np.arange(len(a)))
+    qf, qc, y = task.batch(64)
+    lay, shop = dict(layout()), slice(task.shop_c, task.shop_c + OFFERS)
+    assert (qc[:, shop] > 0).all() and ((0 <= y) & (y < OFFERS)).all()
+    assert all(len(set(r.tolist())) == OFFERS for r in qc[:, shop])
+    # The slots of the features and of the card list agree, and the minion left the warband.
+    board = qf[:, task.board_f:task.board_f + 7 * lay["MINION_F"]].reshape(len(y), 7, -1)
+    assert ((board[..., 0] > 0) == (qc[:, task.board_c:task.board_c + 7] > 0)).all()
+    assert (qc[:, task.board_c + 6] == 0).all()
+    assert np.array_equal(d["features"], f) and np.array_equal(d["cards"], c)
+    _, qc, y = task.batch(64, same_tribe=1.0)
+    for offers, k in zip(qc[:, shop].numpy(), y):
+        tribe = task.races[offers[k]]
+        assert all(task.races[o] & tribe if tribe else task.races[o] == 0 for o in offers)
+
+    np.savez(tmp_path / "d.npz", **d)
+    model = bc_replay.train(bc_replay.ReplayBCConfig(
+        data=str(tmp_path / "d.npz"), run=str(tmp_path / "r"), epochs=1, val_frac=0.25, fit=0.5,
+        torch_threads=1, device="cpu", **TOKENS))
+    rec = json.loads((tmp_path / "r" / "log.jsonl").read_text())
+    assert 0 <= rec["fit_acc"] <= 1 and 0 <= rec["fit_same_tribe_acc"] <= 1
+    assert 0 <= fit_accuracy(model, task, n=32) <= 1
+    model.zero_grad()
+    fit_loss(model, task.batch(16)).backward()
+    assert model.pair and model.pair_board.weight.grad.abs().sum() > 0
+    # The score of a purchase follows the warband.
+    qf, qc, _ = task.batch(8)
+    other = qc.clone()
+    other[:, task.board_c:task.board_c + 7] = 0
+    assert not torch.allclose(model._pairs(qc), model._pairs(other))
+    assert buy_logits(model, qf, qc).shape == (len(qf), OFFERS)

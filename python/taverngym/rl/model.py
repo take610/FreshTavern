@@ -61,6 +61,9 @@ class PolicyBase(nn.Module):
     def set_dropout(self, p):
         """Dropout while training; a network without any ignores it."""
 
+    def set_amp(self, on):
+        """bfloat16 in the attention layers (`--amp`); a network without any ignores it."""
+
     @torch.no_grad()
     def act(self, features, cards, mask, greedy=False):
         """(actions, log-probabilities, values) for a batch of observations."""
@@ -112,6 +115,10 @@ class ActorCritic(PolicyBase):
         x = torch.cat([symlog(features), self.card_emb(cards).flatten(1)], dim=1)
         return self.trunk(x)
 
+    def value_input(self, features, cards):
+        """What the value head `v` reads (PPO's warm-up trains that head alone)."""
+        return self.encode(features, cards)
+
     def forward(self, features, cards, mask):
         """Masked logits [B, n_actions] and values [B]."""
         h = self.encode(features, cards)
@@ -129,7 +136,7 @@ def new_model(cfg):
     if cfg.arch == "tokens":
         from taverngym.rl.tokens import TokenActorCritic
 
-        return TokenActorCritic.for_env(**kw)
+        return TokenActorCritic.for_env(pair=True, **kw)
     if cfg.arch != "mlp":
         raise ValueError(f"--arch {cfg.arch}: one of {ARCHS}")
     return ActorCritic.for_env(card_dim=cfg.card_dim, **kw)

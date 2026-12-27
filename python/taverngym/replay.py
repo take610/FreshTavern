@@ -604,7 +604,7 @@ def recording(items, name="", start_turns=range(4, 14)):
     placement = items[-1]["placement"]
     if not last or not placement:
         return None
-    keep = ("turn", "tier", "health", "armor", "gold", "board", "gem_atk", "gem_hp",
+    keep = ("turn", "tier", "health", "armor", "gold", "board", "hand", "gem_atk", "gem_hp",
             "spell_atk", "spell_hp", "tavern_atk", "tavern_hp", "tavern_elemental_atk",
             "tavern_elemental_hp", "fodder")
     turns = [{k: s[k] for k in keep if k in s} for _, s in sorted(last.items())]

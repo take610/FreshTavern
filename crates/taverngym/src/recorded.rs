@@ -2,7 +2,7 @@
 //!
 //! A [`Recording`] is one player's game: for every recruit turn, the position they ended the
 //! turn in. A seat that plays one ([`play_turn`]) neither buys nor sells: it takes the recorded
-//! warband, Tier and "this game" bonuses of the turn and ends it, so end-of-turn effects and
+//! warband, minions in hand, Tier and "this game" bonuses of the turn and ends it, so end-of-turn effects and
 //! combats run as usual and its Health follows from its fights here. After its last recorded turn
 //! it keeps the last warband.
 //!
@@ -14,13 +14,13 @@
 
 use serde::Deserialize;
 
-use crate::actions::{A_END, Action, N_BOARD};
+use crate::actions::{A_END, Action, N_BOARD, N_HAND};
 use crate::bot;
 use crate::cards::db;
 use crate::config::RulesConfig;
 use crate::engine::Game;
-use crate::replay::{SnapCard, Snapshot, apply_bonuses, game_from_snapshot, minion};
-use crate::state::Pending;
+use crate::replay::{SnapCard, Snapshot, apply_bonuses, game_from_snapshot, hand_card, minion};
+use crate::state::{Item, Pending};
 use crate::types::PlayerId;
 
 /// One player's recorded game.
@@ -34,7 +34,7 @@ pub struct Recording {
     #[serde(default)]
     pub hero: Option<String>,
     /// The position at the end of each recruit turn, by rising `turn`. Only the turn, Tier,
-    /// warband and bonuses are used.
+    /// warband, minions in hand and bonuses are used.
     pub turns: Vec<Snapshot>,
     /// Positions a game can start from: the player's first free decision of a turn, whole.
     #[serde(default)]
@@ -61,7 +61,9 @@ impl Recording {
         for t in &mut self.turns {
             t.board.retain(|c| db().find(&c.id).is_some());
             t.board.truncate(N_BOARD);
-            for c in &mut t.board {
+            t.hand.retain(|c| db().find(&c.id).is_some());
+            t.hand.truncate(N_HAND);
+            for c in t.board.iter_mut().chain(&mut t.hand) {
                 c.entity = None;
             }
         }
@@ -117,9 +119,16 @@ pub fn play_turn(g: &mut Game, p: PlayerId, rec: &Recording) -> bool {
             .iter()
             .filter_map(|c| minion(g, c).ok())
             .collect();
+        // The minions in hand too: some warbands fight with them (Choral Mrrrglr).
+        let hand = snap
+            .hand
+            .iter()
+            .filter_map(|c| minion(g, c).ok())
+            .map(|m| hand_card(m.eid, Item::Minion(m)))
+            .collect();
         let pl = &mut g.players[p];
         pl.board = board;
-        pl.hand.clear();
+        pl.hand = hand;
         pl.tier = snap.tier.clamp(1, 7);
         apply_bonuses(pl, snap);
         // Ending the turn may start the combat and the next turn: that is for the next call.

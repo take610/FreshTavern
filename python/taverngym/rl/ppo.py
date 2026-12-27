@@ -44,6 +44,8 @@ late turns from warbands it does not reach by itself. The log counts these games
 reward (`taverngym.rl.rollout`), so that growing pays at once and not only through the placement;
 `--growth-from T` pays it only for the decisions of turn T and later.
 
+`--amp` runs the attention layers of `--arch tokens` in bfloat16, which is faster on a GPU.
+
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
 turn; `--turn-action-caps` with no value removes the cap), `--freeze-presses` (Freeze presses
 per turn; 0 keeps the game's 10), `--step-penalty` (reward per action other than End Turn
@@ -134,6 +136,7 @@ class PPOConfig:
     past_policies: list = field(default_factory=list)
     past_seats: int = 2
     device: str = "auto"
+    amp: bool = False
 
 
 @torch.no_grad()
@@ -182,7 +185,7 @@ def ppo_update(model, opt, batch, cfg, critic_only=False, ref=None, bc_coef=0.0)
                 # Warm-up: fit the value head on the frozen trunk, so the policy (e.g. from
                 # behaviour cloning) is not changed by value gradients before it has a critic.
                 with torch.no_grad():
-                    h = model.encode(t["features"][idx], t["cards"][idx])
+                    h = model.value_input(t["features"][idx], t["cards"][idx])
                 v = model.v(h).squeeze(-1)
                 logp, ent = t["logp"][idx], torch.zeros(())
             else:
@@ -260,6 +263,7 @@ def train(cfg: PPOConfig):
     else:
         model = new_model(cfg)
     model.to(dev)
+    model.set_amp(cfg.amp)
     ref = None
     if cfg.bc_kl:
         # Read again on a resume, which starts from the run's own checkpoint and not --init.
@@ -267,6 +271,7 @@ def train(cfg: PPOConfig):
         if not path:
             raise ValueError("--bc-kl needs the policy to stay near: --bc-ref or --init")
         ref = load_checkpoint(path)[0].to(dev).eval().requires_grad_(False)
+        ref.set_amp(cfg.amp)
         print(f"kept near {path} (bc_kl {cfg.bc_kl})", flush=True)
     print(f"device {device_info(dev)}; {sum(p.numel() for p in model.parameters())} "
           f"parameters", flush=True)

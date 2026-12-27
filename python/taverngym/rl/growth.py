@@ -5,27 +5,110 @@
 Placements against weak opponents do not show whether a policy can build a late warband. Here it
 takes the human's place at the start of a turn (the `starts` of a `taverngym.replay boards` file)
 and plays that turn; the table compares the total stats (Attack + Health of the warband) it adds
-with what the human added. The Tavern after a Refresh is drawn anew, so each position is played
+with what the human added. Some warbands keep their strength in the hand (Choral Mrrrglr, Diremuck
+Forager...): with such a card on the board, what it takes from the hand counts too
+(`hand_strength`). The Tavern after a Refresh is drawn anew, so each position is played
 `samples` times.
 """
 
+import functools
 import json
 
 import numpy as np
 import torch
 
 BOARD_AT, N_BOARD, CARD_F = 68, 7, 34  # crates/taverngym/src/obs.rs
+HAND_AT, N_HAND, ITEM_F = BOARD_AT + N_BOARD * CARD_F, 10, 43
+MURLOC_AT = 8 + 13 + 5  # in a minion's floats
+BOARD_CARDS_AT = 19  # the warband in the card list
+
+# Minions that fight with the hand: what a plain copy takes from it (a Golden one: twice).
+#   all     the stats of every minion in hand
+#   murloc  summons the biggest Murloc in hand      any  summons the biggest minion in hand
+#   attack  the Attack of the hand minion with the most
+#   twice   gives two Murlocs the stats of the hand minion with the most Attack
+HAND_PAYOFFS = {
+    "BG26_354": "all",  # Choral Mrrrglr
+    "BG34_Giant_321": "all",  # Timewarped Mrrrglr
+    "BG27_556": "murloc",  # Diremuck Forager
+    "BG26_350": "murloc",  # Bassgill
+    "BG34_140": "murloc",  # Expert Aviator
+    "BG34_Giant_071": "any",  # Timewarped Bassgill
+    "BG34_142": "attack",  # Costume Enthusiast
+    "BG34_143": "twice",  # Dramaloc
+}
 
 
-def warband_stats(features):
-    """Total Attack + Health of the warband in an observation."""
+@functools.lru_cache(maxsize=1)
+def _catalog():
+    """(card index in an observation -> (payoff, copies), the same by card id, ids of the
+    Murlocs)."""
+    import taverngym
+
+    cards = json.loads(taverngym.catalog_json())
+    by_index, by_id = {}, {}
+    for i, c in enumerate(cards):
+        kind = HAND_PAYOFFS.get(c["normal_id"] or c["id"])
+        if kind:
+            by_index[i + 1] = by_id[c["id"]] = kind, 2 if c["normal_id"] else 1
+    return by_index, by_id, {c["id"] for c in cards if {"MURLOC", "ALL"} & set(c["races"])}
+
+
+def hand_strength(payoffs, hand):
+    """The stats that the `payoffs` ((kind, copies) of each such minion on the board) take from a
+    `hand` of (Attack, Health, is a Murloc). A card in hand is summoned once per combat."""
+    if not payoffs or not hand:
+        return 0.0
+    best = max(hand)  # the most Attack
+    total, left = 0.0, sorted(hand, key=lambda m: m[0] + m[1], reverse=True)
+    # Those that take any minion choose last, so that they leave the Murlocs to the others.
+    for kind, n in sorted(payoffs, key=lambda p: p[0] == "any"):
+        if kind == "all":
+            total += n * sum(a + h for a, h, _ in hand)
+        elif kind == "attack":
+            total += n * best[0]
+        elif kind == "twice":
+            total += 2 * n * (best[0] + best[1])
+        else:
+            for _ in range(n):
+                m = next((m for m in left if m[2] or kind == "any"), None)
+                if m is not None:
+                    left.remove(m)
+                    total += m[0] + m[1]
+    return float(total)
+
+
+def warband_stats(features, cards=None):
+    """Total Attack + Health of the warband in an observation, with what it takes from the hand
+    in combat when the observation's `cards` are given."""
     b = features[BOARD_AT:BOARD_AT + N_BOARD * CARD_F].reshape(N_BOARD, CARD_F)
-    return float(b[:, 1:3].sum() * 10)
+    total = float(b[:, 1:3].sum() * 10)
+    if cards is None:
+        return total
+    known = _catalog()[0]
+    payoffs = [known[c] for c in cards[BOARD_CARDS_AT:BOARD_CARDS_AT + N_BOARD].tolist()
+               if c in known]
+    if not payoffs:
+        return total
+    h = features[HAND_AT:HAND_AT + N_HAND * ITEM_F].reshape(N_HAND, ITEM_F)
+    head = ITEM_F - CARD_F
+    hand = [(float(m[head + 1] * 10), float(m[head + 2] * 10), bool(m[head + MURLOC_AT]))
+            for m in h if m[0] and m[1]]  # present, a minion
+    return total + hand_strength(payoffs, hand)
 
 
-def _state(features):
+def snapshot_stats(snap):
+    """`warband_stats` of a position of a `taverngym.replay boards` file."""
+    _, known, murlocs = _catalog()
+    total = sum(c["atk"] + c["hp"] for c in snap["board"])
+    payoffs = [known[c["id"]] for c in snap["board"] if c["id"] in known]
+    hand = [(c["atk"], c["hp"], c["id"] in murlocs) for c in snap.get("hand", ()) if "atk" in c]
+    return total + hand_strength(payoffs, hand)
+
+
+def _state(features, cards):
     """(total stats of the warband, Gold) from an observation."""
-    return warband_stats(features), float(features[7] * 10)
+    return warband_stats(features, cards), float(features[7] * 10)
 
 
 def _positions(recordings, turns, rules, samples):
@@ -33,13 +116,13 @@ def _positions(recordings, turns, rules, samples):
 
     out = []
     for i, rec in enumerate(recordings):
-        ends = {t["turn"]: sum(c["atk"] + c["hp"] for c in t["board"]) for t in rec["turns"]}
+        ends = {t["turn"]: snapshot_stats(t) for t in rec["turns"]}
         cfg = json.dumps({**(rules or {}), "lobby_types": rec.get("lobby_types", [])})
         for snap in rec.get("starts", []):
             t = snap["turn"]
             if t not in turns:
                 continue
-            start = sum(c["atk"] + c["hp"] for c in snap["board"])
+            start = snapshot_stats(snap)
             try:
                 games = [Game.from_snapshot(json.dumps(snap), 7919 * k + 31 * i + t, cfg)
                          for k in range(samples)]
@@ -64,8 +147,8 @@ def _play_turn(games, act, max_actions=100):
         m = np.stack([np.frombuffer(games[i].legal_mask(0), dtype=np.uint8) for i in live])
         actions = act(f, c, m.reshape(-1, N_ACTIONS).astype(bool), [games[i] for i in live])
         still = []
-        for i, x, a in zip(live, f, actions):
-            last[i] = _state(x)
+        for i, x, k, a in zip(live, f, c, actions):
+            last[i] = _state(x, k)
             if a == 0:  # End Turn
                 continue
             try:

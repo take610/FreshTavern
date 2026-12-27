@@ -796,6 +796,32 @@ mod tests {
         assert!(plain.load(0, &save).is_err());
     }
 
+    #[test]
+    fn recorded_seats_fight_with_their_hand() {
+        // Choral Mrrrglr gains the stats of the minions in hand at the start of combat.
+        let r = serde_json::json!({"placement": 1, "turns": [
+            {"turn": 1, "tier": 6, "health": 30, "gold": 0,
+             "board": [{"id": "BG26_354", "atk": 6, "hp": 6}],
+             "hand": [{"id": "BG26_137", "atk": 500, "hp": 500}, {"id": "no such card"}]}]});
+        let mut env = BatchEnv::new(1, 4, RulesConfig::default(), vec![0], 1).unwrap();
+        env.set_recordings(vec![serde_json::from_value(r).unwrap()])
+            .unwrap();
+        env.set_recorded_mix(RecordedMix {
+            share: 1.0,
+            ..RecordedMix::default()
+        })
+        .unwrap();
+        env.restart();
+        let mut out = vec![SlotResult::default(); 1];
+        while env.game(0).turn < 2 {
+            let a = passing(&mut env);
+            env.step(&a, &mut out).unwrap();
+        }
+        let hand = &env.game(0).players[1].hand;
+        assert_eq!(hand.len(), 1);
+        assert_eq!(hand[0].item.as_minion().unwrap().atk, 500);
+    }
+
     /// Three recordings, each with a start on turn 8: seat 0 has 30 Health and two opponents left.
     fn practice_recordings() -> Vec<Recording> {
         let id = crate::cards::db()
