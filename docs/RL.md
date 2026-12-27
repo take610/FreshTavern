@@ -163,6 +163,10 @@ python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-war
 the checkpoint. It matches the human's purchases far more often, though not yet by how they fit the warband
 ([FINDINGS.md](FINDINGS.md), F13),
 and costs 15 to 20 times as much on a CPU: time it with `bench --arch tokens` before a long run.
+`--fit 0.5` adds a second task to its imitation ([fit.py](../python/taverngym/rl/fit.py)): buying
+back a minion taken off a human's warband, among six, which makes its purchases follow the warband
+(F15). `--fit-same-tribe` (0.7) is the share of the questions where all six are of one tribe; the
+log carries `fit_acc` and `fit_same_tribe_acc` on the held-out games (1 in 6 by chance).
 `--amp` (`ppo` and `bench`) runs its attention layers in bfloat16.
 `--dropout 0.1` (imitation only) helps on this little data.
 
@@ -216,6 +220,7 @@ of replays to them.
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
 | [tokens.py](../python/taverngym/rl/tokens.py) | `TokenActorCritic` (`--arch tokens`): a token per card, self-attention, and each action scored from the cards it acts on. |
+| [fit.py](../python/taverngym/rl/fit.py) | `FitTask`: which card belongs on this warband, the second task of `bc-replay --fit`. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 | [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
 

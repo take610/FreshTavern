@@ -10,6 +10,9 @@ masks rebuilt from each replay position, and the action the player took. A tenth
 model has not seen. `--max-placement 4` keeps only decisions from games the player finished in
 the top four. The checkpoint is a normal `ActorCritic` one: evaluate it against the bots, or
 start PPO from it (`ppo --init`).
+
+`--fit W` adds W x the loss of a second task, buying back a minion taken off a human's warband
+(`taverngym.rl.fit`), which teaches the purchases to follow the warband.
 """
 
 import json
@@ -21,6 +24,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from taverngym.rl.fit import FitTask, fit_accuracy, fit_loss
 from taverngym.rl.model import (
     device_info,
     load_checkpoint,
@@ -44,6 +48,8 @@ class ReplayBCConfig:
     dropout: float = 0.0
     val_frac: float = 0.1
     max_placement: int = 8
+    fit: float = 0.0
+    fit_same_tribe: float = 0.7
     init: str | None = None
     arch: str = "mlp"
     hidden: int = 0
@@ -111,6 +117,11 @@ def train(cfg: ReplayBCConfig):
     print(f"{len(tr_idx)} train / {len(va_idx)} validation decisions "
           f"({len(np.unique(d['game'][tr]))} / {len(np.unique(d['game'][~tr]))} games)",
           flush=True)
+    task = exam = None
+    if cfg.fit:
+        task = FitTask(d, np.flatnonzero(tr), cfg.seed)
+        if not tr.all():
+            exam = FitTask(d, np.flatnonzero(~tr), cfg.seed)
     best = None
     t0 = time.time()
     with open(run / "log.jsonl", "a") as logf:
@@ -122,15 +133,21 @@ def train(cfg: ReplayBCConfig):
                 j = perm[i:i + cfg.minibatch]
                 logits, _ = model(t["features"][j], t["cards"][j], t["mask"][j])
                 loss = F.cross_entropy(logits, t["action"][j])
+                losses.append(loss.item())
+                if task:
+                    loss_fit = fit_loss(model, task.batch(cfg.minibatch // 2, cfg.fit_same_tribe))
+                    loss = loss + cfg.fit * loss_fit
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step()
-                losses.append(loss.item())
             tr_acc, _ = accuracy(model, t, tr_idx)
             va_acc, va_loss = accuracy(model, t, va_idx)
             rec = {"epoch": ep + 1, "train_loss": float(np.mean(losses)), "train_acc": tr_acc,
                    "val_loss": va_loss, "val_acc": va_acc, "elapsed_s": round(time.time() - t0, 1)}
+            if exam:
+                rec["fit_acc"] = fit_accuracy(model, exam)
+                rec["fit_same_tribe_acc"] = fit_accuracy(model, exam, 1.0)
             logf.write(json.dumps(rec) + "\n")
             logf.flush()
             print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}"

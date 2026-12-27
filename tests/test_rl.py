@@ -744,7 +744,55 @@ def test_token_policy_reads_the_layout(tmp_path):
 def test_token_policy_trains_with_ppo(tmp_path):
     common = dict(run=str(tmp_path / "p"), games=2, steps=16, minibatch=16, env_threads=1,
                   torch_threads=1, device="cpu")
-    ppo.train(ppo.PPOConfig(iters=1, **common, **TOKENS))
+    ppo.train(ppo.PPOConfig(iters=1, critic_warmup=1, **common, **TOKENS))
     ppo.train(ppo.PPOConfig(iters=2, resume="auto", bc_kl=0.1, amp=True,
                             bc_ref=str(tmp_path / "p" / "final.pt"), **common))
     assert load_checkpoint(tmp_path / "p" / "final.pt")[0].dims["arch"] == "tokens"
+
+
+def test_imitation_learns_which_card_fits_the_warband(tmp_path):
+    from taverngym import layout
+    from taverngym.rl import bc_replay
+    from taverngym.rl.fit import OFFERS, FitTask, buy_logits, fit_accuracy, fit_loss
+
+    # Late positions of bot games stand in for the replays.
+    env, rows = BatchEnv(8, seed=2), []
+    for _ in range(260):
+        obs, a = env.observe(), np.maximum(env.bot_actions(), 0)
+        for s in np.flatnonzero(obs["ready"]):
+            rows.append((obs["features"][s], obs["cards"][s], obs["action_mask"][s], a[s], s))
+        env.step(a)
+    f, c, m, a, g = (np.stack(x) for x in zip(*rows))
+    d = {"features": f, "cards": c, "mask": m, "action": a.astype(np.int64), "game": g,
+         "placement": np.ones(len(a), np.uint8)}
+    task = FitTask(d, np.arange(len(a)))
+    qf, qc, y = task.batch(64)
+    lay, shop = dict(layout()), slice(task.shop_c, task.shop_c + OFFERS)
+    assert (qc[:, shop] > 0).all() and ((0 <= y) & (y < OFFERS)).all()
+    assert all(len(set(r.tolist())) == OFFERS for r in qc[:, shop])
+    # The slots of the features and of the card list agree, and the minion left the warband.
+    board = qf[:, task.board_f:task.board_f + 7 * lay["MINION_F"]].reshape(len(y), 7, -1)
+    assert ((board[..., 0] > 0) == (qc[:, task.board_c:task.board_c + 7] > 0)).all()
+    assert (qc[:, task.board_c + 6] == 0).all()
+    assert np.array_equal(d["features"], f) and np.array_equal(d["cards"], c)
+    _, qc, y = task.batch(64, same_tribe=1.0)
+    for offers, k in zip(qc[:, shop].numpy(), y):
+        tribe = task.races[offers[k]]
+        assert all(task.races[o] & tribe if tribe else task.races[o] == 0 for o in offers)
+
+    np.savez(tmp_path / "d.npz", **d)
+    model = bc_replay.train(bc_replay.ReplayBCConfig(
+        data=str(tmp_path / "d.npz"), run=str(tmp_path / "r"), epochs=1, val_frac=0.25, fit=0.5,
+        torch_threads=1, device="cpu", **TOKENS))
+    rec = json.loads((tmp_path / "r" / "log.jsonl").read_text())
+    assert 0 <= rec["fit_acc"] <= 1 and 0 <= rec["fit_same_tribe_acc"] <= 1
+    assert 0 <= fit_accuracy(model, task, n=32) <= 1
+    model.zero_grad()
+    fit_loss(model, task.batch(16)).backward()
+    assert model.pair and model.pair_board.weight.grad.abs().sum() > 0
+    # The score of a purchase follows the warband.
+    qf, qc, _ = task.batch(8)
+    other = qc.clone()
+    other[:, task.board_c:task.board_c + 7] = 0
+    assert not torch.allclose(model._pairs(qc), model._pairs(other))
+    assert buy_logits(model, qf, qc).shape == (len(qf), OFFERS)

@@ -7,6 +7,10 @@ observation and one per opponent), self-attention lets the tokens look at one an
 action is scored from the tokens it acts on: buying from the Tavern card, selling from the
 minion, magnetizing from the hand card and its target.
 
+With `pair` (new networks), the score of buying a card also gets a term for each card of the
+warband and of the hand: how well the two go together, whatever else is on the board. Together with
+the task of `taverngym.rl.fit` it makes purchases follow the warband (docs/FINDINGS.md, F15).
+
 A card's embedding is a function of its attributes (Tier, types, keywords, words of its text:
 `taverngym.pick.cards.CardTable`) plus a vector of its own, so that a card seen rarely starts
 from what it says.
@@ -20,6 +24,7 @@ from taverngym.rl.model import PolicyBase, symlog
 
 N_MISC = 19  # hero, powers, Deity, choice source, Quests with rewards, Secrets (obs.rs)
 N_TRINKETS = 8
+PAIR_DIM = 32
 
 
 class _Block(nn.Module):
@@ -42,14 +47,14 @@ class _Block(nn.Module):
 
 class TokenActorCritic(PolicyBase):
     def __init__(self, obs_floats, obs_cards, n_cards, n_actions, attr_dim, hidden=128, layers=3,
-                 heads=4):
+                 heads=4, pair=False):
         super().__init__()
         self.amp = False
         import taverngym
 
         self.dims = {"arch": "tokens", "obs_floats": obs_floats, "obs_cards": obs_cards,
                      "n_cards": n_cards, "n_actions": n_actions, "attr_dim": attr_dim,
-                     "hidden": hidden, "layers": layers, "heads": heads}
+                     "hidden": hidden, "layers": layers, "heads": heads, "pair": pair}
         g = self.lay = dict(taverngym.layout())
         self.n_glob = (g["GLOBAL_F"] + g["N_QUESTS"] * g["QUEST_F"] + g["PENDING_KINDS"])
         n_opp = g["N_OPP"] * g["N_BOARD"]
@@ -74,6 +79,11 @@ class TokenActorCritic(PolicyBase):
         self.pi_play = nn.Linear(d, g["N_POS"])
         self.mag_q, self.mag_k = nn.Linear(d, d // 2), nn.Linear(d, d // 2)
         self.move_q, self.move_k = nn.Linear(d, d // 2), nn.Linear(d, d // 2)
+        self.pair = pair
+        if pair:
+            self.pair_shop, self.pair_board, self.pair_hand = (
+                nn.Linear(d, PAIR_DIM, bias=False) for _ in range(3))
+            nn.init.normal_(self.pair_shop.weight, std=0.02)
         self.v = nn.Linear(d, 1)
         for m in (self.pi_glob, self.pi_board, self.pi_buy, self.pi_choose, self.pi_play,
                   self.mag_q, self.move_q):
@@ -107,6 +117,15 @@ class TokenActorCritic(PolicyBase):
         else:
             e = self.from_attrs(self.attrs[idx])
         return (e + self.own(idx)) * (idx > 0).unsqueeze(-1)
+
+    def _pairs(self, cards):
+        """[B, N_SHOP]: how well each Tavern card goes with the warband and the hand."""
+        g, at = self.lay, N_MISC
+        n = g["N_BOARD"] + g["N_HAND"] + g["N_SHOP"]
+        board, hand, shop = self._cards(cards[:, at:at + n]).split(
+            [g["N_BOARD"], g["N_HAND"], g["N_SHOP"]], 1)
+        have = self.pair_board(board).sum(1) + self.pair_hand(hand).sum(1)
+        return (self.pair_shop(shop) @ have.unsqueeze(-1))[..., 0] / PAIR_DIM ** 0.5
 
     def encode(self, features, cards):
         """The tokens after attention: rest of the observation, warband, hand, Tavern, choices."""
@@ -154,6 +173,10 @@ class TokenActorCritic(PolicyBase):
             [1, g["N_BOARD"], g["N_HAND"], g["N_SHOP"], g["N_CHOICE"],
              N_MISC + N_TRINKETS + no], 1)[:5]
 
+    def value_input(self, features, cards):
+        """What the value head `v` reads (PPO's warm-up trains that head alone)."""
+        return self.encode(features, cards)[0][:, 0]
+
     def forward(self, features, cards, mask):
         """Masked logits [B, n_actions] and values [B]."""
         glob, board, hand, shop, choice = self.encode(features, cards)
@@ -161,8 +184,11 @@ class TokenActorCritic(PolicyBase):
         scale = self.mag_k.out_features ** 0.5
         magnetize = self.mag_q(hand) @ self.mag_k(board).transpose(1, 2) / scale
         move = self.move_q(board) @ self.move_k(board).transpose(1, 2) / scale
+        buy = self.pi_buy(shop)[..., 0]
+        if self.pair:
+            buy = buy + self._pairs(cards)
         logits = torch.cat([  # in the order of the actions (taverngym.layout)
-            self.pi_glob(glob[:, 0]), self.pi_buy(shop)[..., 0], on_board[..., 0],
+            self.pi_glob(glob[:, 0]), buy, on_board[..., 0],
             on_board[..., 1], self.pi_choose(choice)[..., 0], self.pi_play(hand).flatten(1),
             magnetize.flatten(1), move.flatten(1)], 1)
         logits = logits.masked_fill(~mask, torch.finfo(torch.float32).min)

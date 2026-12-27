@@ -185,7 +185,7 @@ def ppo_update(model, opt, batch, cfg, critic_only=False, ref=None, bc_coef=0.0)
                 # Warm-up: fit the value head on the frozen trunk, so the policy (e.g. from
                 # behaviour cloning) is not changed by value gradients before it has a critic.
                 with torch.no_grad():
-                    h = model.encode(t["features"][idx], t["cards"][idx])
+                    h = model.value_input(t["features"][idx], t["cards"][idx])
                 v = model.v(h).squeeze(-1)
                 logp, ent = t["logp"][idx], torch.zeros(())
             else:
