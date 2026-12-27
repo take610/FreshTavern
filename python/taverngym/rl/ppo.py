@@ -71,9 +71,9 @@ from taverngym.rl.actions import (
     training_rules,
 )
 from taverngym.rl.model import (
-    ActorCritic,
     device_info,
     load_checkpoint,
+    new_model,
     resolve_device,
     save_checkpoint,
     setup_torch,
@@ -115,9 +115,10 @@ class PPOConfig:
     bc_kl_decay: int = 0
     bc_ref: str | None = None
     resume: str | None = None
-    hidden: int = 512
+    arch: str = "mlp"
+    hidden: int = 0
     card_dim: int = 32
-    layers: int = 3
+    layers: int = 0
     save_every: int = 50
     keep_every: int = 500
     anneal_lr: bool = False
@@ -257,7 +258,7 @@ def train(cfg: PPOConfig):
     elif cfg.init:
         model, _ = load_checkpoint(cfg.init)
     else:
-        model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
+        model = new_model(cfg)
     model.to(dev)
     ref = None
     if cfg.bc_kl:

@@ -1,0 +1,156 @@
+"""Actor-critic network that compares the cards with one another (`--arch tokens`).
+
+`model.ActorCritic` flattens the observation: a card means something else in every slot, and how
+well a Tavern card fits the warband has to be learned for each pair of slots. Here every card is
+a token (warband, hand, Tavern, choices, hero, trinkets..., one more for the rest of the
+observation and one per opponent), self-attention lets the tokens look at one another, and an
+action is scored from the tokens it acts on: buying from the Tavern card, selling from the
+minion, magnetizing from the hand card and its target.
+
+A card's embedding is a function of its attributes (Tier, types, keywords, words of its text:
+`taverngym.pick.cards.CardTable`) plus a vector of its own, so that a card seen rarely starts
+from what it says.
+"""
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from taverngym.rl.model import PolicyBase, symlog
+
+N_MISC = 19  # hero, powers, Deity, choice source, Quests with rewards, Secrets (obs.rs)
+N_TRINKETS = 8
+
+
+class _Block(nn.Module):
+    def __init__(self, dim, heads):
+        super().__init__()
+        self.heads, self.dropout = heads, 0.0
+        self.n1, self.n2 = nn.LayerNorm(dim), nn.LayerNorm(dim)
+        self.qkv, self.out = nn.Linear(dim, 3 * dim), nn.Linear(dim, dim)
+        self.ff = nn.Sequential(nn.Linear(dim, 2 * dim), nn.GELU(), nn.Linear(2 * dim, dim))
+
+    def forward(self, x, seen):
+        b, n, d = x.shape
+        p = self.dropout if self.training else 0.0
+        q, k, v = self.qkv(self.n1(x)).view(b, n, 3, self.heads, d // self.heads).permute(
+            2, 0, 3, 1, 4)
+        h = F.scaled_dot_product_attention(q, k, v, attn_mask=seen, dropout_p=p)
+        x = x + F.dropout(self.out(h.transpose(1, 2).reshape(b, n, d)), p, self.training)
+        return x + F.dropout(self.ff(self.n2(x)), p, self.training)
+
+
+class TokenActorCritic(PolicyBase):
+    def __init__(self, obs_floats, obs_cards, n_cards, n_actions, attr_dim, hidden=128, layers=3,
+                 heads=4):
+        super().__init__()
+        import taverngym
+
+        self.dims = {"arch": "tokens", "obs_floats": obs_floats, "obs_cards": obs_cards,
+                     "n_cards": n_cards, "n_actions": n_actions, "attr_dim": attr_dim,
+                     "hidden": hidden, "layers": layers, "heads": heads}
+        g = self.lay = dict(taverngym.layout())
+        self.n_glob = (g["GLOBAL_F"] + g["N_QUESTS"] * g["QUEST_F"] + g["PENDING_KINDS"])
+        n_opp = g["N_OPP"] * g["N_BOARD"]
+        items = g["N_HAND"] + g["N_SHOP"] + g["N_CHOICE"]
+        assert obs_floats == (self.n_glob + (g["N_BOARD"] + n_opp) * g["MINION_F"]
+                              + items * g["ITEM_F"] + g["N_OPP"] * g["OPP_F"])
+        assert obs_cards == (N_MISC + g["N_BOARD"] + items + N_TRINKETS + g["N_OPP"] + n_opp)
+        d = hidden
+        # Filled by `for_env`, or from a checkpoint.
+        self.register_buffer("attrs", torch.zeros(n_cards, attr_dim))
+        self.from_attrs = nn.Sequential(nn.Linear(attr_dim, d), nn.ReLU(), nn.Linear(d, d))
+        self.own = nn.Embedding(n_cards, d, padding_idx=0)
+        with torch.no_grad():
+            self.own.weight.normal_(std=0.02)[0] = 0
+        self.minion, self.item = nn.Linear(g["MINION_F"], d), nn.Linear(g["ITEM_F"], d)
+        self.glob, self.opp = nn.Linear(self.n_glob, d), nn.Linear(g["OPP_F"], d)
+        self.zone, self.slot = nn.Embedding(7, d), nn.Embedding(g["N_CHOICE"], d)
+        self.blocks = nn.ModuleList(_Block(d, heads) for _ in range(layers))
+        self.norm = nn.LayerNorm(d)
+        self.pi_glob, self.pi_board = nn.Linear(d, g["A_BUY"]), nn.Linear(d, 2)
+        self.pi_buy, self.pi_choose = nn.Linear(d, 1), nn.Linear(d, 1)
+        self.pi_play = nn.Linear(d, g["N_POS"])
+        self.mag_q, self.mag_k = nn.Linear(d, d // 2), nn.Linear(d, d // 2)
+        self.move_q, self.move_k = nn.Linear(d, d // 2), nn.Linear(d, d // 2)
+        self.v = nn.Linear(d, 1)
+        for m in (self.pi_glob, self.pi_board, self.pi_buy, self.pi_choose, self.pi_play,
+                  self.mag_q, self.move_q):
+            nn.init.orthogonal_(m.weight, gain=0.01)
+            nn.init.zeros_(m.bias)
+        nn.init.orthogonal_(self.v.weight, gain=1.0)
+        nn.init.zeros_(self.v.bias)
+
+    @classmethod
+    def for_env(cls, **kw):
+        import taverngym
+        from taverngym.pick.cards import CardTable
+
+        attrs = torch.as_tensor(CardTable().attrs, dtype=torch.float32)
+        m = cls(taverngym.OBS_FLOATS, taverngym.OBS_CARDS, taverngym.N_CARDS,
+                taverngym.N_ACTIONS, attr_dim=attrs.shape[1], **kw)
+        m.attrs.copy_(attrs)
+        return m
+
+    def set_dropout(self, p):
+        for b in self.blocks:
+            b.dropout = p
+
+    def _cards(self, idx):
+        """Embeddings of card indices; an empty slot is zero."""
+        if idx.numel() > len(self.attrs):  # the whole table once is cheaper
+            e = self.from_attrs(self.attrs)[idx]
+        else:
+            e = self.from_attrs(self.attrs[idx])
+        return (e + self.own(idx)) * (idx > 0).unsqueeze(-1)
+
+    def encode(self, features, cards):
+        """The tokens after attention: rest of the observation, warband, hand, Tavern, choices."""
+        g, x, n = self.lay, symlog(features), len(features)
+        at_f, at_c = self.n_glob, N_MISC
+        e = self._cards(cards)
+        glob = x[:, :self.n_glob]
+        toks = [self.glob(glob).unsqueeze(1) + self.zone.weight[0]]
+        seen = [torch.ones(n, 1, dtype=torch.bool, device=x.device)]
+        for z, (count, width, lin) in enumerate((
+                (g["N_BOARD"], g["MINION_F"], self.minion), (g["N_HAND"], g["ITEM_F"], self.item),
+                (g["N_SHOP"], g["ITEM_F"], self.item), (g["N_CHOICE"], g["ITEM_F"], self.item)), 1):
+            f = x[:, at_f:at_f + count * width].reshape(n, count, width)
+            toks.append(lin(f) + e[:, at_c:at_c + count] + self.zone.weight[z]
+                        + self.slot.weight[:count])
+            seen.append(f[..., 0] > 0)  # every slot begins with "present"
+            at_f, at_c = at_f + count * width, at_c + count
+        misc = torch.cat([torch.arange(N_MISC), torch.arange(at_c, at_c + N_TRINKETS)]).to(x.device)
+        toks.append(e[:, misc] + self.zone.weight[5])
+        seen.append(cards[:, misc] > 0)
+        at_c += N_TRINKETS
+        # An opponent: its public numbers, its hero and the warband it was last seen with.
+        no, nb = g["N_OPP"], g["N_BOARD"]
+        pub = x[:, at_f:at_f + no * g["OPP_F"]].reshape(n, no, -1)
+        at_f += no * g["OPP_F"]
+        mf = x[:, at_f:at_f + no * nb * g["MINION_F"]].reshape(n, no, nb, -1)
+        there = (mf[..., 0] > 0).unsqueeze(-1)
+        band = self.minion(mf) + e[:, at_c + no:at_c + no + no * nb].reshape(n, no, nb, -1)
+        band = (band * there).sum(2) / there.sum(2).clamp(min=1)
+        toks.append(self.opp(pub) + e[:, at_c:at_c + no] + band + self.zone.weight[6])
+        seen.append(pub[..., 0] > 0)
+        t, seen = torch.cat(toks, 1), torch.cat(seen, 1)[:, None, None]
+        for b in self.blocks:
+            t = b(t, seen)
+        return self.norm(t).split(
+            [1, g["N_BOARD"], g["N_HAND"], g["N_SHOP"], g["N_CHOICE"],
+             N_MISC + N_TRINKETS + no], 1)[:5]
+
+    def forward(self, features, cards, mask):
+        """Masked logits [B, n_actions] and values [B]."""
+        glob, board, hand, shop, choice = self.encode(features, cards)
+        on_board = self.pi_board(board)
+        scale = self.mag_k.out_features ** 0.5
+        magnetize = self.mag_q(hand) @ self.mag_k(board).transpose(1, 2) / scale
+        move = self.move_q(board) @ self.move_k(board).transpose(1, 2) / scale
+        logits = torch.cat([  # in the order of the actions (taverngym.layout)
+            self.pi_glob(glob[:, 0]), self.pi_buy(shop)[..., 0], on_board[..., 0],
+            on_board[..., 1], self.pi_choose(choice)[..., 0], self.pi_play(hand).flatten(1),
+            magnetize.flatten(1), move.flatten(1)], 1)
+        logits = logits.masked_fill(~mask, torch.finfo(torch.float32).min)
+        return logits, self.v(glob[:, 0]).squeeze(-1)

@@ -6,6 +6,8 @@ gets a learned embedding; the embeddings are concatenated in slot order (a slot'
 the list says where the card is: warband, hand, Tavern, choice...) and joined with the
 features before a shared trunk. The policy head gives one logit per action; illegal actions
 are masked out. The value head estimates the placement reward.
+
+`taverngym.rl.tokens` has the other architecture (`--arch tokens`), with the same interface.
 """
 
 import json
@@ -53,7 +55,31 @@ def symlog(x):
     return torch.sign(x) * torch.log1p(torch.abs(x))
 
 
-class ActorCritic(nn.Module):
+class PolicyBase(nn.Module):
+    """What every policy network does with its `forward` (masked logits, values)."""
+
+    def set_dropout(self, p):
+        """Dropout while training; a network without any ignores it."""
+
+    @torch.no_grad()
+    def act(self, features, cards, mask, greedy=False):
+        """(actions, log-probabilities, values) for a batch of observations."""
+        logits, value = self(features, cards, mask)
+        if greedy:
+            a = logits.argmax(-1)
+            return a, torch.zeros_like(value), value
+        dist = Categorical(logits=logits)
+        a = dist.sample()
+        return a, dist.log_prob(a), value
+
+    def evaluate(self, features, cards, mask, actions):
+        """(log-probabilities of `actions`, entropy, values), with gradients."""
+        logits, value = self(features, cards, mask)
+        dist = Categorical(logits=logits)
+        return dist.log_prob(actions), dist.entropy(), value
+
+
+class ActorCritic(PolicyBase):
     def __init__(self, obs_floats, obs_cards, n_cards, n_actions, card_dim=32, hidden=512,
                  layers=3):
         super().__init__()
@@ -92,22 +118,30 @@ class ActorCritic(nn.Module):
         logits = self.pi(h).masked_fill(~mask, torch.finfo(torch.float32).min)
         return logits, self.v(h).squeeze(-1)
 
-    @torch.no_grad()
-    def act(self, features, cards, mask, greedy=False):
-        """(actions, log-probabilities, values) for a batch of observations."""
-        logits, value = self(features, cards, mask)
-        if greedy:
-            a = logits.argmax(-1)
-            return a, torch.zeros_like(value), value
-        dist = Categorical(logits=logits)
-        a = dist.sample()
-        return a, dist.log_prob(a), value
 
-    def evaluate(self, features, cards, mask, actions):
-        """(log-probabilities of `actions`, entropy, values), with gradients."""
-        logits, value = self(features, cards, mask)
-        dist = Categorical(logits=logits)
-        return dist.log_prob(actions), dist.entropy(), value
+ARCHS = ("mlp", "tokens")
+
+
+def new_model(cfg):
+    """A fresh network for this build from the `arch`, `hidden`, `layers` and `card_dim` of a
+    training config (0: the default of the architecture)."""
+    kw = {k: v for k in ("hidden", "layers") if (v := getattr(cfg, k))}
+    if cfg.arch == "tokens":
+        from taverngym.rl.tokens import TokenActorCritic
+
+        return TokenActorCritic.for_env(**kw)
+    if cfg.arch != "mlp":
+        raise ValueError(f"--arch {cfg.arch}: one of {ARCHS}")
+    return ActorCritic.for_env(card_dim=cfg.card_dim, **kw)
+
+
+def _model_from_dims(dims):
+    dims = dict(dims)
+    if dims.pop("arch", "mlp") == "tokens":
+        from taverngym.rl.tokens import TokenActorCritic
+
+        return TokenActorCritic(**dims)
+    return ActorCritic(**dims)
 
 
 def env_signature():
@@ -149,7 +183,7 @@ def load_checkpoint(path, strict_env=True):
     if diff and strict_env:
         raise ValueError(f"checkpoint {path} was trained on another environment layout "
                          f"(saved, current): {diff}")
-    model = ActorCritic(**ckpt["dims"])
+    model = _model_from_dims(ckpt["dims"])
     model.load_state_dict(ckpt["model"])
     return model, ckpt
 

@@ -158,6 +158,12 @@ python -m taverngym.rl eval runs/bcr/best.pt --episodes 500
 python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-warmup 20
 ```
 
+`--arch tokens` trains the network that compares the cards with one another
+(`taverngym.rl.tokens`) instead of the MLP; `ppo`, `eval` and the rest read the architecture from
+the checkpoint. It picks the human's purchases far more often ([FINDINGS.md](FINDINGS.md), F13)
+and costs 15 to 20 times as much on a CPU: time it with `bench --arch tokens` before a long run.
+`--dropout 0.1` (imitation only) helps on this little data.
+
 PPO soon unlearns what imitation taught and early rewards do not show, such as the Tavern
 upgrades of the first turns. `--bc-kl` keeps it near the policy it started from: the loss gains
 `--bc-kl` x KL(reference || policy), where the frozen reference is `--bc-ref` (default `--init`).
@@ -207,6 +213,7 @@ of replays to them.
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
 | [plot.py](../python/taverngym/rl/plot.py) | Panels of a run's `log.jsonl` (PPO, imitation or replay imitation), one colour per run. |
+| [tokens.py](../python/taverngym/rl/tokens.py) | `TokenActorCritic` (`--arch tokens`): a token per card, self-attention, and each action scored from the cards it acts on. |
 | [bench.py](../python/taverngym/rl/bench.py) | Rollout and update throughput for a range of `--games` and `--env-threads`. |
 | [trace.py](../python/taverngym/rl/trace.py) | One game of a policy with its probabilities and values per decision, for Tavern Workbench. |
 
