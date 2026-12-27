@@ -22,9 +22,9 @@ import torch
 import torch.nn.functional as F
 
 from taverngym.rl.model import (
-    ActorCritic,
     device_info,
     load_checkpoint,
+    new_model,
     resolve_device,
     save_checkpoint,
     setup_torch,
@@ -41,12 +41,14 @@ class ReplayBCConfig:
     minibatch: int = 256
     lr: float = 3e-4
     weight_decay: float = 1e-4
+    dropout: float = 0.0
     val_frac: float = 0.1
     max_placement: int = 8
     init: str | None = None
-    hidden: int = 512
+    arch: str = "mlp"
+    hidden: int = 0
     card_dim: int = 32
-    layers: int = 3
+    layers: int = 0
     device: str = "auto"
 
 
@@ -102,8 +104,9 @@ def train(cfg: ReplayBCConfig):
     if cfg.init:
         model, _ = load_checkpoint(cfg.init)
     else:
-        model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
+        model = new_model(cfg)
     model.to(dev)
+    model.set_dropout(cfg.dropout)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     print(f"{len(tr_idx)} train / {len(va_idx)} validation decisions "
           f"({len(np.unique(d['game'][tr]))} / {len(np.unique(d['game'][~tr]))} games)",

@@ -17,7 +17,7 @@ import time
 import numpy as np
 import torch
 
-from taverngym.rl.model import ActorCritic, device_info, resolve_device, setup_torch
+from taverngym.rl.model import device_info, new_model, resolve_device, setup_torch
 from taverngym.rl.rollout import RolloutCollector
 
 
@@ -27,7 +27,7 @@ def _sync(dev):
 
 
 def bench(games=(64, 128, 256), env_threads=None, steps=128, rollouts=3, device="auto",
-          torch_threads=4, seed=0, log=print):
+          torch_threads=4, seed=0, log=print, arch="mlp"):
     """A list of result dicts, one per (games, env_threads)."""
     from taverngym import BatchEnv
     from taverngym.rl.ppo import PPOConfig, ppo_update
@@ -38,9 +38,9 @@ def bench(games=(64, 128, 256), env_threads=None, steps=128, rollouts=3, device=
         n = os.cpu_count() or 4
         env_threads = sorted({max(1, n // 2), n})
     log(f"device {device_info(dev)}; {os.cpu_count()} logical CPUs")
-    cfg = PPOConfig(target_kl=None)  # time full epochs: no early stop on KL
+    cfg = PPOConfig(target_kl=None, arch=arch)  # time full epochs: no early stop on KL
     torch.manual_seed(seed)
-    model = ActorCritic.for_env(card_dim=cfg.card_dim, hidden=cfg.hidden, layers=cfg.layers)
+    model = new_model(cfg)
     model.to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
     out = []

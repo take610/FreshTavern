@@ -96,6 +96,7 @@ def main(argv=None):
     bn.add_argument("--games", type=int, nargs="+", default=[64, 128, 256])
     bn.add_argument("--env-threads", type=int, nargs="+", default=None,
                     help="default: half and all of the logical CPUs")
+    bn.add_argument("--arch", default="mlp", choices=["mlp", "tokens"])
     bn.add_argument("--steps", type=int, default=128)
     bn.add_argument("--rollouts", type=int, default=3)
     bn.add_argument("--device", default="auto")
@@ -187,7 +188,8 @@ def main(argv=None):
     if a.cmd == "bench":
         from taverngym.rl.bench import bench
 
-        bench(a.games, a.env_threads, a.steps, a.rollouts, a.device, a.torch_threads)
+        bench(a.games, a.env_threads, a.steps, a.rollouts, a.device, a.torch_threads,
+              arch=a.arch)
         return 0
     if a.cmd == "device":
         return _device_report()

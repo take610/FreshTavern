@@ -668,3 +668,61 @@ def test_growth_reward_pays_the_change_of_the_warband():
     col.traj[0] = [step]
     col._close(0, after, 0.25)
     assert step.reward == 0.0
+
+
+TOKENS = {"arch": "tokens", "hidden": 32, "layers": 1}
+
+
+def _observations(steps=60):
+    env = BatchEnv(4, seed=5)
+    obs = env.observe()
+    for _ in range(steps):
+        env.step(np.maximum(env.bot_actions(), 0))
+        obs = env.observe()
+    return (torch.as_tensor(obs["features"]), torch.as_tensor(obs["cards"], dtype=torch.long),
+            torch.as_tensor(obs["action_mask"]))
+
+
+def test_token_policy_reads_the_layout(tmp_path):
+    from taverngym import layout
+    from taverngym.rl.model import new_model
+
+    torch.manual_seed(0)
+    lay = dict(layout())
+    model = new_model(ppo.PPOConfig(**TOKENS)).eval()
+    f, c, m = _observations()
+    everything = torch.ones_like(m)
+    logits, value = model(f, c, everything)
+    assert logits.shape == m.shape and value.shape == (len(f),)
+    assert (model(f, c, m)[0][~m] < -1e30).all()
+    # Each action is scored from its own card: swapping two Tavern cards (without the slots'
+    # own vectors) swaps their scores and leaves the others alone.
+    with torch.no_grad():
+        model.slot.weight.zero_()
+        logits = model(f, c, everything)[0]
+        at = model.n_glob + lay["N_BOARD"] * lay["MINION_F"] + lay["N_HAND"] * lay["ITEM_F"]
+        w, card = lay["ITEM_F"], 19 + lay["N_BOARD"] + lay["N_HAND"]
+        f2, c2 = f.clone(), c.clone()
+        f2[:, at:at + w], f2[:, at + w:at + 2 * w] = f[:, at + w:at + 2 * w], f[:, at:at + w]
+        c2[:, card], c2[:, card + 1] = c[:, card + 1], c[:, card]
+        assert (c[:, card] > 0).any() and (c2 != c).any()
+        swapped = model(f2, c2, everything)[0]
+    order = torch.arange(m.shape[1])
+    buy = lay["A_BUY"]
+    order[buy], order[buy + 1] = buy + 1, buy
+    assert torch.allclose(swapped, logits[:, order], atol=1e-5)
+    # A checkpoint brings its architecture and the attributes of the cards.
+    save_checkpoint(tmp_path / "t.pt", model)
+    again = load_checkpoint(tmp_path / "t.pt")[0].eval()
+    assert torch.equal(again(f, c, m)[0], model(f, c, m)[0])
+    with pytest.raises(ValueError, match="arch"):
+        new_model(ppo.PPOConfig(arch="nope"))
+
+
+def test_token_policy_trains_with_ppo(tmp_path):
+    common = dict(run=str(tmp_path / "p"), games=2, steps=16, minibatch=16, env_threads=1,
+                  torch_threads=1, device="cpu")
+    ppo.train(ppo.PPOConfig(iters=1, **common, **TOKENS))
+    ppo.train(ppo.PPOConfig(iters=2, resume="auto", bc_kl=0.1,
+                            bc_ref=str(tmp_path / "p" / "final.pt"), **common))
+    assert load_checkpoint(tmp_path / "p" / "final.pt")[0].dims["arch"] == "tokens"
