@@ -796,3 +796,68 @@ def test_imitation_learns_which_card_fits_the_warband(tmp_path):
     other[:, task.board_c:task.board_c + 7] = 0
     assert not torch.allclose(model._pairs(qc), model._pairs(other))
     assert buy_logits(model, qf, qc).shape == (len(qf), OFFERS)
+
+
+def test_shaping_adds_up_to_the_first_potential():
+    from taverngym.rl.shaping import potential
+
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+
+    def play(**kw):
+        torch.manual_seed(1)
+        col = RolloutCollector(BatchEnv(2, seed=3), model, gamma=1.0, lam=1.0, **kw)
+        first = [potential(col.obs["features"][s], col.obs["cards"][s]) for s in range(2)]
+        # One batch holds whole games only when nothing is drained before their end.
+        rewards, done, drain = {}, set(), col._drain
+        col._drain = lambda: {}
+        while len(done) < 2:
+            col.collect(1)
+            for s in set(range(2)) - done:
+                k = next((i for i, t in enumerate(col.traj[s]) if t.done), None)
+                if k is not None:
+                    rewards[s] = [t.reward for t in col.traj[s][:k + 1]]
+                    done.add(s)
+        assert drain()["action"].size
+        return first, rewards
+
+    first, plain = play()
+    _, shaped = play(shaping=0.5)
+    for s in range(2):
+        assert len(plain[s]) == len(shaped[s])
+        assert sum(shaped[s]) - sum(plain[s]) == pytest.approx(-0.5 * first[s], abs=1e-4)
+        assert np.count_nonzero(shaped[s]) > np.count_nonzero(plain[s])
+
+
+def test_potential_and_gold_left_over():
+    from taverngym.rl.shaping import TARGET_STATS, potential
+
+    def phi(**kw):
+        snap = {"turn": 9, "health": 20, "tier": 4, "gold": 0, "hand": [],
+                "board": [{"id": "BG25_001", "atk": 300, "hp": 306}], **kw}
+        f, c = Game.from_snapshot(json.dumps(snap), 1, None).observe(0)
+        return potential(np.frombuffer(f, "<f4"), np.frombuffer(c, "<i4"))
+
+    here = phi()
+    assert here == pytest.approx(0.6 * 20 / 40 + 0.15 * 4 / 6, abs=1e-3)  # at the turn's target
+    assert phi(health=30) > here and phi(tier=5) > here and phi(turn=10) < here
+    assert phi(gold=9) == pytest.approx(here) and TARGET_STATS == sorted(TARGET_STATS)
+    assert phi(hand=[{"id": "BG25_001", "atk": 1, "hp": 1}]) == pytest.approx(here + 0.01)
+
+    class EndTurn(ActorCritic):
+        def act(self, f, c, m, greedy=False):
+            a = torch.where(m[:, 0], 0, m.int().argmax(1))
+            return a, torch.zeros(len(f)), torch.zeros(len(f))
+
+    col = RolloutCollector(BatchEnv(1, seed=3), EndTurn.for_env(**SMALL), gold_penalty=0.01)
+    b = col.collect(20)
+    end = b["action"] == 0
+    gold = b["features"][:, 7] * 10
+    assert end.any() and (gold[end] > 0).any()
+    col = RolloutCollector(BatchEnv(1, seed=3), EndTurn.for_env(**SMALL), gold_penalty=0.01,
+                           gamma=0.0, lam=0.0)  # each return is its own reward
+    b = col.collect(20)
+    end = b["action"] == 0
+    end &= b["ret"] > -0.5  # not the last of a game, which brings the placement
+    assert end.sum() > 5 and np.allclose(b["ret"][end], -0.1 * b["features"][end, 7], atol=1e-6)
+    assert np.allclose(b["ret"][b["action"] != 0], 0)
