@@ -148,6 +148,7 @@ pip install ".[bench]"
 | :--- | :--- |
 | [TavernGym](docs/TAVERNGYM.md) | Game APIs, batched environments, observations, actions, configuration and speed. |
 | [Reinforcement learning](docs/RL.md) | Behaviour cloning from the bot, PPO with action masking and evaluation (`taverngym.rl`). |
+| [Findings](docs/FINDINGS.md) | What the training runs have shown so far, the list of experiments, lessons and game knowledge (in Japanese). |
 | [TavernBench](docs/TAVERNBENCH.md) | Dataset layout, labels, scoring, model runners, tool use and reproduction notes. |
 | [Architecture](docs/ARCHITECTURE.md) | Engine structure, interfaces and how the components fit together. |
 | [Content coverage](docs/CONTENT.md) | Implemented minions, heroes, spells, trinkets and other game objects. |
