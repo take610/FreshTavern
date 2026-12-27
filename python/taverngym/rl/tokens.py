@@ -44,6 +44,7 @@ class TokenActorCritic(PolicyBase):
     def __init__(self, obs_floats, obs_cards, n_cards, n_actions, attr_dim, hidden=128, layers=3,
                  heads=4):
         super().__init__()
+        self.amp = False
         import taverngym
 
         self.dims = {"arch": "tokens", "obs_floats": obs_floats, "obs_cards": obs_cards,
@@ -96,6 +97,9 @@ class TokenActorCritic(PolicyBase):
         for b in self.blocks:
             b.dropout = p
 
+    def set_amp(self, on):
+        self.amp = bool(on)
+
     def _cards(self, idx):
         """Embeddings of card indices; an empty slot is zero."""
         if idx.numel() > len(self.attrs):  # the whole table once is cheaper
@@ -134,9 +138,18 @@ class TokenActorCritic(PolicyBase):
         band = (band * there).sum(2) / there.sum(2).clamp(min=1)
         toks.append(self.opp(pub) + e[:, at_c:at_c + no] + band + self.zone.weight[6])
         seen.append(pub[..., 0] > 0)
-        t, seen = torch.cat(toks, 1), torch.cat(seen, 1)[:, None, None]
-        for b in self.blocks:
-            t = b(t, seen)
+        t, seen = torch.cat(toks, 1), torch.cat(seen, 1)
+        # Most slots are empty, and no token looks at an empty one: leave out as many as the
+        # fullest observation of the batch allows. What comes out for an empty slot scores only
+        # illegal actions.
+        width = int(seen.sum(1).max())
+        at = torch.argsort(seen.int(), dim=1, descending=True, stable=True)[:, :width]
+        index = at.unsqueeze(-1).expand(-1, -1, t.shape[-1])
+        packed, there = t.gather(1, index), seen.gather(1, at)[:, None, None]
+        with torch.autocast(t.device.type, torch.bfloat16, enabled=self.amp):
+            for b in self.blocks:
+                packed = b(packed, there)
+        t = torch.zeros_like(t).scatter(1, index, packed.to(t.dtype))
         return self.norm(t).split(
             [1, g["N_BOARD"], g["N_HAND"], g["N_SHOP"], g["N_CHOICE"],
              N_MISC + N_TRINKETS + no], 1)[:5]

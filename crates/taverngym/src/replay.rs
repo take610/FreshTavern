@@ -26,6 +26,24 @@ use crate::engine::{Game, Phase};
 use crate::recruit::TRIPLE_REWARD;
 use crate::state::{HandCard, Item, Minion, Pending, Player, Scouted, ShopSlot};
 
+/// A card in hand that can be played now.
+pub(crate) fn hand_card(hid: EntityId, item: Item) -> HandCard {
+    HandCard {
+        hid,
+        item,
+        locked: 0,
+        link: 0,
+        group: 0,
+        group_left: 0,
+        temporary: false,
+        src: 0,
+        combined: false,
+        held: false,
+        held_gold: 0,
+        scroll: false,
+    }
+}
+
 /// The engine id for a snapshot card: its replay entity id moved past [`ENTITY_OFFSET`], or a
 /// fresh id.
 fn eid_for(g: &mut Game, c: &SnapCard) -> EntityId {
@@ -325,20 +343,7 @@ pub fn game_from_snapshot(seed: u64, cfg: RulesConfig, snap: &Snapshot) -> Resul
             Item::Minion(m) => m.eid,
             _ => eid_for(&mut g, c),
         };
-        hands.push(HandCard {
-            hid,
-            item: it,
-            locked: 0,
-            link: 0,
-            group: 0,
-            group_left: 0,
-            temporary: false,
-            src: 0,
-            combined: false,
-            held: false,
-            held_gold: 0,
-            scroll: false,
-        });
+        hands.push(hand_card(hid, it));
     }
     let mut slots = Vec::with_capacity(shop.len());
     for (it, c) in shop.into_iter().zip(&snap.shop) {

@@ -163,6 +163,7 @@ python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-war
 the checkpoint. It matches the human's purchases far more often, though not yet by how they fit the warband
 ([FINDINGS.md](FINDINGS.md), F13),
 and costs 15 to 20 times as much on a CPU: time it with `bench --arch tokens` before a long run.
+`--amp` (`ppo` and `bench`) runs its attention layers in bfloat16.
 `--dropout 0.1` (imitation only) helps on this little data.
 
 PPO soon unlearns what imitation taught and early rewards do not show, such as the Tavern
@@ -295,7 +296,7 @@ python -m taverngym.rl ppo --run runs/ppo2 --init runs/ppo1/best.pt --critic-war
 ```
 
 A seat that plays a human game ([recorded.rs](../crates/taverngym/src/recorded.rs)) takes the
-recorded warband every turn and fights with it; its Health follows from its fights here. It does
+recorded warband and minions in hand every turn and fights with them; its Health follows from its fights here. It does
 not react, buys nothing from the shared pool, and keeps its last warband after the human's own
 last turn, so placements against it compare policies but are not a rank among humans.
 
@@ -330,9 +331,13 @@ does not give (the pool, the opponents' hands, counters of the hero) starts afre
 Placements alone teach little there: against human warbands several times larger, a warband that
 grows by a tenth places like one that does not grow. `--growth-reward C` (default `0`) adds C x the
 change of log(1 + total stats of the warband) between two decisions, in every game: doubling the
-warband is worth about 0.7 C, and one place is worth 0.29. It changes what the policy aims for, so
+warband is worth about 0.7 C, and one place is worth 0.29. Stats in hand count while a minion that
+fights with them (Choral Mrrrglr, Diremuck Forager..., `HAND_PAYOFFS` in
+[growth.py](../python/taverngym/rl/growth.py)) is in the warband. It changes what the policy aims for, so
 keep it small. It also favours what grows the warband at once over Tavern upgrades: with
 `--growth-from 9` only the decisions of turn 9 and later get it (default `1`: all).
+
+Boards files made before the hands were recorded lack them: make them again.
 
 `growth` shows what the practice is for: the stats a policy adds to a human's warband in one turn,
 next to what the human added.

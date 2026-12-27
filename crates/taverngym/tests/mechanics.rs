@@ -902,6 +902,28 @@ fn choral_mrrrglr_gains_hand_stats_for_combat_only() {
 }
 
 #[test]
+fn hand_payoffs_use_the_buffed_stats_of_the_hand() {
+    for (payoff, name, want) in [
+        ("BG26_354", "Choral Mrrrglr", (6 + 106, 6 + 206)),
+        ("BG27_556", "Bream Counter", (106, 206)),
+    ] {
+        let mut g = game(44);
+        g.cfg.record_log = true;
+        set_board(&mut g, 0, &[payoff]);
+        set_board(&mut g, 1, &["BG36_345"]);
+        give(&mut g, 0, "BG26_137"); // Bream Counter 6/6, grown to 106/206
+        let Item::Minion(m) = &mut g.players[0].hand[0].item else {
+            unreachable!()
+        };
+        m.add_stats(100, 200);
+        g.simulate_combat(0, Some(1), None);
+        let b = after_soc(&g, 0);
+        let got = b.iter().find(|x| x.0 == name).map(|x| (x.1, x.2));
+        assert_eq!(got, Some(want), "{b:?}");
+    }
+}
+
+#[test]
 fn when_you_have_space_waits_for_room() {
     // Ozumat with a full board: the Tentacle appears only after a friendly minion dies.
     let mut g = game(50);

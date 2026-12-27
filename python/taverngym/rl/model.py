@@ -61,6 +61,9 @@ class PolicyBase(nn.Module):
     def set_dropout(self, p):
         """Dropout while training; a network without any ignores it."""
 
+    def set_amp(self, on):
+        """bfloat16 in the attention layers (`--amp`); a network without any ignores it."""
+
     @torch.no_grad()
     def act(self, features, cards, mask, greedy=False):
         """(actions, log-probabilities, values) for a batch of observations."""

@@ -27,7 +27,7 @@ def _sync(dev):
 
 
 def bench(games=(64, 128, 256), env_threads=None, steps=128, rollouts=3, device="auto",
-          torch_threads=4, seed=0, log=print, arch="mlp"):
+          torch_threads=4, seed=0, log=print, arch="mlp", amp=False):
     """A list of result dicts, one per (games, env_threads)."""
     from taverngym import BatchEnv
     from taverngym.rl.ppo import PPOConfig, ppo_update
@@ -42,6 +42,7 @@ def bench(games=(64, 128, 256), env_threads=None, steps=128, rollouts=3, device=
     torch.manual_seed(seed)
     model = new_model(cfg)
     model.to(dev)
+    model.set_amp(amp)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
     out = []
     for g in games:
