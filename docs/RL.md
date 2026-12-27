@@ -158,9 +158,10 @@ python -m taverngym.rl eval runs/bcr/best.pt --episodes 500
 python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-warmup 20
 ```
 
-`--arch tokens` trains the network that compares the cards with one another
+`--arch tokens` trains the network that reads the cards one by one
 (`taverngym.rl.tokens`) instead of the MLP; `ppo`, `eval` and the rest read the architecture from
-the checkpoint. It picks the human's purchases far more often ([FINDINGS.md](FINDINGS.md), F13)
+the checkpoint. It matches the human's purchases far more often, though not yet by how they fit the warband
+([FINDINGS.md](FINDINGS.md), F13),
 and costs 15 to 20 times as much on a CPU: time it with `bench --arch tokens` before a long run.
 `--dropout 0.1` (imitation only) helps on this little data.
 

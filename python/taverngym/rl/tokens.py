@@ -1,4 +1,4 @@
-"""Actor-critic network that compares the cards with one another (`--arch tokens`).
+"""Actor-critic network with a token per card (`--arch tokens`).
 
 `model.ActorCritic` flattens the observation: a card means something else in every slot, and how
 well a Tavern card fits the warband has to be learned for each pair of slots. Here every card is
