@@ -1,6 +1,6 @@
 # Reinforcement learning
 
-[Back to AutoTavern](../README.md) · [TavernGym](TAVERNGYM.md)
+[Back to AutoTavern](../README.md) · [TavernGym](TAVERNGYM.md) · [Findings so far (Japanese)](FINDINGS.md)
 
 `taverngym.rl` is a baseline training pipeline on top of `BatchEnv`: behaviour cloning from the
 scripted bot as a warm start, then PPO with action masking. It needs PyTorch:
