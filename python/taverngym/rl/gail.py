@@ -34,10 +34,13 @@ _RANGES = {  # what was done in the turn: the first action and how many there ar
     "buys": (_L["A_BUY"], _L["N_SHOP"]),
     "sells": (_L["A_SELL"], _L["N_BOARD"]),
     "plays": (_L["A_PLAY"], _L["A_MOVE"] - _L["A_PLAY"]),
+    "activates": (_L["A_ACTIVATE"], _L["A_CHOOSE"] - _L["A_ACTIVATE"]),
 }
 TURN_FEATURES = ["tier", "minions", "tier5", "tier2", "mean_tier", "tribe", "golden", "hand",
-                 "gold_left", "gold_spent", "gold_earned", *_RANGES]
-_COUNTS_SCALE = np.array([10, 10, 10, 1, 10, 10, 10], dtype=np.float32)
+                 "gold_left", "gold_spent", "gold_earned", *_RANGES, "tribe_buys"]
+_COUNTS_SCALE = np.array([10, 10, 10, 1, 10, 10, 10, 5, 5], dtype=np.float32)
+_N_COUNTS = len(_COUNTS_SCALE)  # Gold spent and earned, the actions, the buys of the tribe
+SHOP_AT = HAND_AT + N_HAND * ITEM_F
 MAX_TURN = 16
 _KIND = np.full(_L["N_ACTIONS"], -1)
 for _i, (_a, _n) in enumerate(_RANGES.values()):
@@ -50,8 +53,9 @@ def turns_of(features):
 
 
 def summarize(features, counts):
-    """The `TURN_FEATURES` [N, F] at observations [N, obs_floats], given `counts` [N, 2 + kinds]:
-    Gold spent and earned in the turn so far, and the actions of each kind."""
+    """The `TURN_FEATURES` [N, F] at observations [N, obs_floats], given `counts`
+    [N, _N_COUNTS]: Gold spent and earned in the turn so far, the actions of each kind, and the
+    minions bought that share the warband's most common type."""
     b = features[:, BOARD_AT:BOARD_AT + N_BOARD * CARD_F].reshape(-1, N_BOARD, CARD_F)
     here = b[:, :, 0] > 0
     tier = np.round(b[:, :, 4] * 6) * here
@@ -65,13 +69,24 @@ def summarize(features, counts):
     return np.concatenate([shape, counts / _COUNTS_SCALE], 1).astype(np.float32)
 
 
+def tribe_offers(features):
+    """[N, N_SHOP]: which Tavern offers are minions of the warband's most common type."""
+    b = features[:, BOARD_AT:BOARD_AT + N_BOARD * CARD_F].reshape(-1, N_BOARD, CARD_F)
+    tribes = b[:, :, _RACES].sum(1)
+    shop = features[:, SHOP_AT:SHOP_AT + _L["N_SHOP"] * ITEM_F].reshape(-1, _L["N_SHOP"], ITEM_F)
+    races = shop[:, :, ITEM_F - CARD_F:][:, :, _RACES] > 0
+    of_it = races[np.arange(len(b)), :, tribes.argmax(1)]
+    return of_it & (shop[:, :, 1] > 0) & (tribes.max(1) > 0)[:, None]
+
+
 class TurnTracker:
     """What each of `n` slots has done in its current turn."""
 
     def __init__(self, n):
         self.turn = np.zeros(n, dtype=np.int64)
         self.gold = np.zeros(n, dtype=np.float32)
-        self.counts = np.zeros((n, 2 + len(_RANGES)), dtype=np.float32)
+        self.counts = np.zeros((n, _N_COUNTS), dtype=np.float32)
+        self.offers = np.zeros((n, _L["N_SHOP"]), dtype=bool)
 
     def see(self, slots, features):
         """The slots are at these observations: (turn so far, turn numbers, which just began)."""
@@ -82,12 +97,16 @@ class TurnTracker:
         self.counts[slots, 0] += np.maximum(-diff, 0)
         self.counts[slots, 1] += np.maximum(diff, 0)
         self.turn[slots], self.gold[slots] = turn, gold
+        self.offers[slots] = tribe_offers(features)
         return summarize(features, self.counts[slots]), turn, new
 
     def act(self, slots, actions):
         kind = _KIND[actions]
         did = kind >= 0
         self.counts[slots[did], 2 + kind[did]] += 1
+        buy = actions - _L["A_BUY"]
+        did = (buy >= 0) & (buy < _L["N_SHOP"])
+        self.counts[slots[did], -1] += self.offers[slots[did], buy[did]]
 
     def forget(self, slot):
         self.turn[slot] = 0
