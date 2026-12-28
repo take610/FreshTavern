@@ -20,8 +20,10 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use crate::bot;
-use crate::cards::{CardId, CardKind, db};
+use crate::cards::{CardId, CardKind, cid, db};
 use crate::config::RulesConfig;
+use crate::content::new372_a::{GROWING_OOZE, TAINTED_TORMENTOR};
+use crate::content::new372_c::pack_gain;
 use crate::engine::{Game, Phase};
 use crate::recruit::TRIPLE_REWARD;
 use crate::state::{HandCard, Item, Minion, Pending, Player, Scouted, ShopSlot};
@@ -74,6 +76,21 @@ pub struct SnapCard {
     /// for what is left of a minion's countdown ("(5 left!)", see [`countdown`]).
     #[serde(default)]
     pub value: Option<i32>,
+    /// Spells that gave the minion an effect: "At the end of your turn, gain +X/+Y" with its
+    /// amounts, or a Deathrattle (both 0).
+    #[serde(default)]
+    pub attached: Vec<SnapAttached>,
+}
+
+/// An effect a spell gave a minion.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SnapAttached {
+    /// The spell.
+    pub id: String,
+    #[serde(default)]
+    pub atk: i32,
+    #[serde(default)]
+    pub hp: i32,
 }
 
 /// Engine ids of snapshot cards that carry a replay entity id `e` are `ENTITY_OFFSET + e`, far
@@ -181,6 +198,13 @@ pub struct Snapshot {
     pub tavern_elemental_atk: i32,
     #[serde(default)]
     pub tavern_elemental_hp: i32,
+    /// The Attack a Growing Ooze discarded now gives, and the Attack a Tainted Tormentor gives an
+    /// Aberration (normal copies): they say how far their "this game" improvements are. A card
+    /// in sight with a higher number wins (`discard_counts`).
+    #[serde(default)]
+    pub growing_ooze: i32,
+    #[serde(default)]
+    pub tormentor: i32,
     /// Fodders waiting for the next Refreshes, the next one first (`Player::fodder_queue`).
     #[serde(default)]
     pub fodder: Vec<u8>,
@@ -250,6 +274,9 @@ pub(crate) fn minion(g: &mut Game, c: &SnapCard) -> Result<Minion, String> {
     {
         m.counter = n - left;
     }
+    for a in &c.attached {
+        m.attach(card(&a.id)?, pack_gain(a.atk, a.hp));
+    }
     Ok(m)
 }
 
@@ -265,6 +292,29 @@ fn item(g: &mut Game, c: &SnapCard) -> Result<Item, String> {
     })
 }
 
+/// (Growing Oozes discarded this game, cards discarded this game), from the numbers their cards
+/// show: a Growing Ooze gives 2 Attack more for each Ooze before it, a Tainted Tormentor 3 (6)
+/// more for each card.
+fn discard_counts(snap: &Snapshot) -> (i32, i32) {
+    let (mut ooze, mut tormentor) = (snap.growing_ooze / 2, snap.tormentor / 3);
+    for c in snap.board.iter().chain(&snap.hand) {
+        let (Some(v), Ok(id)) = (c.value, card_of(c)) else {
+            continue;
+        };
+        match db().get(db().normal_of(id)).id.as_str() {
+            GROWING_OOZE => ooze = ooze.max(v / 2),
+            TAINTED_TORMENTOR => {
+                let step = if db().get(id).is_golden() { 6 } else { 3 };
+                tormentor = tormentor.max(v / step);
+            }
+            _ => {}
+        }
+    }
+    let oozes = (ooze - 1).max(0);
+    // Every discarded Ooze is a discarded card.
+    (oozes, (tormentor - 1).max(oozes))
+}
+
 /// Give `pl` the "this game" bonuses of `snap`.
 pub(crate) fn apply_bonuses(pl: &mut Player, snap: &Snapshot) {
     let st = &mut pl.stats;
@@ -276,7 +326,13 @@ pub(crate) fn apply_bonuses(pl: &mut Player, snap: &Snapshot) {
     st.tavern_hp = snap.tavern_hp;
     st.tavern_elemental_atk = snap.tavern_elemental_atk;
     st.tavern_elemental_hp = snap.tavern_elemental_hp;
+    let (oozes, cards) = discard_counts(snap);
+    st.cards_discarded = cards;
     pl.fodder_queue = snap.fodder.clone();
+    if oozes > 0 {
+        pl.counters.retain(|x| x.0 != cid(GROWING_OOZE));
+        pl.counters.push((cid(GROWING_OOZE), oozes));
+    }
 }
 
 /// A game in the recruit phase whose seat 0 is in the position of `snap`; see the module

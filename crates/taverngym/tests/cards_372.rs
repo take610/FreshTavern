@@ -369,3 +369,25 @@ fn drakkari_enchanter_doubles_the_end_of_turn_effects_the_engineers_trigger() {
         }
     }
 }
+
+#[test]
+fn echoing_roar_and_dragonstorm_keep_the_spell_bonus_of_their_cast() {
+    // Twilight Traverser is a Dragon.
+    for (spell, n) in [("BG28_814", 3), ("DBF_136015", 2)] {
+        let mut g = game(42);
+        set_board(&mut g, 0, &["DBF_134535"]);
+        let (a, h) = stats(&g, 0)[0];
+        g.players[0].stats.spell_atk = 4;
+        g.players[0].stats.spell_hp = 1;
+        give(&mut g, 0, spell);
+        if n == 3 {
+            cast_on(&mut g, 0, 0);
+        } else {
+            play_last(&mut g, 0);
+        }
+        // A later bonus does not change it.
+        g.players[0].stats.spell_atk = 9;
+        g.apply(0, Action::EndTurn).unwrap();
+        assert_eq!(stats(&g, 0)[0], (a + n + 4, h + n + 1), "{spell}");
+    }
+}

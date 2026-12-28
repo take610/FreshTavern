@@ -13,6 +13,27 @@ fn attach(c: &mut Ctx, t: EntityId, card: CardId) {
     }
 }
 
+/// Two amounts in one attachment number (each up to 32767).
+pub(crate) fn pack_gain(a: i32, h: i32) -> i32 {
+    let half = |v: i32| v.clamp(0, i32::from(i16::MAX));
+    (half(a) << 16) | half(h)
+}
+
+/// Attach the spell to `t` as "At the end of your turn, gain +n/+n". The amount is fixed when the
+/// spell is cast and includes what "your Tavern spells give an extra..." adds then, as replays
+/// show.
+fn attach_gain(c: &mut Ctx, me: Me, t: EntityId, n: i32) {
+    let (a, h) = c.spell_extra(me.side);
+    if let Some(m) = c.minion_mut(t) {
+        m.attach(me.card, pack_gain(a.saturating_add(n), h.saturating_add(n)));
+    }
+}
+
+/// The end of turn effect of `attach_gain`.
+fn attached_gain(c: &mut Ctx, me: Me) {
+    c.buff(me.eid, me.data >> 16, me.data & 0xffff);
+}
+
 /// Elemental Invocation: give a minion +a/+a; an Elemental also gets `kw` until next turn.
 fn invocation(c: &mut Ctx, me: Me, t: EntityId, a: i32, kw: Kw) {
     if c.find_any(t).is_none() {
@@ -35,13 +56,15 @@ fn invocation_script(f: crate::script::FxT) -> Script {
 pub fn scripts() -> Vec<(&'static str, Script)> {
     vec![
         // Echoing Roar: give a friendly minion "At the end of your turn, gain +3/+3" (the
-        // spell is attached as the enchantment).
+        // spell is attached as the enchantment, with the amount: `attach_gain`).
         (
             "BG28_814",
             Script {
-                spell: Some(|c, me, t| attach(c, t, me.card)),
+                spell: Some(|c, me, t| attach_gain(c, me, t, 3)),
                 spell_target: TargetSpec::Friendly,
-                end_of_turn: Some(|c, me| c.buff(me.eid, 3, 3)),
+                end_of_turn: Some(attached_gain),
+                // "... gain +3/+3."
+                shown: Some(|c, sh| shown_spell_stats(c, sh, 3, 3)),
                 ..E
             },
         ),
@@ -51,10 +74,12 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             Script {
                 spell: Some(|c, me, _| {
                     for t in c.friendly_where(me.side, |m| m.is(Races::DRAGON)) {
-                        attach(c, t, me.card);
+                        attach_gain(c, me, t, 2);
                     }
                 }),
-                end_of_turn: Some(|c, me| c.buff(me.eid, 2, 2)),
+                end_of_turn: Some(attached_gain),
+                // "... gain +2/+2."
+                shown: Some(|c, sh| shown_spell_stats(c, sh, 2, 2)),
                 ..E
             },
         ),

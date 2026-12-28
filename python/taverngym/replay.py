@@ -59,6 +59,7 @@ BOARD_VISUAL_STATE, COMBAT_SETUP = 1347, 3533
 KEYWORD_TAGS = {
     "TAUNT": 190, "DIVINE_SHIELD": 194, "WINDFURY": 189, "STEALTH": 191, "POISONOUS": 363,
     "REBORN": 1085, "VENOMOUS": 2853, "MEGA_WINDFURY": 1366, "MAGNETIC": 849,
+    "RESILIENT": 4983,
 }
 # On the player: the extra stats of Blood Gems and Tavern spells "this game". On a card: the
 # first number its text fills in: what is left of a countdown, the Tier of a Triple Reward.
@@ -66,6 +67,12 @@ GEM_ATK, GEM_HP, SPELL_ATK, SPELL_HP = 1844, 2827, 3989, 3990
 SCRIPT_DATA, SCRIPT_DATA_2, ATTACHED = 2, 3, 40
 # Enchantments on the player that hold the extra stats of the minions in the Tavern.
 SHOP_BUFFS = {"BG_ShopBuff": "tavern", "BG_ShopBuff_Elemental": "tavern_elemental"}
+# Enchantments that hold an effect a spell gave a minion, by the spell's client id: Echoing Roar
+# and Dragonstorm (the amounts gained at the end of each turn), Unholy Ritual.
+SPELL_EFFECTS = {"BG28_814e": "BG28_814", "BG37_311e": "BG37_311", "BG37_900e": "BG37_900"}
+# Cards that show how far a "this game" improvement by discards is, also when none is in sight.
+DISCARD_CARDS = {"HSBG_GrowingOoze": ("growing_ooze", 1), "DBF_134609": ("tormentor", 1),
+                 "DBF_134610": ("tormentor", 2)}
 # The enchantment that counts the Fodders waiting for the next Refresh, and the two after it.
 FODDER_QUEUE, FODDER_TAGS = "BG35_150pe", (SCRIPT_DATA, SCRIPT_DATA_2, 2889)
 Z_PLAY, Z_HAND, Z_SETASIDE = 1, 3, 6
@@ -280,12 +287,26 @@ class _State:
             c["value"] = self.tag(e, SCRIPT_DATA)
         return c
 
+    def spell_effects(self):
+        """Entity -> the `SPELL_EFFECTS` it carries."""
+        out = {}
+        for e, card in self.card.items():
+            if card in SPELL_EFFECTS and self.tag(e, ZONE) == Z_PLAY:
+                out.setdefault(self.tag(e, ATTACHED), []).append(
+                    {"id": card_id(SPELL_EFFECTS[card]), "atk": self.tag(e, SCRIPT_DATA),
+                     "hp": self.tag(e, SCRIPT_DATA_2)})
+        return out
+
     def this_game(self):
         """What enchantments on the player keep, by snapshot field: the "minions in the Tavern
-        have +X/+Y this game" bonuses and the Fodders waiting for the next Refreshes."""
-        pe, _ = self.main_player
+        have +X/+Y this game" bonuses and the Fodders waiting for the next Refreshes. Also the
+        highest number that the player's `DISCARD_CARDS` showed so far."""
+        pe, pid = self.main_player
         out, fodder = Counter(), Counter()
         for e, card in self.card.items():
+            field, golden = DISCARD_CARDS.get(card_id(card), (None, 1))
+            if field and self.tag(e, CONTROLLER) == pid:
+                out[field] = max(out[field], self.tag(e, SCRIPT_DATA) // golden)
             if card != FODDER_QUEUE and card not in SHOP_BUFFS:
                 continue
             if self.tag(e, ATTACHED) != pe or self.tag(e, ZONE) != Z_PLAY:
@@ -302,6 +323,10 @@ class _State:
         hero = self.tag(pe, HERO_ENTITY)
         shop = self.shop()
         won, lost = self.combat_result()
+        board, effects = [self.snap_card(e) for e in self.board()], self.spell_effects()
+        for c in board:
+            if c["entity"] in effects:
+                c["attached"] = effects[c["entity"]]
         return {
             "turn": max(1, self.tag(pe, TURN)),
             "hero": card_id(self.card[hero]) if hero in self.card else None,
@@ -312,7 +337,7 @@ class _State:
                      + self.tag(pe, TEMP_RESOURCES)),
             "upgrade_cost": self.upgrade_cost(),
             "frozen": any(self.tag(e, FROZEN) for e in shop),
-            "board": [self.snap_card(e) for e in self.board()],
+            "board": board,
             "hand": [self.snap_card(e) for e in self.hand()],
             "shop": [self.snap_card(e) for e in shop],
             "won_last": won,

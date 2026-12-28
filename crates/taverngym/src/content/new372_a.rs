@@ -6,6 +6,7 @@ use crate::cards::CardKind;
 use crate::script::{Hook, minion_has};
 
 pub const GROWING_OOZE: &str = "HSBG_GrowingOoze";
+pub const TAINTED_TORMENTOR: &str = "DBF_134609";
 const BANANA: &str = "BG28_897";
 const GOLDRINNS_BLESSING: &str = "DBF_136104";
 const STAFF_OF_ENRICHMENT: &str = "BG28_886";
@@ -351,7 +352,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
         // Tainted Tormentor: whenever you summon an Aberration, give it +3 (+6) Attack,
         // improved by each card you've discarded this game.
         (
-            "DBF_134609",
+            TAINTED_TORMENTOR,
             Script {
                 on_event: Some(|c, me, e| {
                     if let Event::Summoned { side, eid } = e
