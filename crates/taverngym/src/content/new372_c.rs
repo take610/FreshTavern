@@ -78,10 +78,17 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "DBF_136104",
             Script {
                 spell: Some(|c, me, _| {
+                    // A Tavern spell: "your Tavern spells give an extra..." adds to it.
+                    let (a, h) = c.spell_extra(me.side);
                     c.bump_player_stat(me.side, |s| {
-                        s.beast_atk = s.beast_atk.saturating_add(2);
-                        s.beast_hp = s.beast_hp.saturating_add(2);
+                        s.beast_atk = s.beast_atk.saturating_add(a.saturating_add(2));
+                        s.beast_hp = s.beast_hp.saturating_add(h.saturating_add(2));
                     });
+                }),
+                // "Your Beasts have +2/+2 this game (wherever they are)."
+                shown: Some(|c, sh| {
+                    let (a, h) = c.spell_extra(sh.side);
+                    vec![a.saturating_add(2), h.saturating_add(2)]
                 }),
                 ..E
             },

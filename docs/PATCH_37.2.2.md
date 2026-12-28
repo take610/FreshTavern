@@ -60,6 +60,21 @@ source). Changes that alter behavior:
 - Power of Sylvanas is not offered when Aberrations are in the lobby.
 - A Timewarp Hero Power (Double Time) is not offered when you already have it.
 
+## Checked against replays
+
+160 human games were replayed one action at a time: each position was loaded into the engine, the
+human's action was applied, and the minions' total stats were compared with the next position in the
+replay. Part of the remaining gap is state that replays don't show (this-game counters, random
+targets). Fixed because of it:
+
+- Goldrinn's Blessing gets "your Tavern spells give an extra" bonuses (matches 179 of 198 casts;
+  64 before).
+- Arcane Absorption rounds half the stats up (142 of 142; 71 before).
+- Drakkari Enchanter doubles the end of turn effects that Timewarped Engineer triggers (the cards
+  gained match in the replays). Efficient Engineer has the same rule by analogy: no replay shows it.
+
+Played spells now match in 89.1% (86.3% before), all compared actions in 94.7% (94.2%).
+
 ## Guesses
 
 - The Golden numbers of "improve" effects (Eclectic

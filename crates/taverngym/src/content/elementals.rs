@@ -83,13 +83,13 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Arcane Absorption: give a friendly Elemental half the stats of the highest-Health
-        // minion in the Tavern (rounded down).
+        // minion in the Tavern (rounded up, as replays show).
         (
             "BG35_911",
             Script {
                 spell: Some(|c, me, t| {
                     if let Some((a, h)) = highest_tavern_stats(c, me.side) {
-                        spell_buff(c, me, t, a / 2, h / 2);
+                        spell_buff(c, me, t, a - a / 2, h - h / 2);
                     }
                 }),
                 spell_target: TargetSpec::FriendlyRace(Races::ELEMENTAL),
