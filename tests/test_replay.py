@@ -355,3 +355,62 @@ def test_a_timewarp_visit_is_read_with_its_chronum():
     assert json.loads(g.view(0))["me"]["pending"]["kind"] == "timewarp"
     mask = g.legal_mask(0)
     assert not mask[c] and mask[c + 1]
+
+
+def test_discard_improvements_go_on_where_the_replay_was():
+    def discarded(ooze, **extra):
+        """What Abyssal Envoy's discard of a Growing Ooze gives a minion."""
+        envoy = next(c["id"] for c in json.loads(taverngym.catalog_json())
+                     if c["name"] == "Abyssal Envoy" and not c["normal_id"])
+        snap = {"turn": 10, "health": 30, "tier": 5, "gold": 5, **extra,
+                "board": [{"id": envoy, "atk": 1, "hp": 1}],
+                "hand": [{"id": "HSBG_GrowingOoze", **ooze}]}
+        g = taverngym.Game.from_snapshot(json.dumps(snap), 1)
+        g.step(0, R.A_ACTIVATE)
+        if json.loads(g.view(0))["me"].get("pending"):
+            g.step(0, R.A_CHOOSE)
+        m = json.loads(g.view(0))["me"]["board"][0]
+        return m["atk"] - 1, m["hp"] - 1
+
+    assert discarded({}) == (2, 1)
+    assert discarded({"value": 24}) == (24, 12)
+    assert discarded({}, growing_ooze=30) == (30, 15)
+
+
+def test_discard_improvements_are_read_from_the_log():
+    st = replay._State()
+    st.main_player = (2, 7)
+    st.tags[2] = {}
+    # An Ooze gone to the graveyard counts, another player's does not; a Golden Tormentor
+    # shows twice the number.
+    for e, card, pid, v in ((50, "HSBG_GrowingOoze", 7, 24), (51, "HSBG_GrowingOoze", 8, 40),
+                            (52, "DBF_134610", 7, 60)):
+        st.card[e] = card
+        st.tags[e] = {R.CONTROLLER: pid, R.SCRIPT_DATA: v}
+    s = st.snapshot()
+    assert (s["growing_ooze"], s["tormentor"]) == (24, 30)
+
+
+def test_spell_effects_on_a_minion_are_read_and_loaded():
+    st = replay._State()
+    st.main_player = (2, 7)
+    st.tags[2] = {}
+    st.card[60], st.tags[60] = "BG28_814e", {R.ATTACHED: 55, R.ZONE: R.Z_PLAY, R.SCRIPT_DATA: 8,
+                                             R.SCRIPT_DATA_2: 5}
+    effects = st.spell_effects()
+    assert effects == {55: [{"id": "BG28_814", "atk": 8, "hp": 5}]}
+    snap = {"turn": 8, "health": 30, "tier": 4, "gold": 5, "board": [
+        {"id": "BG31_301", "atk": 5, "hp": 6},
+        {"id": "BG25_013", "atk": 10, "hp": 12, "attached": effects[55]}]}
+    g = taverngym.Game.from_snapshot(json.dumps(snap), 1)
+    g.step(0, R.A_ACTIVATE)  # Efficient Engineer triggers its end of turn effect
+    if json.loads(g.view(0))["me"].get("pending"):
+        g.step(0, R.A_CHOOSE)
+    m = json.loads(g.view(0))["me"]["board"][1]
+    assert (m["atk"], m["hp"]) == (18, 17)
+
+
+def test_resilient_is_read_from_the_log():
+    st = replay._State()
+    st.card[70], st.tags[70] = "BG25_013", {R.CARDTYPE: R.T_MINION, 4983: 1, 190: 1}
+    assert set(st.snap_card(70)["keywords"]) == {"TAUNT", "RESILIENT"}
