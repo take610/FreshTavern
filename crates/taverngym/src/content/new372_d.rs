@@ -1598,15 +1598,11 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "DBF_136407",
             Script {
                 activate: Some((3, TargetSpec::None, |c, me, _| {
+                    // Drakkari Enchanter doubles these too (seen in replays).
+                    let times = me.g() as u32 * c.end_of_turn_mult(me.side);
                     for e in c.friendly(me.side) {
                         if e != me.eid {
-                            c.run_minion_hook(
-                                me.side,
-                                e,
-                                |s| s.end_of_turn,
-                                me.g() as u32,
-                                "end of turn",
-                            );
+                            c.run_minion_hook(me.side, e, |s| s.end_of_turn, times, "end of turn");
                         }
                     }
                 })),

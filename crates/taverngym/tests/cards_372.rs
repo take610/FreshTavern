@@ -341,3 +341,31 @@ fn the_second_timewarp_choice_shows_what_is_still_affordable() {
     assert_eq!((rest.len(), chronum), (2, 1));
     assert!(rest.iter().all(|o| o.1 == 1));
 }
+
+#[test]
+fn goldrinns_blessing_adds_the_tavern_spell_bonus() {
+    let mut g = game(40);
+    g.players[0].stats.spell_atk = 4;
+    g.players[0].stats.spell_hp = 2;
+    set_board(&mut g, 0, &[ALLEYCAT, GOLEM]);
+    give(&mut g, 0, "DBF_136104");
+    play_last(&mut g, 0);
+    assert_eq!(stats(&g, 0), [(7, 5), (5, 5)]);
+}
+
+#[test]
+fn drakkari_enchanter_doubles_the_end_of_turn_effects_the_engineers_trigger() {
+    // Twilight Traverser: "At the end of your turn, get a random Chromadrake."
+    for (engineer, target) in [("DBF_136407", false), ("BG31_301", true)] {
+        for (enchanter, n) in [(None, 1), (Some("BG26_ICC_901"), 2)] {
+            let mut g = game(41);
+            let mut ids = vec![engineer, "DBF_134535"];
+            ids.extend(enchanter);
+            set_board(&mut g, 0, &ids);
+            g.players[0].hand.clear();
+            let t = target.then(|| eid(&g, 0, 1));
+            activate(&mut g, 0, 0, t);
+            assert_eq!(g.players[0].hand.len(), n, "{engineer} {enchanter:?}");
+        }
+    }
+}

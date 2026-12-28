@@ -232,6 +232,15 @@ fn arcane_absorption_gives_half_the_stats_of_the_healthiest_tavern_minion() {
     assert_eq!(shop_stats(&g), vec![(8, 8), (3, 3)]);
 }
 
+#[test]
+fn arcane_absorption_rounds_half_stats_up() {
+    let mut g = game(36_123);
+    set_board(&mut g, 0, &[CYCLONE]);
+    shop(&mut g, &[GUARD]); // 3/3: half is 2/2, as in the replays
+    cast_at(&mut g, ABSORPTION, 0);
+    assert_eq!(stats(&g, 0), vec![(2 + 2, 1 + 2)]);
+}
+
 // ---------------------------------------------------------------------------- 2-3, 7. Demons
 
 #[test]

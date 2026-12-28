@@ -184,7 +184,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG31_301",
             Script {
                 activate: Some((1, TargetSpec::FriendlyOther, |c, me, t| {
-                    c.run_minion_hook(me.side, t, |s| s.end_of_turn, me.g() as u32, "end of turn");
+                    let times = me.g() as u32 * c.end_of_turn_mult(me.side);
+                    c.run_minion_hook(me.side, t, |s| s.end_of_turn, times, "end of turn");
                 })),
                 ..E
             },
