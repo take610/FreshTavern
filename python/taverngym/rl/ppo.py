@@ -48,6 +48,10 @@ reward (`taverngym.rl.rollout`), so that growing pays at once and not only throu
 median of the turn, minions in hand; `taverngym.rl.shaping`), and `--gold-penalty G` charges for
 each Gold left at End Turn.
 
+`--gail C --gail-human FILE` pays for turns that look like a human's, by a discriminator trained
+along the way (`taverngym.rl.gail`). The log carries `gail_acc`, the share of turns it tells right
+(0.5: it cannot tell the policy from the human), and `gail_score`.
+
 `--amp` runs the attention layers of `--arch tokens` in bfloat16, which is faster on a GPU.
 
 Wasted actions are limited (see `taverngym.rl.actions`): `--turn-action-caps` (actions per
@@ -106,6 +110,8 @@ class PPOConfig:
     shaping: float = 0.0
     shaping_weights: list = field(default_factory=lambda: list(DEFAULT_WEIGHTS))
     gold_penalty: float = 0.0
+    gail: float = 0.0
+    gail_human: str | None = None
     iters: int = 1000
     steps: int = 128
     epochs: int = 4
@@ -296,7 +302,8 @@ def train(cfg: PPOConfig):
     def save(path, it):
         save_checkpoint(path, model, opt, iter=it, best_eval=best, config=asdict(cfg),
                         rules=rules,
-                        **({"boards_level": schedule.level} if schedule else {}))
+                        **({"boards_level": schedule.level} if schedule else {}),
+                        **({"gail": gail.state()} if gail else {}))
 
     # The last seats the learner does not play go to the past policies.
     free = [p for p in range(7, -1, -1) if p not in cfg.controlled]
@@ -323,10 +330,19 @@ def train(cfg: PPOConfig):
         k = len(env.controlled)
         slots = [i for i in range(env.n_slots) if i % k >= len(cfg.controlled)]
         past = PastPolicies(cfg.past_policies, env, slots, dev, cfg.seed + start_iter)
+    gail = None
+    if cfg.gail:
+        from taverngym.rl.gail import Gail
+
+        if not cfg.gail_human:
+            raise ValueError("--gail needs the human turns: --gail-human")
+        gail = Gail.load(cfg.gail_human, seed=cfg.seed)
+        if resume and ckpt.get("gail"):
+            gail.restore(ckpt["gail"])
     collector = RolloutCollector(env, model, cfg.gamma, cfg.lam, dev, cfg.step_penalty,
                                  cfg.move_penalty, past, cfg.growth_reward,
                                  cfg.growth_from, cfg.shaping, cfg.shaping_weights,
-                                 cfg.gold_penalty)
+                                 cfg.gold_penalty, gail, cfg.gail)
     with open(run / "log.jsonl", "a") as logf:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
@@ -348,6 +364,9 @@ def train(cfg: PPOConfig):
                    "rollout_s": round(t_roll, 2),
                    "update_s": round(t_upd, 2), "elapsed_s": round(time.time() - t0, 1),
                    "lr": lr_at(it), "critic_only": warm, **stats.summary(), **acts.summary(), **upd}
+            if gail is not None:
+                rec.update(gail.update(collector.turns))
+                collector.turns.clear()
             if cfg.practice_share:
                 rec.update({f"practice_{k}": v for k, v in practice.summary().items()})
             if schedule is not None:

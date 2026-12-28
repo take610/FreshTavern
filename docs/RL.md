@@ -216,6 +216,7 @@ of replays to them.
 | [evaluate.py](../python/taverngym/rl/evaluate.py) | Mean placement, top-4 and first-place rates for a checkpoint, the bot or a random policy. |
 | [opponents.py](../python/taverngym/rl/opponents.py) | Human games and past checkpoints as opponents, and the schedule of their share. |
 | [shaping.py](../python/taverngym/rl/shaping.py) | The potential of `--shaping`, the human stats per turn it compares with, and the price of Gold left over. |
+| [gail.py](../python/taverngym/rl/gail.py) | `Gail`: the discriminator of `--gail`, which tells the policy's turns from a human's, and the summaries of turns it sees. |
 | [growth.py](../python/taverngym/rl/growth.py) | Stats added in one turn from human positions, by the human and by a policy. |
 | [actions.py](../python/taverngym/rl/actions.py) | Action kinds, the training limits on moves and Freeze (`training_rules`), the step penalty's actions, and `ActionStats`, the counts of each kind per turn. |
 | [opening.py](../python/taverngym/rl/opening.py) | Upgrades, buys and Tier in the first turns, for human replays, a checkpoint or the bot. |
@@ -251,6 +252,21 @@ taken back at the end of the game, so it speeds up learning without changing whi
 
 Give `--critic-warmup` when starting from a policy, as the values to learn shift by phi. The targets
 come from `python -m taverngym.rl targets replays.npz`.
+
+### Playing like the human
+
+`--gail C --gail-human human-turns.npz` pays for turns that look like the recorded human's
+([gail.py](../python/taverngym/rl/gail.py)). A small network trained along with the policy tells
+the two apart from a summary of each turn: the Tier, the warband's Tiers, tribe and Golden
+minions, the Gold spent, earned and left, and the counts of refreshes, upgrades, buys, sells and
+plays. The total stats are not in it. A turn is paid C x its log odds, less the policy's own mean on
+turns of that number, spread over its decisions as the turn builds up.
+
+```sh
+python -m taverngym.rl turns replays.npz --out human-turns.npz   # from a taverngym.replay extraction
+```
+
+The log carries `gail_acc` (the share of turns told right; 0.5 is no better than chance).
 
 ## Wasted actions: moves and Freeze
 
