@@ -198,3 +198,14 @@ def test_tokens_start_from_a_pretrained_encoder():
     assert torch.allclose(model._cards(idx), enc(idx), atol=1e-5)
     with pytest.raises(ValueError):
         model.load_card_encoder(CardEncoder(table, dim=16, hidden=16))
+
+
+def test_masked_pretraining_lowers_the_loss(table):
+    from taverngym.pick.masked import pretrain_masked, warbands
+
+    d = synthetic(table)
+    boards, lobby = warbands(d, table, opponents=False)
+    assert len(boards) > 0 and ((boards > 0).sum(1) >= 3).all()
+    enc = CardEncoder(table, 8, 16)
+    losses = pretrain_masked(enc, table, boards, lobby, steps=150, batch=64, k=8)
+    assert np.isfinite(losses).all() and np.mean(losses[-20:]) < np.mean(losses[:20])

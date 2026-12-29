@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets,turns} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets,turns,buys} ..."""
 
 import argparse
 import dataclasses
@@ -135,6 +135,12 @@ def main(argv=None):
     tu = sub.add_parser("turns", help="summaries of a human's turns, for --gail-human")
     tu.add_argument("data", help="the .npz of taverngym.replay extract")
     tu.add_argument("--out", required=True)
+    bu = sub.add_parser("buys", help="how purchases follow the warband on held-out replays")
+    bu.add_argument("checkpoint")
+    bu.add_argument("--data", required=True)
+    bu.add_argument("--seed", type=int, default=0)
+    bu.add_argument("--val-frac", type=float, default=0.2)
+    bu.add_argument("--first-turn", type=int, default=7)
     op = sub.add_parser("opening", help="upgrades, buys and Tier in the first turns, for human "
                         "replays or a policy")
     op.add_argument("source", help="replay directory, checkpoint path or 'bot'")
@@ -168,6 +174,11 @@ def main(argv=None):
                       device=a.device)
         print(json.dumps(rows, indent=2) if a.json else table(rows))
         return 0
+    if a.cmd == "buys":
+        from taverngym.rl.buy_eval import evaluate
+
+        print(json.dumps(evaluate(a.checkpoint, a.data, a.seed, a.val_frac, a.first_turn)))
+        return
     if a.cmd == "opening":
         from taverngym.rl.opening import opening, table
 

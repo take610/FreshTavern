@@ -12,7 +12,9 @@ the top four. The checkpoint is a normal `ActorCritic` one: evaluate it against 
 start PPO from it (`ppo --init`).
 
 `--card-pretrain STEPS` (`--arch tokens`) starts the card embeddings from metric learning on the
-training games (`taverngym.pick`: cards on the same warband close together); `--card-relations`
+training games (`taverngym.pick`: cards on the same warband close together; with
+`--card-pretrain-task masked`, a hidden card of a warband found again from the rest, opponents'
+warbands included); `--card-relations`
 adds to the card attributes the types and mechanics a card's text rewards.
 
 `--fit W` adds W x the loss of a second task, buying back a minion taken off a human's warband
@@ -57,6 +59,8 @@ class ReplayBCConfig:
     init: str | None = None
     card_pretrain: int = 0
     card_pretrain_negatives: str = "in_batch"
+    card_pretrain_task: str = "pairs"
+    card_pretrain_opponents: bool = True
     card_relations: bool = False
     arch: str = "mlp"
     hidden: int = 0
@@ -105,15 +109,26 @@ def pretrain_cards(model, d, train_rows, cfg):
     if cfg.init or model.dims.get("arch") != "tokens":
         raise ValueError("--card-pretrain needs a new --arch tokens network")
     table = CardTable(relations=cfg.card_relations)
-    buys = PD.extract_buys(d, table)
     games = np.unique(d["game"][train_rows])
-    pairs = PD.positive_pairs(d, table, buys, ("board", "buy_context"), games=games)
     width = model.own.embedding_dim
     enc = CardEncoder(table, dim=width, hidden=width)
     t0 = time.time()
-    losses = pretrain(enc, table, pairs, cfg.card_pretrain_negatives, steps=cfg.card_pretrain,
-                      seed=cfg.seed)
-    print(f"card pretraining: {len(pairs[0])} pairs from {len(games)} games, loss "
+    if cfg.card_pretrain_task == "masked":
+        from taverngym.pick.masked import pretrain_masked, warbands
+
+        boards, lobby = warbands(d, table, games, opponents=cfg.card_pretrain_opponents)
+        what = f"{len(boards)} warbands"
+        losses = pretrain_masked(enc, table, boards, lobby, cfg.card_pretrain_negatives,
+                                 steps=cfg.card_pretrain, seed=cfg.seed)
+    elif cfg.card_pretrain_task == "pairs":
+        buys = PD.extract_buys(d, table)
+        pairs = PD.positive_pairs(d, table, buys, ("board", "buy_context"), games=games)
+        what = f"{len(pairs[0])} pairs"
+        losses = pretrain(enc, table, pairs, cfg.card_pretrain_negatives,
+                          steps=cfg.card_pretrain, seed=cfg.seed)
+    else:
+        raise ValueError(f"--card-pretrain-task {cfg.card_pretrain_task}: pairs or masked")
+    print(f"card pretraining ({cfg.card_pretrain_task}): {what} from {len(games)} games, loss "
           f"{np.mean(losses[:50]):.3f} -> {np.mean(losses[-50:]):.3f} "
           f"({time.time() - t0:.0f}s)", flush=True)
     model.load_card_encoder(enc)
