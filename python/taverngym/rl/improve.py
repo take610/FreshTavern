@@ -10,7 +10,9 @@ of an action is what the warband came to at the end of the turn:
 
     log(total stats + 20) / stats_scale + the critic's value / value_scale
 
-averaged over the rollouts. All candidates meet the same luck in rollout `r` and another luck in
+averaged over the rollouts. The critic is the network the run began from and never changes, and it
+sees the position without its unspent Gold (`turn_end_value`). With the critic of the network in
+training and the Gold left in, the policy learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and another luck in
 the next one, so an action does not look good because of a Tavern that only this position had.
 
 A round collects `labels` such decisions, half of the games beginning from human positions
@@ -47,6 +49,7 @@ from taverngym.rl.model import (
 )
 
 A_END = 0
+F_GOLD = 7  # the player's Gold among the observation's global features (`obs.rs`)
 
 
 @dataclass
@@ -102,43 +105,55 @@ def _forward(model, f, c, m):
                      torch.tensor(m, device=dev))
 
 
-def play_out(model, pool, temperature, max_actions=100):
-    """Play every game of a `Pool` to the end of its turn: (total stats, value) of the position
-    before End Turn, NaN where the first action already ended the game."""
+def turn_end_value(critic, f, c, m):
+    """What `critic` thinks of ending the turn in these positions. It learned what a position in the
+    middle of a turn is worth, where Gold is still to be spent; at End Turn it is lost."""
+    f = f.copy()
+    f[:, F_GOLD] = 0.0
+    return _forward(critic, f, c, m)[1].float().cpu().numpy()
+
+
+def play_out(model, critic, pool, temperature, max_actions=100):
+    """Play every game of a `Pool` to the end of its turn: (total stats, `turn_end_value`) of the
+    position before End Turn, NaN where the first action already ended the game."""
     n = len(pool)
     stats, values = np.full(n, np.nan), np.full(n, np.nan)
-    last_f = last_c = None
+    seen = np.zeros(n, bool)
+    last_f = last_c = last_m = None
     live = np.arange(n)
     for _ in range(max_actions):
         if not len(live):
             break
         f, c, m = _obs(pool.observe(live.tolist()))
         if last_f is None:
-            last_f, last_c = f.copy(), c.copy()
+            last_f, last_c, last_m = f.copy(), c.copy(), m.copy()
         ok = m.any(1)
         live, f, c, m = live[ok], f[ok], c[ok], m[ok]
         if not len(live):
             break
-        logits, v = _forward(model, f, c, m)
+        logits, _ = _forward(model, f, c, m)
         a = torch.distributions.Categorical(logits=logits / temperature).sample().cpu().numpy()
-        last_f[live], last_c[live], values[live] = f, c, v.float().cpu().numpy()
+        last_f[live], last_c[live], last_m[live], seen[live] = f, c, m, True
         on = a != A_END
         live = live[on]
         pool.step(live.tolist(), a[on].tolist())
-    for i in np.flatnonzero(~np.isnan(values)):
+    end = np.flatnonzero(seen)
+    if len(end):
+        values[end] = turn_end_value(critic, last_f[end], last_c[end], last_m[end])
+    for i in end:
         stats[i] = warband_stats(last_f[i], last_c[i])
     return stats, values
 
 
-def compare(model, games, obs, cfg, rng):
+def compare(model, critic, games, obs, cfg, rng):
     """The scores of the candidate actions of each position in `games` (seat 0 to act), whose
     observations are `obs`: a list of (actions, scores [actions, rollouts], probabilities), None
     where the policy sees fewer than two candidates."""
     from taverngym._core import Pool
 
     f, c, m = obs
-    logits, value = _forward(model, f, c, m)
-    probs, value = torch.softmax(logits, -1).float().cpu().numpy(), value.float().cpu().numpy()
+    logits, _ = _forward(model, f, c, m)
+    probs, value = torch.softmax(logits, -1).float().cpu().numpy(), turn_end_value(critic, f, c, m)
     cands = []
     for p in probs:
         top = np.argsort(-p)[:cfg.candidates]
@@ -150,7 +165,7 @@ def compare(model, games, obs, cfg, rng):
         return [None] * len(games)
     pool = Pool(games, [i for i, _, _ in jobs], [int(seeds[i, r]) for i, _, r in jobs],
                 [int(cands[i][k]) for i, k, _ in jobs], 0, cfg.env_threads)
-    stats, values = play_out(model, pool, cfg.temperature)
+    stats, values = play_out(model, critic, pool, cfg.temperature)
 
     def score(s, v):
         return np.log(s + 20) / cfg.stats_scale + v / cfg.value_scale
@@ -204,7 +219,7 @@ class Collector:
             self.env.set_practice(cfg.practice_share, *cfg.practice_turns)
             self.env.restart()
 
-    def collect(self, model, n, alive=lambda: None):
+    def collect(self, model, critic, n, alive=lambda: None):
         """`n` labelled decisions (features, cards, mask, advantages) and up to half as many
         unlabelled early ones; the mean headroom. `alive` is called after every batch of labels."""
         from taverngym import N_ACTIONS
@@ -233,7 +248,7 @@ class Collector:
                     early.append(keep(f[j], c[j], m[j], None))
             if len(games) >= cfg.label_batch:
                 obs = tuple(np.stack(x) for x in zip(*wait))
-                for w, got in zip(wait, compare(model, games, obs, cfg, rng)):
+                for w, got in zip(wait, compare(model, critic, games, obs, cfg, rng)):
                     if got is not None:
                         rows.append(keep(*w, advantages(*got, N_ACTIONS)))
                         if cfg.rollouts > 1:
@@ -339,6 +354,8 @@ def train(cfg: ImproveConfig):
     exam = load_boards(cfg.boards, "eval") if cfg.boards else None
     ref, _ = load_checkpoint(path)
     ref.to(dev).eval()
+    critic, _ = load_checkpoint(cfg.init or path)
+    critic.to(dev).eval()
     col = Collector(cfg, rules, train_boards, cfg.seed + 7919 * start)
     kept, t0 = [], time.time()
 
@@ -352,7 +369,7 @@ def train(cfg: ImproveConfig):
                 break
             alive()
             t = time.time()
-            rows, room = col.collect(model, cfg.labels, alive)
+            rows, room = col.collect(model, critic, cfg.labels, alive)
             kept = [*kept, rows][-cfg.keep_rounds:]
             rec = {"round": r + 1, "labels": sum(x[3] is not None for x in rows),
                    "headroom": room, "collect_s": round(time.time() - t, 1)}

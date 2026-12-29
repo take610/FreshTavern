@@ -142,8 +142,9 @@ hours covering it; a stop costs at most `--save-every` iterations.
 `improve` starts from a trained checkpoint and judges late decisions on the spot instead of by the
 end of the game: each of the likeliest actions is tried, the policy plays the turn out a few times
 from there, and the network moves towards the actions that left the better warband (total stats
-and the critic's value; `python/taverngym/rl/improve.py` has the details, FINDINGS F25 the first
-results).
+and the critic's value; `python/taverngym/rl/improve.py` has the details, FINDINGS F25 and
+F27 the results). The critic is the one of the starting checkpoint and does not count unspent Gold.
+Watch the placements, not `gain`: a flaw in the score shows as a rising gain with falling places.
 
 ```bash
 python -m taverngym.rl improve --run runs/cmp --init runs/ppo/final.pt --boards boards.json --hours 3

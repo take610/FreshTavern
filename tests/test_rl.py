@@ -1030,6 +1030,24 @@ def test_improve_compares_actions_and_learns_from_them(tmp_path):
     assert np.allclose(row[[5, 9, 0]], [-0.6, 2.4, -0.6]) and row[[1, 2, 3]].sum() == 0
     assert improve.headroom(scores, probs) == pytest.approx(3.0)
 
+    # Gold that is left at the end of the turn counts for nothing.
+    class Rich(torch.nn.Module):  # a critic that likes Gold
+        def __init__(self):
+            super().__init__()
+            self.w = torch.nn.Parameter(torch.ones(1))
+
+        def forward(self, f, c, m):
+            return m.float(), f[:, improve.F_GOLD] * self.w + f[:, 0]
+
+    env = BatchEnv(4, seed=0)
+    env.step(env.observe()["action_mask"].argmax(1))  # choose a hero
+    o = env.observe()
+    f, c, m = o["features"], o["cards"], o["action_mask"]
+    gold = f[:, improve.F_GOLD].copy()
+    assert gold.max() == pytest.approx(0.3)  # 3 Gold on turn 1
+    assert improve.turn_end_value(Rich(), f, c, m) == pytest.approx(f[:, 0])
+    assert np.array_equal(f[:, improve.F_GOLD], gold)
+
     init = tmp_path / "init.pt"
     save_checkpoint(init, ActorCritic.for_env(**SMALL), rules={"timewarp_enabled": True})
     cfg = improve.ImproveConfig(
