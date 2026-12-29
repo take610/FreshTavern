@@ -21,6 +21,41 @@ _STOP = {"a", "an", "the", "and", "or", "of", "to", "your", "you", "it", "its", 
          "when", "after", "get", "gets", "gain", "gains", "give", "gives", "have", "has"}
 
 
+# Type names as card texts write them (singular, plural and short forms).
+_RACE_WORDS = {
+    "BEAST": ("beast", "beasts"), "DEMON": ("demon", "demons"), "DRAGON": ("dragon", "dragons"),
+    "ELEMENTAL": ("elemental", "elementals"), "MECHANICAL": ("mech", "mechs", "mechanical"),
+    "MURLOC": ("murloc", "murlocs"), "PIRATE": ("pirate", "pirates"),
+    "QUILBOAR": ("quilboar",), "UNDEAD": ("undead",), "ABERRATION": ("aberration", "aberrations"),
+    "NAGA": ("naga", "nagas"),
+}
+# What a card rewards, read from its text (a card that only has the keyword itself does not match).
+PAYOFFS = {
+    "battlecry": r"battlecr(y|ies) trigger|a battlecry|your battlecr|with battlecry",
+    "deathrattle": r"deathrattles? trigger|a deathrattle|your deathrattle|with deathrattle",
+    "spell": r"cast a |after you cast|you cast|spells? (cost|ha(s|ve)|give)|tavern spells?",
+    "divine_shield": r"lose(s)? (a |their )?divine shield|divine shield is (lost|broken)",
+    "gold": r"gain \d+ gold|extra gold|gold next turn|spend \d+ gold|spend gold",
+    "blood_gem": r"blood gems?",
+    "hand": r"in your hand|from your hand|cards? in hand",
+    "sell": r"\bsell\b|\bsold\b",
+    "refresh": r"\brefresh",
+    "summon": r"(after|whenever) you summon|summoned",
+    "golden": r"golden",
+    "tavern": r"in the tavern|tavern minions?|refreshes? the tavern",
+}
+
+
+def text_relations(text, own_races):
+    """[11 mentioned types, 11 mentioned types the card does not have, len(PAYOFFS) payoffs]."""
+    t = re.sub(r"<[^>]+>", " ", text or "").lower()
+    words = set(re.findall(r"[a-z]+", t))
+    mention = np.array([any(w in words for w in _RACE_WORDS[r]) for r in RACE_NAMES], np.float32)
+    own = np.array([own_races >> k & 1 for k in range(len(RACE_NAMES))], np.float32)
+    payoff = np.array([bool(re.search(rx, t)) for rx in PAYOFFS.values()], np.float32)
+    return np.concatenate([mention, mention * (1 - own), payoff])
+
+
 def text_tokens(text):
     """Lower-case words of a card text, markup and numbers removed."""
     text = re.sub(r"<[^>]+>|\[x\]|\$|#|\{\d\}", " ", text or "")
@@ -33,11 +68,14 @@ class CardTable:
     `attrs` [n, A] float32: the engine's static features (`card_static`, stats symlogged,
     Tier one-hot) and a bag of text tokens shared by at least `min_token_cards` pool cards.
     `normal` [n]: the index of a card's normal form (a Golden card maps to its normal card).
+    With `relations`, the attributes also say which types a card's text names (all of them, and
+    those it does not have itself) and which mechanics it rewards (`PAYOFFS`).
     `pool` [n] bool: normal minions and Tavern spells that can be offered in a Tavern.
     `tier` [n], `races` [n]: Tavern Tier and type bits (ALL_RACES for All-type minions).
     """
 
-    def __init__(self, static=None, catalog=None, min_token_cards=4, max_tokens=300):
+    def __init__(self, static=None, catalog=None, min_token_cards=4, max_tokens=300,
+                 relations=False):
         if static is None or catalog is None:
             import taverngym
 
@@ -75,7 +113,13 @@ class CardTable:
         stats = np.sign(static[:, _C_ATK:_C_ARMOR + 1]) * np.log1p(
             np.abs(static[:, _C_ATK:_C_ARMOR + 1]))
         rest = np.delete(static, range(_C_TIER, _C_ARMOR + 1), axis=1)
-        self.attrs = np.concatenate([rest, tier_oh, stats, bag], axis=1).astype(np.float32)
+        parts = [rest, tier_oh, stats, bag]
+        if relations:
+            # Which types and mechanics a card's text rewards (`text_relations`).
+            parts.append(np.stack([np.zeros(22 + len(PAYOFFS), np.float32)] + [
+                text_relations(c.get("text"), self.races[i + 1])
+                for i, c in enumerate(catalog)]))
+        self.attrs = np.concatenate(parts, axis=1).astype(np.float32)
         self.attrs[0] = 0.0
 
     def race_ok(self, idx, lobby):

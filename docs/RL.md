@@ -163,6 +163,11 @@ python -m taverngym.rl ppo --run runs/ppo-r --init runs/bcr/best.pt --critic-war
 the checkpoint. It matches the human's purchases far more often, though not yet by how they fit the warband
 ([FINDINGS.md](FINDINGS.md), F13),
 and costs 15 to 20 times as much on a CPU: time it with `bench --arch tokens` before a long run.
+`--card-pretrain 2000` (`tokens`) starts the card embeddings from metric learning on the training
+games (`--card-pretrain-task pairs` or `masked`); `--card-relations` adds the types and mechanics a
+card's text rewards to its attributes. `python -m taverngym.rl buys CHECKPOINT --data X.npz` measures
+late-game purchases on the held-out games, with the warband swapped and by tribe (F23).
+
 `--fit 0.5` adds a second task to its imitation ([fit.py](../python/taverngym/rl/fit.py)): buying
 back a minion taken off a human's warband, among six, which makes its purchases follow the warband
 (F15). `--fit-same-tribe` (0.7) is the share of the questions where all six are of one tribe; the
