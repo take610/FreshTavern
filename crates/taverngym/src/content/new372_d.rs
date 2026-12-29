@@ -533,7 +533,8 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             },
         ),
         // Timewarped Reflector: after you cast a Tavern spell on a friendly minion, this casts
-        // it on the minion to the left of it (Golden: twice).
+        // it on the minion to the left of that one (Golden: twice). Not your cast ("this
+        // casts"): Reflectors don't answer each other.
         (
             "DBF_135970",
             Script {
@@ -549,21 +550,20 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     else {
                         return;
                     };
-                    if *side != me.side || *target == 0 || !c.on_board(*target) {
+                    if *side != me.side {
                         return;
                     }
-                    let Some((s, i)) = c.locate(me.eid) else {
+                    let Some((s, i)) = c.locate(*target).filter(|x| x.0 == me.side && x.1 > 0)
+                    else {
                         return;
                     };
-                    if i == 0 || c.locate(*target).is_none_or(|x| x.0 != me.side) {
-                        return;
-                    }
                     let left = c.boards[s][i - 1].eid;
-                    if left == *target {
-                        return;
-                    }
+                    let spec = effect_target_spec(*card).unwrap_or(TargetSpec::Friendly);
                     for _ in 0..me.g() {
-                        c.you_cast(me.side, *card, *data, left, *opt);
+                        if !c.legal_targets(me.side, spec, 0).contains(&left) {
+                            return;
+                        }
+                        c.cast_spell(me.side, *card, *data, left, *opt);
                     }
                 }),
                 listens: ev::SPELL_CAST,

@@ -971,3 +971,22 @@ def test_ppo_with_gail(tmp_path):
     assert [r["iter"] for r in log] == [1, 2, 3, 4] and "gail_acc" in log[2]
     with pytest.raises(ValueError, match="gail-human"):
         ppo.train(ppo.PPOConfig(run=str(tmp_path / "h"), iters=1, **{**small, "gail_human": None}))
+
+
+def test_turn_tracker_counts_buys_of_the_warbands_type():
+    from taverngym.rl.gail import TURN_FEATURES, TurnTracker
+
+    lay = dict(taverngym.layout())
+    # Two Demons and an all-type minion; on offer: a Demon, an Undead, an all-type minion.
+    snap = {"turn": 8, "health": 30, "tier": 4, "gold": 9,
+            "board": [{"id": "BGS_004"}, {"id": "BGS_004"}, {"id": "BG36_640"}],
+            "shop": [{"id": "BGS_004"}, {"id": "BG_ICC_026t"}, {"id": "BG36_640"}]}
+    g = taverngym.Game.from_snapshot(json.dumps(snap), 1)
+    f = np.frombuffer(g.observe(0)[0], "<f4")[None]
+    tracker, slot = TurnTracker(1), np.array([0])
+    for action in (lay["A_BUY"], lay["A_BUY"] + 1, lay["A_BUY"] + 2, lay["A_ACTIVATE"], 0):
+        x = tracker.see(slot, f)[0][0]
+        tracker.act(slot, np.array([action]))
+    got = dict(zip(TURN_FEATURES, x.round(3).tolist()))
+    assert got["tribe_buys"] == pytest.approx(0.4) and got["activates"] == pytest.approx(0.2)
+    assert got["buys"] == pytest.approx(0.3)
