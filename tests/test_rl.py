@@ -139,6 +139,34 @@ def test_ppo_evaluates_keeps_best_and_resumes(tmp_path):
     assert ckpt["iter"] == 4 and ckpt["optimizer"] is not None
 
 
+def test_a_stalled_run_ends_with_its_stacks_on_file(tmp_path):
+    import subprocess
+    import sys
+
+    code = """
+import sys, time
+from taverngym.rl.ppo import stall_exit
+with stall_exit(sys.argv[1], 1.0) as alive:
+    for _ in range(4):
+        time.sleep(0.5)
+        alive()
+    print("alive", flush=True)
+    if sys.argv[2] == "hang":
+        time.sleep(60)
+time.sleep(1.5)  # no timer is left after the block
+"""
+    def run(what):
+        return subprocess.run([sys.executable, "-c", code, str(tmp_path), what],
+                              capture_output=True, text=True, timeout=50)
+
+    out = run("end")
+    assert (out.returncode, out.stdout) == (0, "alive\n"), out.stderr
+    assert (tmp_path / "stall.txt").read_text() == ""
+    out = run("hang")
+    assert (out.returncode, out.stdout) == (1, "alive\n"), out.stderr
+    assert "Timeout" in (tmp_path / "stall.txt").read_text()
+
+
 def test_evaluate_keeps_the_training_mode():
     model = ActorCritic.for_env(**SMALL)
     model.train()

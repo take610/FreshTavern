@@ -12794,6 +12794,29 @@ fn a_runaway_recursion_panics_with_its_trail_instead_of_overflowing_the_stack() 
 }
 
 #[test]
+fn a_loop_that_stays_shallow_is_cut_off_by_its_number_of_entries() {
+    // An effect that branches at every level never gets deep, but does not end either.
+    let mut g = game(9004);
+    let mut run = |n: u32| {
+        g.with_recruit(0, |ctx| {
+            for _ in 0..n {
+                ctx.guard(taverngym::guard::Site::Cast, cid("BG25_001").0);
+            }
+        })
+    };
+    run(taverngym::guard::ENTRIES);
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        run(taverngym::guard::ENTRIES + 1)
+    }));
+    let msg = *out
+        .expect_err("the guard panics")
+        .downcast::<String>()
+        .unwrap();
+    assert!(msg.contains("(limit 262144)"), "{msg}");
+    std::fs::remove_file(msg.rsplit("game written to ").next().unwrap()).unwrap();
+}
+
+#[test]
 fn new_recruit_offers_its_extra_minion_at_once_and_with_every_refresh() {
     // Right after the cast a sixth Tavern minion (+2/+2) stands beside the five already there.
     let mut g = game(9101);

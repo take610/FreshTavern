@@ -1,4 +1,4 @@
-//! Stack guard for the engine's re-entrant paths.
+//! Stack and work guard for the engine's re-entrant paths.
 //!
 //! A game worker that runs out of stack dies of a bare SIGSEGV inside the Python extension: a
 //! cdylib installs no overflow handler, so not even Rust's "has overflowed its stack" appears.
@@ -8,13 +8,27 @@
 //! the entry point in the context's trail and checks the stack against a floor. Below the floor it
 //! panics with the trail - in a runaway recursion, the cycle - and writes the game to a JSON file
 //! (directory `TAVERNGYM_GUARD_DIR`, else the current one).
+//!
+//! A loop can also run away without getting deep: a cycle that branches at every level stays within
+//! the effect depth and yet never ends in practice. So a context may enter at most [`ENTRIES`]
+//! guarded entry points; past that it panics the same way. `BatchEnv` catches these panics
+//! ([`catch`]) and stops only the game concerned (`StoppedReason::Runaway`).
 
 use crate::cards::{CardId, db};
 use crate::engine::Ctx;
 use std::cell::Cell;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Entry points a context remembers (the last ones entered).
 pub const TRAIL: usize = 64;
+/// Entry points one context (one action, or one combat) may enter. Self-play of a trained policy,
+/// bot games and random games all stayed under 4,096.
+pub const ENTRIES: u32 = 1 << 18;
+/// Games a process writes to files at most, so that a bug met often does not fill the disk.
+const DUMPS: u32 = 20;
+/// What every panic of the guard starts with.
+const TRIPPED: &str = "engine recursion guard: ";
 /// Stack kept free under the floor on a thread of known size (`workers::spawn`).
 const MARGIN: usize = 8 << 20;
 /// Budget of a thread of unknown size, from its shallowest engine context (the main and
@@ -24,6 +38,30 @@ const UNKNOWN: usize = 6 << 20;
 thread_local! {
     /// (top of this thread's stack as far as known, budget below it); top 0 = not known.
     static STACK: Cell<(usize, usize)> = const { Cell::new((0, UNKNOWN)) };
+    /// This thread's limit in place of `ENTRIES`, for tests.
+    #[cfg(test)]
+    pub(crate) static TEST_ENTRIES: Cell<u32> = const { Cell::new(ENTRIES) };
+}
+
+/// The entry points a new context may enter (read by `Ctx::new`).
+#[inline(always)]
+pub(crate) fn entries() -> u32 {
+    #[cfg(test)]
+    return TEST_ENTRIES.with(Cell::get);
+    #[cfg(not(test))]
+    ENTRIES
+}
+
+/// Run `f`; `None` when the guard tripped in it. Any other panic goes on. What `f` was changing is
+/// then in an unknown state and must be thrown away.
+pub fn catch<T>(f: impl FnOnce() -> T) -> Option<T> {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(x) => Some(x),
+        Err(e) => match e.downcast_ref::<String>() {
+            Some(s) if s.starts_with(TRIPPED) => None,
+            _ => resume_unwind(e),
+        },
+    }
 }
 
 /// The current stack address (the stack grows down on every target we build for).
@@ -140,13 +178,13 @@ fn describe((site, arg): (u8, u32)) -> String {
 }
 
 impl Ctx<'_> {
-    /// Note an engine entry point; below the stack floor, panic with the trail (module
-    /// docs).
+    /// Note an engine entry point; below the stack floor or past the limit of entries, panic
+    /// with the trail (module docs).
     #[inline(always)]
     pub fn guard(&mut self, site: Site, arg: u32) {
         self.trail[self.trail_n as usize % TRAIL] = (site as u8, arg);
         self.trail_n = self.trail_n.wrapping_add(1);
-        if here() < self.stack_floor {
+        if here() < self.stack_floor || self.trail_n > self.trail_max {
             self.guard_tripped();
         }
     }
@@ -187,10 +225,11 @@ impl Ctx<'_> {
         let phase = if self.combat { "combat" } else { "recruit" };
         let file = self.guard_dump(&steps);
         panic!(
-            "engine recursion guard: {used:.1} MiB of stack in use (budget {} MiB), {n} \
-             entries in this context, turn {} {phase}, sides {}; most frequent of the last {}: \
+            "{TRIPPED}{used:.1} MiB of stack in use (budget {} MiB), {n} \
+             entries in this context (limit {}), turn {} {phase}, sides {}; most frequent of the last {}: \
              {}; oldest first: {}; game written to {file}",
             budget >> 20,
+            self.trail_max,
             self.g.turn,
             sides.join(" / "),
             steps.len(),
@@ -204,7 +243,17 @@ impl Ctx<'_> {
         fn json<T: serde::Serialize + ?Sized>(x: &T) -> String {
             serde_json::to_string(x).unwrap_or_else(|e| format!("{:?}", e.to_string()))
         }
-        let dir = std::env::var_os("TAVERNGYM_GUARD_DIR").unwrap_or_else(|| ".".into());
+        static WRITTEN: AtomicU32 = AtomicU32::new(0);
+        if WRITTEN.fetch_add(1, Ordering::Relaxed) >= DUMPS {
+            return format!("nothing (this process wrote {DUMPS} already)");
+        }
+        let dir = std::env::var_os("TAVERNGYM_GUARD_DIR").unwrap_or_else(|| {
+            if cfg!(test) {
+                std::env::temp_dir().into()
+            } else {
+                ".".into()
+            }
+        });
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());

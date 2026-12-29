@@ -63,8 +63,10 @@ and choices) and `--move-penalty` (charged on top for a warband move). The log c
 (`eval_moves_per_turn`...).
 """
 
+import faulthandler
 import json
 import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -135,6 +137,7 @@ class PPOConfig:
     hidden: int = 0
     card_dim: int = 32
     layers: int = 0
+    stall_exit: float = 1800.0
     save_every: int = 50
     keep_every: int = 500
     anneal_lr: bool = False
@@ -244,6 +247,25 @@ def ppo_update(model, opt, batch, cfg, critic_only=False, ref=None, bc_coef=0.0)
     return out
 
 
+@contextmanager
+def stall_exit(run, seconds):
+    """End the process (exit code 1) when `seconds` pass between two calls of the function this
+    yields. Works while a thread is stuck in the engine: faulthandler's timer is a C thread that
+    does not wait for the interpreter. The Python stacks go to `stall.txt` in the run directory."""
+    if not seconds:
+        yield lambda: None
+        return
+    with open(Path(run) / "stall.txt", "a") as f:
+        def alive():
+            faulthandler.dump_traceback_later(seconds, exit=True, file=f)
+
+        alive()
+        try:
+            yield alive
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+
+
 def _resume_path(cfg, run):
     if cfg.resume != "auto":
         return cfg.resume
@@ -343,9 +365,10 @@ def train(cfg: PPOConfig):
                                  cfg.move_penalty, past, cfg.growth_reward,
                                  cfg.growth_from, cfg.shaping, cfg.shaping_weights,
                                  cfg.gold_penalty, gail, cfg.gail)
-    with open(run / "log.jsonl", "a") as logf:
+    with open(run / "log.jsonl", "a") as logf, stall_exit(run, cfg.stall_exit) as alive:
         t0 = time.time()
         for it in range(start_iter, cfg.iters):
+            alive()
             for g in opt.param_groups:
                 g["lr"] = lr_at(it)
             stats, practice, acts = EpisodeStats(), EpisodeStats(), ActionStats()
