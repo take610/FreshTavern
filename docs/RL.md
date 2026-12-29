@@ -120,6 +120,19 @@ on the same panels for a comparison. Follow a run with
 default) with its optimizer, iteration count and best evaluation; the learning-rate schedule
 follows the iteration count, so give the same `--iters`.
 
+Two guards keep an engine bug from stopping a run. An effect that runs away (more than 262,144
+engine entry points in one action or one combat; ordinary games stay under 4,096) costs only its
+game: the game ends with placement 0, counts under `stopped` in the log, and is written to a
+`taverngym-guard-*.json` file (directory `TAVERNGYM_GUARD_DIR`, at most 20 files per process) so
+that the card can be fixed. If an iteration still takes longer than `--stall-exit` seconds (1,800
+by default, 0 = never), the process writes its stacks to `stall.txt` in the run directory and ends
+with exit code 1. To go on from the last save by itself, start the run in a loop; in PowerShell,
+with `--resume auto` in `$cmd`:
+
+```powershell
+foreach ($try in 1..3) { python @cmd; if ($LASTEXITCODE -eq 0) { break } }
+```
+
 On Windows, keep the PC awake during a long run (Settings > System > Power, or
 `powercfg /change standby-timeout-ac 0` while plugged in) and leave Windows Update's active
 hours covering it; a stop costs at most `--save-every` iterations.

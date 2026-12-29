@@ -391,3 +391,38 @@ fn echoing_roar_and_dragonstorm_keep_the_spell_bonus_of_their_cast() {
         assert_eq!(stats(&g, 0)[0], (a + n + 4, h + n + 1), "{spell}");
     }
 }
+
+#[test]
+fn reflector_casts_the_spell_on_the_minion_left_of_the_target() {
+    // Tavern Dish Banana: +2/+2. As in the replays, wherever the Reflector stands.
+    let mut g = game(43);
+    set_board(&mut g, 0, &[GOLEM, GOLEM, GOLEM, "DBF_135970"]);
+    let before = stats(&g, 0);
+    give(&mut g, 0, "BG28_897");
+    cast_on(&mut g, 0, 2);
+    let got: Vec<i32> = (0..4).map(|i| stats(&g, 0)[i].0 - before[i].0).collect();
+    assert_eq!(got, [0, 2, 2, 0]);
+    // The left-most minion has none on its left.
+    give(&mut g, 0, "BG28_897");
+    cast_on(&mut g, 0, 0);
+    assert_eq!(stats(&g, 0)[0].0 - before[0].0, 2);
+    assert_eq!(stats(&g, 0)[3], before[3]);
+}
+
+#[test]
+fn reflectors_do_not_answer_each_other() {
+    // Two Golden Reflectors and a Golden Balinda (your casts happen three times) once doubled
+    // each other's casts without end.
+    let mut g = game(44);
+    set_board(
+        &mut g,
+        0,
+        &["DBF_135971", "DBF_135971", GOLEM, "BG35_883_G"],
+    );
+    let before = stats(&g, 0);
+    give(&mut g, 0, "BG28_897");
+    cast_on(&mut g, 0, 2);
+    let got: Vec<i32> = (0..4).map(|i| stats(&g, 0)[i].0 - before[i].0).collect();
+    // Each of the three casts is reflected twice by each Reflector.
+    assert_eq!(got, [0, 3 * 2 * 2 * 2, 3 * 2, 0]);
+}

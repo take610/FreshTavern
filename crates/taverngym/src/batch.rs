@@ -42,6 +42,7 @@ use crate::bot;
 use crate::config::RulesConfig;
 use crate::engine::{Game, StoppedReason};
 use crate::env::placement_reward;
+use crate::guard;
 use crate::obs::{OBS_CARDS, OBS_FLOATS, observe};
 use crate::recorded::{self, Recording};
 use crate::replay::Snapshot;
@@ -259,7 +260,14 @@ impl BatchEnv {
         splitmix64(splitmix64(self.seed ^ splitmix64(game as u64)) ^ index)
     }
 
+    /// A new game; one whose first turns run away (`guard`) is passed over for the next.
     fn fresh(&self, game: usize, index: u64) -> Episode {
+        (index..index + 8)
+            .find_map(|i| guard::catch(|| self.start(game, i)))
+            .expect("8 new games in a row ran away")
+    }
+
+    fn start(&self, game: usize, index: u64) -> Episode {
         let seed = self.game_seed(game, index);
         if let Some(e) = self.fresh_practice(seed, index) {
             return e;
@@ -552,11 +560,36 @@ impl BatchEnv {
         let ready: Vec<bool> = (0..self.controlled.len())
             .map(|j| !e.finished[j] && !over(&e.game) && e.game.needs_action(self.controlled[j]))
             .collect();
-        for (j, (a, r)) in slots.iter_mut().enumerate() {
+        for (_, r) in slots.iter_mut() {
             **r = SlotResult {
                 practice: e.practice,
                 ..SlotResult::default()
             };
+        }
+        // An effect that runs away costs this game alone.
+        if guard::catch(|| self.play(e, &ready, slots)).is_none() {
+            e.game.stopped_reason = Some(StoppedReason::Runaway);
+        }
+        for (j, (_, r)) in slots.iter_mut().enumerate() {
+            let p = self.controlled[j];
+            if !e.finished[j] && (over(&e.game) || !e.game.players[p].alive) {
+                e.finished[j] = true;
+                r.done = true;
+                // A stopped game has no placements, also for a seat that died in this very step.
+                if e.game.stopped_reason != Some(StoppedReason::Runaway) {
+                    r.placement = e.game.players[p].placement;
+                }
+                r.reward += placement_reward(r.placement, n);
+            }
+        }
+        if e.finished.iter().zip(&self.learners).all(|(f, l)| *f || !l) {
+            *e = self.fresh(gi, e.index + 1);
+        }
+    }
+
+    /// Apply the slots' actions and let the others act.
+    fn play(&self, e: &mut Episode, ready: &[bool], slots: &mut [(&i64, &mut SlotResult)]) {
+        for (j, (a, r)) in slots.iter_mut().enumerate() {
             let p = self.controlled[j];
             if !ready[j] || over(&e.game) || !e.game.needs_action(p) {
                 continue;
@@ -574,18 +607,6 @@ impl BatchEnv {
             }
         }
         advance(&mut e.game, &self.controlled, &e.recorded, &self.recordings);
-        for (j, (_, r)) in slots.iter_mut().enumerate() {
-            let p = self.controlled[j];
-            if !e.finished[j] && (over(&e.game) || !e.game.players[p].alive) {
-                e.finished[j] = true;
-                r.done = true;
-                r.placement = e.game.players[p].placement;
-                r.reward += placement_reward(r.placement, n);
-            }
-        }
-        if e.finished.iter().zip(&self.learners).all(|(f, l)| *f || !l) {
-            *e = self.fresh(gi, e.index + 1);
-        }
     }
 
     /// Game `i` and its episode state as JSON.
@@ -671,6 +692,32 @@ mod tests {
             all.extend_from_slice(&out);
         }
         all
+    }
+
+    #[test]
+    fn a_runaway_effect_stops_its_game_alone() {
+        // One thread, so the whole batch runs on this one. Its limit is lowered until ordinary
+        // late turns count as runaway effects; early ones do not.
+        guard::TEST_ENTRIES.with(|t| t.set(250));
+        let all = random_run(1, vec![0], 800);
+        guard::TEST_ENTRIES.with(|t| t.set(guard::ENTRIES));
+        let done: Vec<&SlotResult> = all.iter().filter(|r| r.done).collect();
+        let stopped = done.iter().filter(|r| r.placement == 0);
+        assert!(stopped.clone().all(|r| r.reward <= 0.0));
+        let stopped = stopped.count();
+        assert!(
+            stopped > 0 && stopped < done.len(),
+            "{stopped} of {}",
+            done.len()
+        );
+        let normal = random_run(1, vec![0], 800);
+        assert!(normal.iter().all(|r| !r.done || r.placement > 0));
+    }
+
+    #[test]
+    #[should_panic(expected = "something else")]
+    fn other_panics_are_not_swallowed() {
+        guard::catch(|| panic!("something else"));
     }
 
     #[test]

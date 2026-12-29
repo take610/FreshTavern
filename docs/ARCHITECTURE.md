@@ -249,8 +249,10 @@ These limits are not game rules and are reported. A combat that hits `max_combat
 the death-round limit or `max_effect_depth`, or stalls, ends as a truncated tie counted in
 `Game::truncated_combats`. After turn `max_turns` (100; 0 = none) the survivors are ranked by
 Health + Armor (`Game::turn_limit_end`). A driver that finds no seat able to progress sets
-`Game::stopped_reason` instead of inventing placements. Below the stack floor, `Ctx::guard`
-panics with the trail of re-entrant entry points and writes the game to `TAVERNGYM_GUARD_DIR`.
+`Game::stopped_reason` instead of inventing placements. Below the stack floor, or past
+`guard::ENTRIES` entry points in one context, `Ctx::guard` panics with the trail of re-entrant
+entry points and writes the game to `TAVERNGYM_GUARD_DIR`; `BatchEnv` catches that panic, stops
+that game (`StoppedReason::Runaway`) and starts the next one in its place.
 
 With `RulesConfig::record_log`, `Game::log` holds a text event log and each `CombatRecord` in
 `Game::last_combats` carries replay frames. The `debug` module gives a seat's JSON view

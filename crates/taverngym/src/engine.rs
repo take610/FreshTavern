@@ -29,6 +29,8 @@ pub enum Phase {
 pub enum StoppedReason {
     NoProgress,
     DriverGuard,
+    /// `guard` cut off an effect that ran away; the game's state is not to be used.
+    Runaway,
 }
 
 impl StoppedReason {
@@ -36,6 +38,7 @@ impl StoppedReason {
         match self {
             Self::NoProgress => "no_progress",
             Self::DriverGuard => "driver_guard",
+            Self::Runaway => "runaway",
         }
     }
 }
@@ -622,6 +625,7 @@ pub struct Ctx<'g> {
     pub(crate) stack_floor: usize,
     pub(crate) trail: [(u8, u32); crate::guard::TRAIL],
     pub(crate) trail_n: u32,
+    pub(crate) trail_max: u32,
     /// A Tentacle of C'Thun is gaining stats (see `stat_watchers`).
     tentacle_gain: bool,
 }
@@ -687,6 +691,7 @@ impl<'g> Ctx<'g> {
             trail: [(0, 0); crate::guard::TRAIL],
             tentacle_gain: false,
             trail_n: 0,
+            trail_max: crate::guard::entries(),
         };
         if combat {
             // A Mishmash watches its Amalgam from the start of the combat. The one in the
