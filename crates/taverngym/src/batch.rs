@@ -183,7 +183,7 @@ fn advance(
 
 /// Run `f` on consecutive chunks of `items` (and the matching chunks of `outs`, `per`
 /// entries per item) on up to `threads` worker threads.
-fn par_chunks<T: Send, O: Send>(
+pub(crate) fn par_chunks<T: Send, O: Send>(
     threads: usize,
     items: &mut [T],
     outs: &mut [O],

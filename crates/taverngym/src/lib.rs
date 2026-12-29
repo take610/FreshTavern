@@ -12,6 +12,7 @@
 //! - `actions` flat action space and legality masks; `obs` observation encoding
 //! - `env`     single-agent environment (one seat against scripted bots, `bot`)
 //! - `batch`   batched environment: many games, any set of controlled seats
+//! - `pool`    many copies of positions played on in parallel (rollouts of candidate actions)
 //! - `debug`   JSON views of a game, the card catalog and debug commands
 //! - `invariants` state checks for fuzzing (`examples/fuzz.rs`)
 
@@ -31,6 +32,7 @@ pub mod flow;
 pub mod guard;
 pub mod invariants;
 pub mod obs;
+pub mod pool;
 pub mod recorded;
 pub mod recruit;
 pub mod replay;

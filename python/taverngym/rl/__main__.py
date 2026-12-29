@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,eval,trace,bench,device,plot,actions,opening,growth,targets,turns,buys} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,improve,eval,trace,bench,device,plot,actions,opening,growth,targets,turns,buys} ..."""
 
 import argparse
 import dataclasses
@@ -69,6 +69,7 @@ def _device_report():
 def main(argv=None):
     from taverngym.rl.bc import BCConfig
     from taverngym.rl.bc_replay import ReplayBCConfig
+    from taverngym.rl.improve import ImproveConfig
     from taverngym.rl.ppo import PPOConfig
 
     ap = argparse.ArgumentParser(prog="python -m taverngym.rl")
@@ -78,12 +79,16 @@ def main(argv=None):
     _add_config_args(sub.add_parser("bc-replay", help="behaviour cloning from replay decisions"
                                     " (taverngym.replay extract)"), ReplayBCConfig)
     _add_config_args(sub.add_parser("ppo", help="PPO training"), PPOConfig)
+    _add_config_args(sub.add_parser("improve", help="learn from comparing the candidate actions of "
+                                    "late decisions"), ImproveConfig)
     ev = sub.add_parser("eval", help="mean placement against the scripted bots")
     ev.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
     ev.add_argument("--episodes", type=int, default=500)
     ev.add_argument("--games", type=int, default=64)
     ev.add_argument("--seed", type=int, default=12345)
     ev.add_argument("--greedy", action="store_true", help="argmax instead of sampling")
+    ev.add_argument("--temperature", type=float, default=1.0,
+                    help="below 1: favour the likelier actions (0.25 plays near its best)")
     ev.add_argument("--rules", type=json.loads, default=None, help=RULES_HELP)
     ev.add_argument("--boards", default=None, help="human games as opponents: the .json of "
                     "taverngym.replay boards")
@@ -215,7 +220,7 @@ def main(argv=None):
         res = evaluate(a.policy, a.episodes, a.games, a.seed, a.rules, a.greedy,
                        a.env_threads, a.torch_threads, a.device,
                        load_boards(a.boards, a.boards_split) if a.boards else None,
-                       a.boards_share, a.practice)
+                       a.boards_share, a.practice, a.temperature)
         print(json.dumps(res, indent=2))
         return 0
     if a.cmd == "bench":
@@ -240,6 +245,10 @@ def main(argv=None):
         from taverngym.rl.bc_replay import train
 
         train(ReplayBCConfig(**kw))
+    elif a.cmd == "improve":
+        from taverngym.rl.improve import train
+
+        train(ImproveConfig(**kw))
     else:
         from taverngym.rl.ppo import train
 

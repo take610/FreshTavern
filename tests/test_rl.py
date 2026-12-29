@@ -1018,3 +1018,41 @@ def test_turn_tracker_counts_buys_of_the_warbands_type():
     got = dict(zip(TURN_FEATURES, x.round(3).tolist()))
     assert got["tribe_buys"] == pytest.approx(0.4) and got["activates"] == pytest.approx(0.2)
     assert got["buys"] == pytest.approx(0.3)
+
+
+def test_improve_compares_actions_and_learns_from_them(tmp_path):
+    from taverngym.rl import improve
+
+    # Scores of three actions; the policy likes the first one, the second is the best.
+    scores = np.array([[0.0, 0.0], [2.0, 4.0], [-1.0, 1.0]])
+    probs = np.array([0.6, 0.2, 0.2])
+    row = improve.advantages(np.array([5, 9, 0]), scores, probs, 12)
+    assert np.allclose(row[[5, 9, 0]], [-0.6, 2.4, -0.6]) and row[[1, 2, 3]].sum() == 0
+    assert improve.headroom(scores, probs) == pytest.approx(3.0)
+
+    init = tmp_path / "init.pt"
+    save_checkpoint(init, ActorCritic.for_env(**SMALL), rules={"timewarp_enabled": True})
+    cfg = improve.ImproveConfig(
+        run=str(tmp_path / "run"), init=str(init), rounds=1, labels=24, label_batch=8, games=8,
+        from_turn=2, candidates=3, min_prob=0.0, rollouts=2, epochs=2, minibatch=8,
+        eval_episodes=2, env_threads=2, torch_threads=1, device="cpu")
+    improve.train(cfg)
+    cfg.rounds, cfg.resume, cfg.eval_every = 2, "auto", 0
+    improve.train(cfg)
+    recs = [json.loads(x) for x in (tmp_path / "run" / "log.jsonl").read_text().splitlines()]
+    assert [r["round"] for r in recs] == [1, 2]
+    assert all(r["labels"] >= 24 and np.isfinite(r["gain"]) for r in recs)
+    assert "eval_mean_placement" in recs[0]
+    _, ckpt = load_checkpoint(tmp_path / "run" / "final.pt")
+    assert ckpt["round"] == 2 and ckpt["rules"]["timewarp_enabled"]
+
+
+def test_a_low_temperature_nears_the_likeliest_action():
+    torch.manual_seed(0)
+    model = ActorCritic.for_env(**SMALL)
+    f = torch.zeros(64, taverngym.OBS_FLOATS)
+    c = torch.zeros(64, taverngym.OBS_CARDS, dtype=torch.long)
+    m = torch.ones(64, taverngym.N_ACTIONS, dtype=torch.bool)
+    cold = model.act(f, c, m, temperature=1e-6)[0]
+    assert (cold == model.act(f, c, m, greedy=True)[0]).all()
+    assert len(model.act(f, c, m)[0].unique()) > 10

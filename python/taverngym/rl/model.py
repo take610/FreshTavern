@@ -65,9 +65,11 @@ class PolicyBase(nn.Module):
         """bfloat16 in the attention layers (`--amp`); a network without any ignores it."""
 
     @torch.no_grad()
-    def act(self, features, cards, mask, greedy=False):
-        """(actions, log-probabilities, values) for a batch of observations."""
+    def act(self, features, cards, mask, greedy=False, temperature=1.0):
+        """(actions, log-probabilities, values) for a batch of observations. A `temperature`
+        below 1 favours the likelier actions; `greedy` always takes the likeliest."""
         logits, value = self(features, cards, mask)
+        logits = logits / temperature
         if greedy:
             a = logits.argmax(-1)
             return a, torch.zeros_like(value), value

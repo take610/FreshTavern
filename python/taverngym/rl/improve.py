@@ -1,0 +1,379 @@
+"""Policy improvement by comparing candidate actions (`python -m taverngym.rl improve`).
+
+    python -m taverngym.rl improve --run runs/cmp --init runs/ppo/final.pt --boards boards.json \\
+        --hours 3
+
+PPO learns from the end of a game, hundreds of decisions after the action. Here a decision is
+judged on the spot. For a position of the late game, each of the policy's likeliest `candidates`
+actions is tried, and the policy plays the rest of the turn from there `rollouts` times. The score
+of an action is what the warband came to at the end of the turn:
+
+    log(total stats + 20) / stats_scale + the critic's value / value_scale
+
+averaged over the rollouts. All candidates meet the same luck in rollout `r` and another luck in
+the next one, so an action does not look good because of a Tavern that only this position had.
+
+A round collects `labels` such decisions, half of the games beginning from human positions
+(`BatchEnv.set_practice`), and then trains on those of the last `keep_rounds` rounds:
+
+    loss = - beta * E[score of the action the network picks] + KL(policy before the round || network)
+
+The value head is held to its old output: nothing here tells it how a game ends. Decisions before
+`from_turn` have no labels (stats are the wrong measure of an early turn); some go into the KL
+term, so that the opening stays as it was.
+
+The log has, per round, `headroom` (how much better the best candidate by half of the rollouts does
+on the other half than the policy's likeliest action: what is left to learn from this teacher) and
+`gain` / `gain_ref` (the expected score on held-out decisions after and before training).
+"""
+
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from taverngym.rl.growth import warband_stats
+from taverngym.rl.model import (
+    device_info,
+    load_checkpoint,
+    resolve_device,
+    rules_for_checkpoint,
+    save_checkpoint,
+    setup_torch,
+)
+
+A_END = 0
+
+
+@dataclass
+class ImproveConfig:
+    run: str = "runs/improve"
+    init: str | None = None
+    resume: str | None = None
+    boards: str | None = None
+    seed: int = 0
+    rounds: int = 1000
+    hours: float = 0.0
+    labels: int = 20000
+    keep_rounds: int = 3
+    candidates: int = 6
+    min_prob: float = 0.01
+    rollouts: int = 4
+    temperature: float = 0.5
+    from_turn: int = 6
+    label_batch: int = 64
+    games: int = 64
+    practice_share: float = 0.5
+    practice_turns: list = field(default_factory=lambda: [6, 12])
+    boards_share: float = 0.5
+    stats_scale: float = 0.06
+    value_scale: float = 0.02
+    beta: float = 1.0
+    epochs: int = 4
+    minibatch: int = 512
+    lr: float = 1e-4
+    eval_every: int = 1
+    eval_episodes: int = 512
+    eval_temperature: float = 0.25
+    eval_seed: int = 12345
+    env_threads: int = 4
+    torch_threads: int = 4
+    stall_exit: float = 1800.0
+    device: str = "auto"
+
+
+def _obs(raw):
+    from taverngym import N_ACTIONS, OBS_CARDS, OBS_FLOATS
+
+    f, c, m = raw
+    return (np.frombuffer(f, dtype="<f4").reshape(-1, OBS_FLOATS),
+            np.frombuffer(c, dtype="<i4").reshape(-1, OBS_CARDS),
+            np.frombuffer(m, dtype=np.uint8).reshape(-1, N_ACTIONS).astype(bool))
+
+
+def _forward(model, f, c, m):
+    dev = next(model.parameters()).device
+    with torch.no_grad():
+        return model(torch.tensor(f, device=dev), torch.tensor(c, dtype=torch.long, device=dev),
+                     torch.tensor(m, device=dev))
+
+
+def play_out(model, pool, temperature, max_actions=100):
+    """Play every game of a `Pool` to the end of its turn: (total stats, value) of the position
+    before End Turn, NaN where the first action already ended the game."""
+    n = len(pool)
+    stats, values = np.full(n, np.nan), np.full(n, np.nan)
+    last_f = last_c = None
+    live = np.arange(n)
+    for _ in range(max_actions):
+        if not len(live):
+            break
+        f, c, m = _obs(pool.observe(live.tolist()))
+        if last_f is None:
+            last_f, last_c = f.copy(), c.copy()
+        ok = m.any(1)
+        live, f, c, m = live[ok], f[ok], c[ok], m[ok]
+        if not len(live):
+            break
+        logits, v = _forward(model, f, c, m)
+        a = torch.distributions.Categorical(logits=logits / temperature).sample().cpu().numpy()
+        last_f[live], last_c[live], values[live] = f, c, v.float().cpu().numpy()
+        on = a != A_END
+        live = live[on]
+        pool.step(live.tolist(), a[on].tolist())
+    for i in np.flatnonzero(~np.isnan(values)):
+        stats[i] = warband_stats(last_f[i], last_c[i])
+    return stats, values
+
+
+def compare(model, games, obs, cfg, rng):
+    """The scores of the candidate actions of each position in `games` (seat 0 to act), whose
+    observations are `obs`: a list of (actions, scores [actions, rollouts], probabilities), None
+    where the policy sees fewer than two candidates."""
+    from taverngym._core import Pool
+
+    f, c, m = obs
+    logits, value = _forward(model, f, c, m)
+    probs, value = torch.softmax(logits, -1).float().cpu().numpy(), value.float().cpu().numpy()
+    cands = []
+    for p in probs:
+        top = np.argsort(-p)[:cfg.candidates]
+        cands.append(top[p[top] > cfg.min_prob])
+    seeds = rng.integers(1, 2**63, (len(games), cfg.rollouts))
+    jobs = [(i, k, r) for i, top in enumerate(cands) if len(top) > 1
+            for k, a in enumerate(top) if a != A_END for r in range(cfg.rollouts)]
+    if not jobs:
+        return [None] * len(games)
+    pool = Pool(games, [i for i, _, _ in jobs], [int(seeds[i, r]) for i, _, r in jobs],
+                [int(cands[i][k]) for i, k, _ in jobs], 0, cfg.env_threads)
+    stats, values = play_out(model, pool, cfg.temperature)
+
+    def score(s, v):
+        return np.log(s + 20) / cfg.stats_scale + v / cfg.value_scale
+
+    out = [None if len(top) < 2 else np.full((len(top), cfg.rollouts), np.nan) for top in cands]
+    for (i, k, r), s, v in zip(jobs, stats, values):
+        out[i][k, r] = score(s, v)
+    for i, top in enumerate(cands):
+        if out[i] is None:
+            continue
+        for k in np.flatnonzero(top == A_END):
+            out[i][k] = score(warband_stats(f[i], c[i]), value[i])
+        # An action that ended the game (it killed the hero) is the worst there is.
+        bad = np.isnan(out[i])
+        if bad.all():
+            out[i] = None
+        elif bad.any():
+            out[i][bad] = np.nanmin(out[i]) - 1.0
+    return [None if q is None else (top, q, p[top]) for top, q, p in zip(cands, out, probs)]
+
+
+def advantages(actions, scores, probs, n_actions, clip=4.0):
+    """The mean scores as a row over all actions, 0 = what the policy gets on average."""
+    q, w = scores.mean(1), probs / probs.sum()
+    row = np.zeros(n_actions, np.float32)
+    row[actions] = np.clip(q - (q * w).sum(), -clip, clip)
+    return row
+
+
+def headroom(scores, probs):
+    """How much the best action by one half of the rollouts beats the policy's likeliest action on
+    the other half, averaged over both ways round."""
+    half = scores.shape[1] // 2
+    a, b = scores[:, :half].mean(1), scores[:, half:2 * half].mean(1)
+    top = probs.argmax()
+    return float((b[a.argmax()] - b[top] + a[b.argmax()] - a[top]) / 2)
+
+
+class Collector:
+    """Plays games with the policy and labels some of the late decisions on the way."""
+
+    def __init__(self, cfg, rules, recordings, seed):
+        from taverngym import BatchEnv
+
+        self.cfg, self.rng = cfg, np.random.default_rng(seed)
+        self.env = BatchEnv(cfg.games, seed=seed, controlled=(0,), config=rules,
+                            threads=cfg.env_threads)
+        if recordings:
+            self.env.set_recordings(recordings)
+            self.env.set_recorded_mix(cfg.boards_share)
+            self.env.set_practice(cfg.practice_share, *cfg.practice_turns)
+            self.env.restart()
+
+    def collect(self, model, n):
+        """`n` labelled decisions (features, cards, mask, advantages) and up to half as many
+        unlabelled early ones; the mean headroom."""
+        from taverngym import N_ACTIONS
+
+        cfg, rng = self.cfg, self.rng
+        rows, early, room, games, wait = [], [], [], [], []
+
+        def keep(f, c, m, adv):
+            # Half precision: the buffer holds tens of thousands of observations.
+            f = np.clip(f, -65000, 65000).astype(np.float16)
+            return f, c.astype(np.int16), np.packbits(m), adv
+
+        while len(rows) < n:
+            o = self.env.observe()
+            ready = np.flatnonzero(o["ready"])
+            f, c, m = (o[k][ready] for k in ("features", "cards", "action_mask"))
+            logits, _ = _forward(model, f, c, m)
+            a = torch.distributions.Categorical(logits=logits / cfg.temperature).sample()
+            turn = np.round(f[:, 0] * 20)
+            late = turn >= cfg.from_turn
+            for j in np.flatnonzero(late & (m.sum(1) > 1) & (rng.random(len(ready)) < 0.1)):
+                games.append(self.env.game(int(ready[j])))
+                wait.append((f[j], c[j], m[j]))
+            if len(early) < n // 2:
+                for j in np.flatnonzero(~late & (rng.random(len(ready)) < 0.05)):
+                    early.append(keep(f[j], c[j], m[j], None))
+            if len(games) >= cfg.label_batch:
+                obs = tuple(np.stack(x) for x in zip(*wait))
+                for w, got in zip(wait, compare(model, games, obs, cfg, rng)):
+                    if got is not None:
+                        rows.append(keep(*w, advantages(*got, N_ACTIONS)))
+                        if cfg.rollouts > 1:
+                            room.append(headroom(*got[1:]))
+                games, wait = [], []
+            act = np.zeros(self.env.n_slots, dtype=np.int64)
+            act[ready] = a.cpu().numpy()
+            self.env.step(act)
+        return rows + early, float(np.mean(room)) if room else None
+
+
+class Decisions:
+    """The rows of `Collector.collect` as tensors on the CPU."""
+
+    def __init__(self, rows):
+        from taverngym import N_ACTIONS
+
+        self.f = torch.from_numpy(np.stack([r[0] for r in rows]))
+        self.c = torch.from_numpy(np.stack([r[1] for r in rows]))
+        m = np.unpackbits(np.stack([r[2] for r in rows]), axis=1)[:, :N_ACTIONS]
+        self.m = torch.from_numpy(m.astype(bool))
+        self.labelled = torch.tensor([r[3] is not None for r in rows])
+        zero = np.zeros(N_ACTIONS, np.float32)
+        self.adv = torch.from_numpy(np.stack([zero if r[3] is None else r[3] for r in rows]))
+
+    def __len__(self):
+        return len(self.f)
+
+    def batch(self, j, dev):
+        return (self.f[j].float().to(dev), self.c[j].long().to(dev), self.m[j].to(dev),
+                self.adv[j].to(dev), self.labelled[j].to(dev))
+
+
+def _terms(model, ref, x):
+    """(expected score, KL from `ref`, value error, expected score of `ref`) of a batch."""
+    f, c, m, adv, lab = x
+    logits, v = model(f, c, m)
+    with torch.no_grad():
+        ref_logits, ref_v = ref(f, c, m)
+        ref_lp = F.log_softmax(ref_logits, -1)
+    lp = F.log_softmax(logits, -1)
+    kl = (ref_lp.exp() * (ref_lp - lp).masked_fill(~m, 0.0)).sum(-1).mean()
+    n = lab.sum().clamp(min=1)
+    return ((lp.exp() * adv).sum() / n, kl, ((v - ref_v) ** 2).mean(),
+            (ref_lp.exp() * adv).sum() / n)
+
+
+def learn(model, ref, data, cfg, seed=0):
+    """Train on `data`, a tenth held out; the statistics on that tenth."""
+    dev = next(model.parameters()).device
+    g = torch.Generator().manual_seed(seed)
+    perm = torch.randperm(len(data), generator=g)
+    held, train = perm[:len(data) // 10], perm[len(data) // 10:]
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr)
+    total = cfg.epochs * -(-len(train) // cfg.minibatch)
+    step = 0
+    for _ in range(cfg.epochs):
+        model.train()
+        for j in train[torch.randperm(len(train), generator=g)].split(cfg.minibatch):
+            for group in opt.param_groups:
+                group["lr"] = cfg.lr * max(0.05, 1 - step / total)
+            gain, kl, v, _ = _terms(model, ref, data.batch(j, dev))
+            loss = -cfg.beta * gain + kl + 0.5 * v
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            step += 1
+    model.eval()
+    with torch.no_grad():
+        out = [[x.item() for x in _terms(model, ref, data.batch(j, dev))]
+               for j in held.split(1024)]
+    if not out:
+        return {}
+    return dict(zip(("gain", "kl", "value_err", "gain_ref"), np.mean(out, 0).tolist()))
+
+
+def train(cfg: ImproveConfig):
+    from taverngym.rl.evaluate import evaluate
+    from taverngym.rl.opponents import load_boards
+    from taverngym.rl.ppo import stall_exit
+
+    dev = resolve_device(cfg.device)
+    setup_torch(dev, cfg.torch_threads)
+    print(f"device {device_info(dev)}", flush=True)
+    run = Path(cfg.run)
+    run.mkdir(parents=True, exist_ok=True)
+    latest = run / "latest.pt"
+    path = cfg.resume if cfg.resume != "auto" else str(latest) if latest.exists() else None
+    path = path or cfg.init
+    if not path:
+        raise ValueError("--init: the checkpoint to improve")
+    model, ckpt = load_checkpoint(path)
+    start = ckpt.get("round", 0) if path != cfg.init else 0
+    spent = ckpt.get("hours", 0.0) if path != cfg.init else 0.0
+    print(f"from {path}, round {start}", flush=True)
+    (run / "config.json").write_text(json.dumps(asdict(cfg), indent=2))
+    rules = rules_for_checkpoint(ckpt, None, path)
+    model.to(dev).eval()
+    torch.manual_seed(cfg.seed + start)
+    train_boards = load_boards(cfg.boards, "train") if cfg.boards else None
+    exam = load_boards(cfg.boards, "eval") if cfg.boards else None
+    ref, _ = load_checkpoint(path)
+    ref.to(dev).eval()
+    col = Collector(cfg, rules, train_boards, cfg.seed + 7919 * start)
+    kept, t0 = [], time.time()
+
+    def save(name, n):
+        save_checkpoint(run / name, model, round=n, config=asdict(cfg), rules=rules,
+                        hours=spent + (time.time() - t0) / 3600)
+
+    with open(run / "log.jsonl", "a") as logf, stall_exit(run, cfg.stall_exit) as alive:
+        for r in range(start, cfg.rounds):
+            if cfg.hours and spent + (time.time() - t0) / 3600 >= cfg.hours:
+                break
+            alive()
+            t = time.time()
+            rows, room = col.collect(model, cfg.labels)
+            kept = [*kept, rows][-cfg.keep_rounds:]
+            rec = {"round": r + 1, "labels": sum(x[3] is not None for x in rows),
+                   "headroom": room, "collect_s": round(time.time() - t, 1)}
+            alive()
+            t = time.time()
+            ref.load_state_dict(model.state_dict())
+            rec.update(learn(model, ref, Decisions([x for k in kept for x in k]), cfg, cfg.seed + r))
+            rec["learn_s"] = round(time.time() - t, 1)
+            save("latest.pt", r + 1)
+            save(f"round{r + 1:04d}.pt", r + 1)
+            alive()
+            if cfg.eval_every and (r + 1) % cfg.eval_every == 0:
+                for name, boards in (("eval", None), ("eval_boards", exam)):
+                    if name == "eval" or boards:
+                        ev = evaluate(model, cfg.eval_episodes, 64, cfg.eval_seed, rules,
+                                      env_threads=cfg.env_threads, recordings=boards,
+                                      temperature=cfg.eval_temperature)
+                        rec.update({f"{name}_{k}": v for k, v in ev.items()})
+            logf.write(json.dumps(rec) + "\n")
+            logf.flush()
+            print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}"
+                           for k, v in rec.items() if "act_" not in k), flush=True)
+            start = r + 1
+    save("final.pt", start)
+    return model

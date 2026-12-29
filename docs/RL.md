@@ -137,6 +137,26 @@ On Windows, keep the PC awake during a long run (Settings > System > Power, or
 `powercfg /change standby-timeout-ac 0` while plugged in) and leave Windows Update's active
 hours covering it; a stop costs at most `--save-every` iterations.
 
+## Learning from compared actions
+
+`improve` starts from a trained checkpoint and judges late decisions on the spot instead of by the
+end of the game: each of the likeliest actions is tried, the policy plays the turn out a few times
+from there, and the network moves towards the actions that left the better warband (total stats
+and the critic's value; `python/taverngym/rl/improve.py` has the details, FINDINGS F25 the first
+results).
+
+```bash
+python -m taverngym.rl improve --run runs/cmp --init runs/ppo/final.pt --boards boards.json --hours 3
+```
+
+A round collects `--labels` decisions, trains on the last `--keep-rounds` rounds and writes
+`latest.pt` and `roundNNNN.pt`. `--resume auto` goes on from `latest.pt`; the collected decisions
+are not saved, so the first round after it trains on its own ones only.
+
+Give `eval` `--temperature 0.25` to measure a policy near its best. Training keeps a policy
+exploring, and the unlikely actions it draws cost it places (F25); use one setting for all the
+checkpoints of a comparison.
+
 ## Watching a game
 
 `trace` records one game of a policy, decision by decision, for
