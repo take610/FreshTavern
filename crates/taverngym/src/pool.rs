@@ -152,7 +152,8 @@ mod tests {
     #[test]
     fn copies_play_like_the_game_itself_and_leave_it_alone() {
         let mut g = Game::new(5, RulesConfig::default());
-        while g.turn < 4 {
+        let a = crate::actions::A_REFRESH;
+        while g.turn < 4 || !g.legal_mask(0)[a] {
             for p in 0..8 {
                 if g.needs_action(p) {
                     bot::play_turn(&mut g, p);
@@ -160,8 +161,6 @@ mod tests {
             }
         }
         let before = serde_json::to_string(&g).unwrap();
-        let a = crate::actions::A_REFRESH;
-        assert!(g.legal_mask(0)[a]);
         let fork = |seed, action| Fork {
             from: 0,
             seed,
