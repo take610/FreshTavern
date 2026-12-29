@@ -136,7 +136,8 @@ def new_model(cfg):
     if cfg.arch == "tokens":
         from taverngym.rl.tokens import TokenActorCritic
 
-        return TokenActorCritic.for_env(pair=True, **kw)
+        return TokenActorCritic.for_env(pair=True, relations=getattr(cfg, "card_relations", False),
+                                        **kw)
     if cfg.arch != "mlp":
         raise ValueError(f"--arch {cfg.arch}: one of {ARCHS}")
     return ActorCritic.for_env(card_dim=cfg.card_dim, **kw)

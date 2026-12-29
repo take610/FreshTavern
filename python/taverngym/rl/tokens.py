@@ -93,15 +93,30 @@ class TokenActorCritic(PolicyBase):
         nn.init.zeros_(self.v.bias)
 
     @classmethod
-    def for_env(cls, **kw):
+    def for_env(cls, relations=False, **kw):
+        """A network for this build. `relations` adds the types and mechanics a card's text
+        rewards to its attributes (`CardTable(relations=True)`)."""
         import taverngym
         from taverngym.pick.cards import CardTable
 
-        attrs = torch.as_tensor(CardTable().attrs, dtype=torch.float32)
+        attrs = torch.as_tensor(CardTable(relations=relations).attrs, dtype=torch.float32)
         m = cls(taverngym.OBS_FLOATS, taverngym.OBS_CARDS, taverngym.N_CARDS,
                 taverngym.N_ACTIONS, attr_dim=attrs.shape[1], **kw)
         m.attrs.copy_(attrs)
         return m
+
+    @torch.no_grad()
+    def load_card_encoder(self, enc):
+        """Start the card embeddings from a pretrained `taverngym.pick.model.CardEncoder` of the
+        same size and attributes: its f becomes `from_attrs`, its r becomes `own` (a Golden card
+        gets its normal card's vector, as the encoder gives it)."""
+        if not (enc.use_attr and enc.use_id) or enc.dim != self.own.embedding_dim:
+            raise ValueError("needs an encoder with attributes and ids, of the token width")
+        if enc.attrs.shape != self.attrs.shape or not torch.equal(enc.attrs, self.attrs):
+            raise ValueError("the encoder was trained on other card attributes")
+        self.from_attrs.load_state_dict(enc.f.state_dict())
+        self.own.weight.copy_(enc.r.weight[enc.normal])
+        self.own.weight[0] = 0
 
     def set_dropout(self, p):
         for b in self.blocks:

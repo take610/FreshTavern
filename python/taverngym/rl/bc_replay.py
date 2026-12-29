@@ -11,6 +11,10 @@ model has not seen. `--max-placement 4` keeps only decisions from games the play
 the top four. The checkpoint is a normal `ActorCritic` one: evaluate it against the bots, or
 start PPO from it (`ppo --init`).
 
+`--card-pretrain STEPS` (`--arch tokens`) starts the card embeddings from metric learning on the
+training games (`taverngym.pick`: cards on the same warband close together); `--card-relations`
+adds to the card attributes the types and mechanics a card's text rewards.
+
 `--fit W` adds W x the loss of a second task, buying back a minion taken off a human's warband
 (`taverngym.rl.fit`), which teaches the purchases to follow the warband.
 """
@@ -51,6 +55,9 @@ class ReplayBCConfig:
     fit: float = 0.0
     fit_same_tribe: float = 0.7
     init: str | None = None
+    card_pretrain: int = 0
+    card_pretrain_negatives: str = "in_batch"
+    card_relations: bool = False
     arch: str = "mlp"
     hidden: int = 0
     card_dim: int = 32
@@ -87,6 +94,31 @@ def accuracy(model, t, idx, bs=2048):
     return (correct / n, loss / n) if n else (float("nan"), float("nan"))
 
 
+def pretrain_cards(model, d, train_rows, cfg):
+    """Metric-learning pretraining of the card embeddings on the training games only, loaded
+    into a fresh `tokens` network."""
+    from taverngym.pick import data as PD
+    from taverngym.pick.cards import CardTable
+    from taverngym.pick.metric import pretrain
+    from taverngym.pick.model import CardEncoder
+
+    if cfg.init or model.dims.get("arch") != "tokens":
+        raise ValueError("--card-pretrain needs a new --arch tokens network")
+    table = CardTable(relations=cfg.card_relations)
+    buys = PD.extract_buys(d, table)
+    games = np.unique(d["game"][train_rows])
+    pairs = PD.positive_pairs(d, table, buys, ("board", "buy_context"), games=games)
+    width = model.own.embedding_dim
+    enc = CardEncoder(table, dim=width, hidden=width)
+    t0 = time.time()
+    losses = pretrain(enc, table, pairs, cfg.card_pretrain_negatives, steps=cfg.card_pretrain,
+                      seed=cfg.seed)
+    print(f"card pretraining: {len(pairs[0])} pairs from {len(games)} games, loss "
+          f"{np.mean(losses[:50]):.3f} -> {np.mean(losses[-50:]):.3f} "
+          f"({time.time() - t0:.0f}s)", flush=True)
+    model.load_card_encoder(enc)
+
+
 def train(cfg: ReplayBCConfig):
     dev = resolve_device(cfg.device)
     setup_torch(dev, cfg.torch_threads)
@@ -111,6 +143,8 @@ def train(cfg: ReplayBCConfig):
         model, _ = load_checkpoint(cfg.init)
     else:
         model = new_model(cfg)
+    if cfg.card_pretrain:
+        pretrain_cards(model, d, np.flatnonzero(tr), cfg)
     model.to(dev)
     model.set_dropout(cfg.dropout)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
