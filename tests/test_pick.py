@@ -170,3 +170,42 @@ def test_stability_summary():
              "overlap": 0.2 * (c % 6), "same_type": 0.5} for c in range(1, 40)]
     md = summarize(rows)
     assert "| in_batch | id |" in md and "bought 100+" in md
+
+
+def test_relations_name_the_types_a_card_rewards():
+    from taverngym.pick.cards import PAYOFFS, text_relations
+
+    r = text_relations("Give your <b>Murlocs</b> +2/+2. After you cast a spell, gain 1 Gold.", 0)
+    assert r[5] == 1 and r[11 + 5] == 1  # Murloc named, and not the card's own type
+    assert r[22 + list(PAYOFFS).index("spell")] == 1
+    own = text_relations("Your other Murlocs have +2 Attack.", 1 << 5)
+    assert own[5] == 1 and own[11 + 5] == 0
+    plain = CardTable()
+    rel = CardTable(relations=True)
+    assert rel.attrs.shape[1] == plain.attrs.shape[1] + 22 + len(PAYOFFS)
+
+
+def test_tokens_start_from_a_pretrained_encoder():
+    from taverngym.rl.tokens import TokenActorCritic
+
+    model = TokenActorCritic.for_env(hidden=32, layers=1, heads=2)
+    table = CardTable()
+    enc = CardEncoder(table, dim=32, hidden=32)
+    with torch.no_grad():
+        enc.r.weight.normal_()
+    model.load_card_encoder(enc)
+    idx = torch.as_tensor(np.flatnonzero(table.pool)[:20])
+    assert torch.allclose(model._cards(idx), enc(idx), atol=1e-5)
+    with pytest.raises(ValueError):
+        model.load_card_encoder(CardEncoder(table, dim=16, hidden=16))
+
+
+def test_masked_pretraining_lowers_the_loss(table):
+    from taverngym.pick.masked import pretrain_masked, warbands
+
+    d = synthetic(table)
+    boards, lobby = warbands(d, table, opponents=False)
+    assert len(boards) > 0 and ((boards > 0).sum(1) >= 3).all()
+    enc = CardEncoder(table, 8, 16)
+    losses = pretrain_masked(enc, table, boards, lobby, steps=150, batch=64, k=8)
+    assert np.isfinite(losses).all() and np.mean(losses[-20:]) < np.mean(losses[:20])
