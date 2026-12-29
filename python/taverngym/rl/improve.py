@@ -204,9 +204,9 @@ class Collector:
             self.env.set_practice(cfg.practice_share, *cfg.practice_turns)
             self.env.restart()
 
-    def collect(self, model, n):
+    def collect(self, model, n, alive=lambda: None):
         """`n` labelled decisions (features, cards, mask, advantages) and up to half as many
-        unlabelled early ones; the mean headroom."""
+        unlabelled early ones; the mean headroom. `alive` is called after every batch of labels."""
         from taverngym import N_ACTIONS
 
         cfg, rng = self.cfg, self.rng
@@ -239,6 +239,7 @@ class Collector:
                         if cfg.rollouts > 1:
                             room.append(headroom(*got[1:]))
                 games, wait = [], []
+                alive()
             act = np.zeros(self.env.n_slots, dtype=np.int64)
             act[ready] = a.cpu().numpy()
             self.env.step(act)
@@ -351,7 +352,7 @@ def train(cfg: ImproveConfig):
                 break
             alive()
             t = time.time()
-            rows, room = col.collect(model, cfg.labels)
+            rows, room = col.collect(model, cfg.labels, alive)
             kept = [*kept, rows][-cfg.keep_rounds:]
             rec = {"round": r + 1, "labels": sum(x[3] is not None for x in rows),
                    "headroom": room, "collect_s": round(time.time() - t, 1)}
