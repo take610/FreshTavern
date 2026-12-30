@@ -10,9 +10,9 @@ of an action is what the warband came to at the end of the turn:
 
     log(total stats + 20) / stats_scale + the critic's value / value_scale
 
-averaged over the rollouts. The critic (`--critic`, or else `--init`) never changes. It has to come
-from PPO: a run does not learn how games end, and a run judged by the network of an earlier run got
-worse (FINDINGS F33). To go on from a run in a new directory, pass its network as `--init` and the
+averaged over the rollouts. The critic (`--critic`, or else `--init`) never changes. Take it from
+PPO: a run does not learn how games end, and the one run judged by the network of an earlier run
+got worse (FINDINGS F33). To go on from a run in a new directory, pass its network as `--init` and the
 critic it had as `--critic`. The critic sees the position without its unspent Gold
 (`turn_end_value`). With the critic of the network in training and the Gold left in, the policy
 learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and
