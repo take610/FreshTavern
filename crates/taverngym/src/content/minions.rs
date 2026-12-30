@@ -396,10 +396,10 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
             "BG24_018",
             Script {
                 on_sell: Some(|c, me| {
+                    // `crate::recruit::sell_value` tells the player the same.
                     if c.player_ref(me.side).is_some_and(|p| p.stats.lost_last) {
-                        // Sells for 5 (golden 10) instead of the base 1.
                         let base = c.cfg().sell_value;
-                        c.gain_gold(me.side, 5 * me.g() - base);
+                        c.gain_gold(me.side, crate::recruit::shell_value(me.golden) - base);
                     }
                 }),
                 ..E

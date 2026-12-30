@@ -580,6 +580,7 @@ fn layout() -> Vec<(&'static str, usize)> {
         ("OPP_F", o::OPP_F),
         ("N_OPP", o::N_OPP),
         ("PENDING_KINDS", o::PENDING_KINDS),
+        ("SELL_F", o::SELL_F),
         ("N_SHOP", a::N_SHOP),
         ("N_BOARD", a::N_BOARD),
         ("N_HAND", a::N_HAND),

@@ -971,7 +971,8 @@ def test_gail_pays_a_turn_its_score(tmp_path, monkeypatch, steps):
 
     def play(weight):
         drained.clear()
-        torch.manual_seed(1)
+        # With this seed no hero dies during its own turn, which `due` below does not count.
+        torch.manual_seed(2)
         col = RolloutCollector(BatchEnv(2, seed=3), ActorCritic.for_env(**SMALL), gail=gail,
                                gail_weight=weight)
         for n in steps:
@@ -1074,3 +1075,79 @@ def test_a_low_temperature_nears_the_likeliest_action():
     cold = model.act(f, c, m, temperature=1e-6)[0]
     assert (cold == model.act(f, c, m, greedy=True)[0]).all()
     assert len(model.act(f, c, m)[0].unique()) > 10
+
+
+def test_sell_values_follow_the_observation_and_old_networks_load(tmp_path):
+    from taverngym.rl.sell import sell_values, with_sell_values
+    from taverngym.rl.tokens import TokenActorCritic
+
+    env, n = BatchEnv(8, seed=3), dict(taverngym.layout())["SELL_F"]
+    for _ in range(300):
+        o = env.observe()
+        f, c, m = o["features"], o["cards"], o["action_mask"]
+        assert np.allclose(sell_values(f, c), f[:, -n:])
+        env.step(env.bot_actions())
+    assert f[:, -n:].any() and np.array_equal(with_sell_values(f[:, :-n], c), f)
+    f[:, 28], c[:, 19] = 1, 1 + next(i for i, x in enumerate(json.loads(taverngym.catalog_json()))
+                                     if x["id"] == "BG24_018")
+    assert (sell_values(f, c)[:, 0] == 1).all()  # 5 Gold after a loss
+
+    torch.manual_seed(0)
+    new = TokenActorCritic.for_env(hidden=32, layers=1, pair=True)
+    old = TokenActorCritic(**{**{k: v for k, v in new.dims.items() if k != "arch"},
+                              "obs_floats": taverngym.OBS_FLOATS - n})
+    old.load_state_dict({k: v for k, v in new.state_dict().items() if k != "sell.weight"})
+    path = tmp_path / "old.pt"
+    save_checkpoint(path, old)
+    ckpt = torch.load(path, weights_only=False)
+    ckpt["env"]["obs_floats"] -= n
+    torch.save(ckpt, path)
+    got, _ = load_checkpoint(path)
+    assert got.dims["obs_floats"] == taverngym.OBS_FLOATS
+    x = torch.as_tensor(f), torch.as_tensor(c).long(), torch.as_tensor(m)
+    want = old(x[0][:, :-n], *x[1:])
+    assert all(torch.allclose(a, b) for a, b in zip(got(*x), want))
+    with torch.no_grad():
+        got.sell.weight.normal_()  # and from here on it can use them
+    lost = x[0].clone()
+    lost[:, -n] = 1.0  # the first minion of the warband sells for 5
+    assert not torch.allclose(got(lost, *x[1:])[1], got(*x)[1])
+
+
+def test_digits_and_the_next_opponent_only():
+    from taverngym.rl.tokens import N_DIGITS, TokenActorCritic, digits
+
+    f = torch.zeros(1, taverngym.OBS_FLOATS)
+    f[0, 0], f[0, 5], f[0, 6], f[0, 7], f[0, 10], f[0, 28] = 11 / 20, 40 / 40, 5 / 20, 3.7, 4 / 6, 1
+    d = digits(f)[0]
+    assert d.shape == (N_DIGITS,)
+    # 11 = 23, 40 = 220, 5 = 11 and 37 = 211 in base 4, the lowest digit first
+    want = [3, 2, 0, 0, 2, 2, 1, 1, 0, 1, 1, 2, 0]
+    assert (torch.expm1(d[:13] * np.log(4)).round().int().tolist()) == want
+    assert d[13:].tolist() == [0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+    env, g = BatchEnv(8, seed=3), dict(taverngym.layout())
+    for _ in range(400):
+        env.step(env.bot_actions())
+    o = env.observe()
+    x = [torch.as_tensor(o["features"]), torch.as_tensor(o["cards"]).long(),
+         torch.as_tensor(o["action_mask"])]
+    torch.manual_seed(0)
+    model = TokenActorCritic.for_env(hidden=32, layers=1, pair=True, inputs="digits")
+    base = model(*x)
+    opp = g["N_OPP"] * (g["OPP_F"] + g["N_BOARD"] * g["MINION_F"])
+    at = taverngym.OBS_FLOATS - g["SELL_F"] - opp
+    pub = x[0][:, at:at + g["N_OPP"] * g["OPP_F"]].reshape(len(x[0]), g["N_OPP"], -1)
+    assert (pub[..., 8].sum(1) <= 1).all() and pub[..., 8].any()
+
+    def tiers(which):  # another Tavern Tier for these opponents
+        p = pub.clone()
+        p[..., 4] += which.float()
+        y = x[0].clone()
+        y[:, at:at + g["N_OPP"] * g["OPP_F"]] = p.flatten(1)
+        return model(y, *x[1:])
+
+    assert all(torch.equal(a, b) for a, b in zip(tiers(pub[..., 8] == 0), base))
+    assert not torch.allclose(tiers(pub[..., 8] > 0)[1], base[1])
+    (base[0].exp().sum() + base[1].sum()).backward()
+    assert model.digits.weight.grad.any() and model.card_digits.weight.grad.any()

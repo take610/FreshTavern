@@ -17,6 +17,10 @@ training games (`taverngym.pick`: cards on the same warband close together; with
 warbands included); `--card-relations`
 adds to the card attributes the types and mechanics a card's text rewards.
 
+`--inputs digits` (`--arch tokens`) gives the network the turn, health, armor and Gold as base-4
+digits and shows it the next opponent only (`taverngym.rl.tokens`). `--epochs 9 --fit 0.5
+--card-pretrain 2000` is what a new `tokens` network starts from.
+
 `--fit W` adds W x the loss of a second task, buying back a minion taken off a human's warband
 (`taverngym.rl.fit`), which teaches the purchases to follow the warband.
 """
@@ -39,6 +43,7 @@ from taverngym.rl.model import (
     save_checkpoint,
     setup_torch,
 )
+from taverngym.rl.sell import with_sell_values
 
 
 @dataclass
@@ -62,6 +67,7 @@ class ReplayBCConfig:
     card_pretrain_task: str = "pairs"
     card_pretrain_opponents: bool = True
     card_relations: bool = False
+    inputs: str = "raw"
     arch: str = "mlp"
     hidden: int = 0
     card_dim: int = 32
@@ -72,7 +78,9 @@ class ReplayBCConfig:
 def load_data(path, max_placement=8):
     d = np.load(path)
     keep = d["placement"] <= max_placement
-    return {k: d[k][keep] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    d = {k: d[k][keep] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    d["features"] = with_sell_values(d["features"], d["cards"])
+    return d
 
 
 def split_by_game(game, val_frac, seed):
