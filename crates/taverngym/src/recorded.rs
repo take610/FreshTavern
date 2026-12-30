@@ -17,10 +17,12 @@ use serde::Deserialize;
 use crate::actions::{A_END, Action, N_BOARD, N_HAND};
 use crate::bot;
 use crate::cards::db;
+use crate::combat::CombatOutcome;
 use crate::config::RulesConfig;
 use crate::engine::Game;
 use crate::replay::{SnapCard, Snapshot, apply_bonuses, game_from_snapshot, hand_card, minion};
-use crate::state::{Item, Pending};
+use crate::rng::Rng;
+use crate::state::{Item, Pending, Player};
 use crate::types::PlayerId;
 
 /// One player's recorded game.
@@ -89,6 +91,64 @@ impl Recording {
     }
 }
 
+/// Put the warband, the minions in hand, the Tier and the bonuses `rec` had on turn `turn` on
+/// seat `p`.
+fn field(g: &mut Game, p: PlayerId, rec: &Recording, turn: u32) {
+    let snap = rec.at(turn);
+    // A card that is not a minion any more is left out, like in a scouted warband.
+    let board = snap
+        .board
+        .iter()
+        .filter_map(|c| minion(g, c).ok())
+        .collect();
+    // The minions in hand too: some warbands fight with them (Choral Mrrrglr).
+    let hand = snap
+        .hand
+        .iter()
+        .filter_map(|c| minion(g, c).ok())
+        .map(|m| hand_card(m.eid, Item::Minion(m)))
+        .collect();
+    let pl = &mut g.players[p];
+    pl.board = board;
+    pl.hand = hand;
+    pl.tier = snap.tier.clamp(1, 7);
+    apply_bonuses(pl, snap);
+}
+
+/// How the warband of seat `p` would do against the one `rec` had on this turn: a combat on a
+/// copy of the game, with the random stream `seed`. Run [`end_alone`] on the game first.
+pub fn duel(g: &Game, p: PlayerId, rec: &Recording, seed: u64) -> CombatOutcome {
+    let mut g = g.clone();
+    g.rng = Rng::new(seed);
+    let foe = (p + 1) % g.players.len();
+    // A player without a past: the recording says nothing of trinkets or Quests.
+    g.players[foe] = Player::new(foe);
+    g.players[foe].hero = rec.hero.as_deref().and_then(|h| db().find(h));
+    let turn = g.turn;
+    field(&mut g, foe, rec, turn);
+    g.simulate_combat(p, Some(foe), None)
+}
+
+/// Seat `p` ends its turn, with its end-of-turn effects, and nobody fights yet. Returns whether
+/// it is still alive.
+pub fn end_alone(g: &mut Game, p: PlayerId) -> bool {
+    let foe = (p + 1) % g.players.len();
+    let other = &mut g.players[foe];
+    (other.alive, other.ended_turn) = (true, false);
+    other.health = other.health.max(1);
+    let turn = g.turn;
+    g.end_turn(p).is_ok() && g.turn == turn && g.players[p].alive && g.players[p].health > 0
+}
+
+/// The warband `a` had at the end of turn `turn` against the one of `b`.
+pub fn versus(a: &Recording, b: &Recording, turn: u32, seed: u64) -> CombatOutcome {
+    let mut g = Game::new(seed, RulesConfig::default());
+    g.turn = turn;
+    g.players[0] = Player::new(0);
+    field(&mut g, 0, a, turn);
+    duel(&g, 0, b, seed)
+}
+
 /// Seat `p` plays its turn as recorded. Returns whether it took any action, like
 /// [`bot::play_turn`].
 pub fn play_turn(g: &mut Game, p: PlayerId, rec: &Recording) -> bool {
@@ -112,25 +172,7 @@ pub fn play_turn(g: &mut Game, p: PlayerId, rec: &Recording) -> bool {
             acted = true;
             continue;
         }
-        let snap = rec.at(g.turn);
-        // A card that is not a minion any more is left out, like in a scouted warband.
-        let board = snap
-            .board
-            .iter()
-            .filter_map(|c| minion(g, c).ok())
-            .collect();
-        // The minions in hand too: some warbands fight with them (Choral Mrrrglr).
-        let hand = snap
-            .hand
-            .iter()
-            .filter_map(|c| minion(g, c).ok())
-            .map(|m| hand_card(m.eid, Item::Minion(m)))
-            .collect();
-        let pl = &mut g.players[p];
-        pl.board = board;
-        pl.hand = hand;
-        pl.tier = snap.tier.clamp(1, 7);
-        apply_bonuses(pl, snap);
+        field(g, p, rec, g.turn);
         // Ending the turn may start the combat and the next turn: that is for the next call.
         return g.apply_index(p, A_END).is_ok() || acted;
     }

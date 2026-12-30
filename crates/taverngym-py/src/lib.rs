@@ -320,10 +320,71 @@ impl PyPool {
             .map_err(PyValueError::new_err)?;
         Ok((f32_bytes(py, &f), i32_bytes(py, &c), PyBytes::new(py, &m)))
     }
+    /// The games `idx` (ascending), each before its End Turn, against `recs[picks]`, as many per
+    /// game (`Pool::duels`): (result, damage) f32 pairs as bytes.
+    fn duels<'py>(
+        &mut self,
+        py: Python<'py>,
+        idx: Vec<usize>,
+        recs: PyRef<'_, PyRecordings>,
+        picks: Vec<usize>,
+        seeds: Vec<u64>,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let list = &recs.list;
+        let out = py
+            .detach(|| self.pool.duels(&idx, list, &picks, &seeds))
+            .map_err(PyValueError::new_err)?;
+        Ok(f32_bytes(py, out.as_flattened()))
+    }
     /// One action for each game of `idx` (ascending); an illegal one ends its game.
     fn step(&mut self, py: Python<'_>, idx: Vec<usize>, actions: Vec<usize>) -> PyResult<()> {
         py.detach(|| self.pool.step(&idx, &actions))
             .map_err(PyValueError::new_err)
+    }
+}
+
+/// The games of a `taverngym.replay boards` list (`taverngym::recorded`), to fight against.
+#[pyclass(name = "Recordings")]
+struct PyRecordings {
+    list: Vec<taverngym::recorded::Recording>,
+}
+
+#[pymethods]
+impl PyRecordings {
+    #[new]
+    fn new(json: &str) -> PyResult<Self> {
+        let list: Vec<taverngym::recorded::Recording> =
+            serde_json::from_str(json).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let list = list
+            .into_iter()
+            .map(|r| r.prepare())
+            .collect::<Result<_, _>>()
+            .map_err(PyValueError::new_err)?;
+        Ok(PyRecordings { list })
+    }
+    fn __len__(&self) -> usize {
+        self.list.len()
+    }
+    /// The last turn of each.
+    fn last_turns(&self) -> Vec<u32> {
+        self.list.iter().map(|r| r.last_turn()).collect()
+    }
+    /// (1 win / 0 tie / -1 loss, damage dealt or taken) of recording `a` against `other`'s `b`
+    /// with the warbands of turn `turn`.
+    fn versus(
+        &self,
+        a: usize,
+        other: PyRef<'_, PyRecordings>,
+        b: usize,
+        turn: u32,
+        seed: u64,
+    ) -> PyResult<(i32, i32)> {
+        let (Some(a), Some(b)) = (self.list.get(a), other.list.get(b)) else {
+            return Err(PyValueError::new_err("no such recording"));
+        };
+        let o = taverngym::recorded::versus(a, b, turn, seed);
+        let sign = [1, -1, 0][o.winner as usize];
+        Ok((sign, sign * o.damage))
     }
 }
 
@@ -679,6 +740,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySoloEnv>()?;
     m.add_class::<PyBatchEnv>()?;
     m.add_class::<PyPool>()?;
+    m.add_class::<PyRecordings>()?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(game_version, m)?)?;
     m.add_function(wrap_pyfunction!(server_rules_version, m)?)?;

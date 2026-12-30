@@ -6,6 +6,7 @@ use crate::batch::par_chunks;
 use crate::engine::Game;
 use crate::guard;
 use crate::obs::{OBS_CARDS, OBS_FLOATS, observe};
+use crate::recorded::{self, Recording};
 use crate::rng::Rng;
 use crate::types::PlayerId;
 
@@ -16,7 +17,8 @@ pub struct Pool {
     threads: usize,
 }
 
-/// One copy to make: of position `from`, with the random stream `seed`, after `action`.
+/// One copy to make: of position `from`, with the random stream `seed`, after `action`
+/// ([`N_ACTIONS`]: the position as it is).
 #[derive(Clone, Copy, Debug)]
 pub struct Fork {
     pub from: usize,
@@ -54,7 +56,9 @@ impl Pool {
                 let mut copy = starts[f.from].clone();
                 copy.rng = Rng::new(f.seed);
                 *g = Some(copy);
-                apply(g, seat, f.action);
+                if f.action != N_ACTIONS {
+                    apply(g, seat, f.action);
+                }
             }
         });
         Ok(Pool {
@@ -124,6 +128,62 @@ impl Pool {
         Ok(())
     }
 
+    /// What happens if the games `idx`, each before its End Turn, end the turn and fight the
+    /// warbands of the recordings `picks` (`k` per game) on their turn, with the random streams
+    /// `seeds`: per fight, 1 for a win, 0 for a tie, -1 for a loss, and the damage dealt (taken:
+    /// negative), under the damage cap. A game that can't be played on loses every fight. The
+    /// games are left as they are.
+    pub fn duels(
+        &mut self,
+        idx: &[usize],
+        recs: &[Recording],
+        picks: &[usize],
+        seeds: &[u64],
+    ) -> Result<Vec<[f32; 2]>, String> {
+        if idx.is_empty() {
+            return Ok(vec![]);
+        }
+        if picks.len() != seeds.len() || !picks.len().is_multiple_of(idx.len()) {
+            return Err("the same number of picks per game, and a seed for each".into());
+        }
+        if let Some(r) = picks.iter().find(|r| **r >= recs.len()) {
+            return Err(format!("no recording {r}"));
+        }
+        let k = picks.len() / idx.len();
+        let mut out = vec![[-1.0, -30.0]; picks.len()];
+        if k == 0 {
+            return Ok(out);
+        }
+        let (seat, threads) = (self.seat, self.threads);
+        let games = self.picked(idx)?;
+        let mut jobs: Vec<_> = games
+            .into_iter()
+            .zip(picks.chunks(k).zip(seeds.chunks(k)))
+            .collect();
+        let mut rows: Vec<_> = out.chunks_mut(k).collect();
+        par_chunks(threads, &mut jobs, &mut rows, 1, |_, jobs, rows| {
+            for ((g, (picks, seeds)), row) in jobs.iter().zip(rows) {
+                let Some(g) = g else { continue };
+                let ended = guard::catch(|| {
+                    let mut g = g.clone();
+                    recorded::end_alone(&mut g, seat).then_some(g)
+                });
+                let Some(Some(g)) = ended else { continue };
+                let cap = g
+                    .cfg
+                    .damage_cap(g.turn, g.alive_count())
+                    .unwrap_or(i32::MAX);
+                for ((r, seed), cell) in picks.iter().zip(*seeds).zip(row.iter_mut()) {
+                    if let Some(o) = guard::catch(|| recorded::duel(&g, seat, &recs[*r], *seed)) {
+                        let sign = [1.0, -1.0, 0.0][o.winner as usize];
+                        *cell = [sign, sign * o.damage.min(cap) as f32];
+                    }
+                }
+            }
+        });
+        Ok(out)
+    }
+
     /// One action for each of the games `idx`. An illegal one, or one whose effect runs away,
     /// ends that game.
     pub fn step(&mut self, idx: &[usize], actions: &[usize]) -> Result<(), String> {
@@ -187,5 +247,44 @@ mod tests {
         assert_eq!(serde_json::to_string(&g).unwrap(), before);
         assert!(pool.step(&[1, 0], &[0, 0]).is_err());
         assert!(Pool::new(&[&g], &[], 9, 1).is_err());
+    }
+    #[test]
+    fn duels_favour_the_stronger_warband_and_leave_the_games_alone() {
+        let mut g = Game::new(5, RulesConfig::default());
+        while g.turn < 5 {
+            for p in 0..8 {
+                if g.needs_action(p) {
+                    bot::play_turn(&mut g, p);
+                }
+            }
+        }
+        while !g.players[0].pending.is_empty() {
+            g.apply(0, Action::Choose(0)).unwrap();
+        }
+        let rec = |atk: i32, hp: i32| {
+            let r = serde_json::json!({"placement": 1, "turns": [{"turn": 1, "tier": 1,
+                "health": 30, "gold": 0, "board": [{"id": "BG36_098", "atk": atk, "hp": hp}]}]});
+            serde_json::from_value::<Recording>(r)
+                .unwrap()
+                .prepare()
+                .unwrap()
+        };
+        let recs = [rec(1, 1), rec(500, 9000)];
+        let as_is = Fork {
+            from: 0,
+            seed: 1,
+            action: N_ACTIONS,
+        };
+        let mut pool = Pool::new(&[&g], &[as_is, as_is], 0, 2).unwrap();
+        let before = serde_json::to_string(&pool.games[1]).unwrap();
+        let out = pool
+            .duels(&[0, 1], &recs, &[0, 1, 1, 0], &[3, 4, 4, 3])
+            .unwrap();
+        assert_eq!((out[0][0], out[1][0]), (1.0, -1.0));
+        assert!(out[0][1] > 0.0 && out[1][1] < 0.0);
+        assert_eq!((out[0], out[1]), (out[3], out[2]), "same seed, same fight");
+        assert_eq!(serde_json::to_string(&pool.games[1]).unwrap(), before);
+        assert!(pool.duels(&[0], &recs, &[2], &[1]).is_err());
+        assert!(pool.duels(&[0, 1], &recs, &[0], &[1]).is_err());
     }
 }

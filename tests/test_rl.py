@@ -1076,6 +1076,35 @@ def test_improve_compares_actions_and_learns_from_them(tmp_path, capsys):
     assert "WARNING" not in capsys.readouterr().out
 
 
+def test_improve_scores_late_warbands_by_duels(tmp_path):
+    from taverngym import N_ACTIONS
+    from taverngym._core import Pool
+    from taverngym.rl import improve
+
+    recs = load_boards(boards_file(tmp_path), "train")
+    env = BatchEnv(2, seed=0)
+    for _ in range(60):
+        env.step(env.bot_actions())
+    duels = improve.Duels(recs, 3)
+    rng = np.random.default_rng(0)
+    assert len(duels.draw(99, rng)) == 3
+    pool = Pool([env.game(0), env.game(1)], [0, 1], [1, 2], [N_ACTIONS] * 2)
+    picks = np.zeros((2, 3), int)
+    won = duels.fight(pool, [0, 1], picks, np.arange(1, 7).reshape(2, 3))
+    assert won.shape == (2,) and (abs(won) <= 1).all()
+
+    init = tmp_path / "init.pt"
+    save_checkpoint(init, ActorCritic.for_env(**SMALL))
+    cfg = improve.ImproveConfig(
+        run=str(tmp_path / "run"), init=str(init), boards=str(boards_file(tmp_path)), rounds=1,
+        labels=16, label_batch=8, games=8, from_turn=2, practice_share=0.0, candidates=3,
+        min_prob=0.0, rollouts=2, epochs=1, minibatch=8, eval_every=0, env_threads=2,
+        torch_threads=1, duels=2, duel_turn=2, device="cpu")
+    improve.train(cfg)
+    rec = json.loads((tmp_path / "run" / "log.jsonl").read_text())
+    assert rec["labels"] >= 16 and np.isfinite(rec["gain"])
+
+
 def test_a_low_temperature_nears_the_likeliest_action():
     torch.manual_seed(0)
     model = ActorCritic.for_env(**SMALL)

@@ -10,14 +10,19 @@ of an action is what the warband came to at the end of the turn:
 
     log(total stats + 20) / stats_scale + the critic's value / value_scale
 
-averaged over the rollouts. The critic (`--critic`, or else `--init`) never changes. Take it from
-PPO: a run does not learn how games end, and the one run judged by the network of an earlier run
-got worse (FINDINGS F33). To go on from a run in a new directory, pass its network as `--init` and the
-critic it had as `--critic`. The critic sees the position without its unspent Gold
-(`turn_end_value`). With the critic of the network in training and the Gold left in, the policy
-learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and
-another luck in the next one, so an action does not look good because of a Tavern that only this
-position had.
+averaged over the rollouts. From turn `duel_turn` on, `--duels N` takes the place of the stats: the
+warband ends the turn and fights the warbands that N human games of the `train` boards had on that
+turn, and the score has the mean result (1 for a win, 0 for a tie, -1 for a loss) / duel_scale. For
+human warbands of turn 9 and later that says more about the final placement than the stats do
+(FINDINGS F34).
+
+The critic (`--critic`, or else `--init`) never changes. Take it from PPO: a run does not learn how
+games end, and the one run judged by the network of an earlier run got worse (FINDINGS F33). To go
+on from a run in a new directory, pass its network as `--init` and the critic it had as `--critic`.
+The critic sees the position without its unspent Gold (`turn_end_value`). With the critic of the
+network in training and the Gold left in, the policy learns to end its turns early (FINDINGS F27).
+All candidates meet the same luck in rollout `r` and another luck in the next one, so an action does
+not look good because of a Tavern that only this position had.
 
 A round collects `labels` such decisions, half of the games beginning from human positions
 (`BatchEnv.set_practice`), and then trains on those of the last `keep_rounds` rounds:
@@ -80,6 +85,9 @@ class ImproveConfig:
     boards_share: float = 0.5
     stats_scale: float = 0.06
     value_scale: float = 0.02
+    duels: int = 0
+    duel_turn: int = 9
+    duel_scale: float = 0.06
     beta: float = 1.0
     epochs: int = 4
     minibatch: int = 512
@@ -150,10 +158,32 @@ def play_out(model, critic, pool, temperature, max_actions=100):
     return stats, values
 
 
-def compare(model, critic, games, obs, cfg, rng):
+class Duels:
+    """The human warbands of a list of recordings, to fight at the end of a turn."""
+
+    def __init__(self, recordings, n):
+        from taverngym._core import Recordings
+
+        self.recs, self.n = Recordings(json.dumps(recordings)), n
+        self.last = np.array(self.recs.last_turns())
+
+    def draw(self, turn, rng):
+        """`n` recordings that got to `turn` (any, when none did)."""
+        alive = np.flatnonzero(self.last >= min(turn, self.last.max()))
+        return rng.choice(alive, self.n, replace=len(alive) < self.n)
+
+    def fight(self, pool, idx, picks, seeds):
+        """The mean result of each game `idx` of `pool` against its row of `picks`."""
+        out = pool.duels(list(map(int, idx)), self.recs, picks.ravel().tolist(),
+                         seeds.ravel().tolist())
+        return np.frombuffer(out, dtype="<f4").reshape(len(idx), self.n, 2)[..., 0].mean(1)
+
+
+def compare(model, critic, games, obs, cfg, rng, duels=None):
     """The scores of the candidate actions of each position in `games` (seat 0 to act), whose
     observations are `obs`: a list of (actions, scores [actions, rollouts], probabilities), None
     where the policy sees fewer than two candidates."""
+    from taverngym import N_ACTIONS
     from taverngym._core import Pool
 
     f, c, m = obs
@@ -172,17 +202,37 @@ def compare(model, critic, games, obs, cfg, rng):
                 [int(cands[i][k]) for i, k, _ in jobs], 0, cfg.env_threads)
     stats, values = play_out(model, critic, pool, cfg.temperature)
 
-    def score(s, v):
-        return np.log(s + 20) / cfg.stats_scale + v / cfg.value_scale
+    def score(s, v, won=np.nan):
+        army = np.log(s + 20) / cfg.stats_scale if np.isnan(won) else won / cfg.duel_scale
+        return army + v / cfg.value_scale
+
+    # All candidates of a position meet the same warbands with the same luck in rollout `r`.
+    won, won_now = np.full(len(jobs), np.nan), np.full((len(games), cfg.rollouts), np.nan)
+    turn = np.round(f[:, 0] * 20)
+    if duels is not None and (turn >= cfg.duel_turn).any():
+        picks = np.stack([[duels.draw(t, rng) for _ in range(cfg.rollouts)] for t in turn])
+        luck = rng.integers(1, 2**63, picks.shape)
+        at = np.array([k for k, (i, _, _) in enumerate(jobs)
+                       if turn[i] >= cfg.duel_turn and not np.isnan(stats[k])], int)
+        if len(at):
+            i, r = np.array([(jobs[k][0], jobs[k][2]) for k in at]).T
+            won[at] = duels.fight(pool, at, picks[i, r], luck[i, r])
+        ends = [(i, r) for i, top in enumerate(cands) for r in range(cfg.rollouts)
+                if len(top) > 1 and A_END in top and turn[i] >= cfg.duel_turn]
+        if ends:
+            i, r = np.array(ends).T
+            now = Pool(games, i.tolist(), [int(seeds[a, b]) for a, b in ends],
+                       [N_ACTIONS] * len(ends), 0, cfg.env_threads)
+            won_now[i, r] = duels.fight(now, np.arange(len(ends)), picks[i, r], luck[i, r])
 
     out = [None if len(top) < 2 else np.full((len(top), cfg.rollouts), np.nan) for top in cands]
-    for (i, k, r), s, v in zip(jobs, stats, values):
-        out[i][k, r] = score(s, v)
+    for (i, k, r), s, v, w in zip(jobs, stats, values, won):
+        out[i][k, r] = score(s, v, w)
     for i, top in enumerate(cands):
         if out[i] is None:
             continue
         for k in np.flatnonzero(top == A_END):
-            out[i][k] = score(warband_stats(f[i], c[i]), value[i])
+            out[i][k] = [score(warband_stats(f[i], c[i]), value[i], w) for w in won_now[i]]
         # An action that ended the game (it killed the hero) is the worst there is.
         bad = np.isnan(out[i])
         if bad.all():
@@ -216,6 +266,9 @@ class Collector:
         from taverngym import BatchEnv
 
         self.cfg, self.rng = cfg, np.random.default_rng(seed)
+        if cfg.duels and not recordings:
+            raise ValueError("--duels needs --boards")
+        self.duels = Duels(recordings, cfg.duels) if cfg.duels else None
         self.env = BatchEnv(cfg.games, seed=seed, controlled=(0,), config=rules,
                             threads=cfg.env_threads)
         if recordings:
@@ -253,7 +306,7 @@ class Collector:
                     early.append(keep(f[j], c[j], m[j], None))
             if len(games) >= cfg.label_batch:
                 obs = tuple(np.stack(x) for x in zip(*wait))
-                for w, got in zip(wait, compare(model, critic, games, obs, cfg, rng)):
+                for w, got in zip(wait, compare(model, critic, games, obs, cfg, rng, self.duels)):
                     if got is not None:
                         rows.append(keep(*w, advantages(*got, N_ACTIONS)))
                         if cfg.rollouts > 1:
