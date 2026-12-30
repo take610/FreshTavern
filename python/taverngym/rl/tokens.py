@@ -11,10 +11,17 @@ With `pair` (new networks), the score of buying a card also gets a term for each
 warband and of the hand: how well the two go together, whatever else is on the board. Together with
 the task of `taverngym.rl.fit` it makes purchases follow the warband (docs/FINDINGS.md, F15).
 
+With `inputs="digits"` the network also gets the turn, health, armor and Gold as base-4 digits
+(`digits`), on every token and as a term of each card's own for buying, selling and playing it,
+and of the opponents only the next one. At the size they have in the observation it hardly looks
+at these numbers, and the other opponents do not help it (docs/FINDINGS.md, F28).
+
 A card's embedding is a function of its attributes (Tier, types, keywords, words of its text:
 `taverngym.pick.cards.CardTable`) plus a vector of its own, so that a card seen rarely starts
 from what it says.
 """
+
+import math
 
 import torch
 from torch import nn
@@ -25,6 +32,23 @@ from taverngym.rl.model import PolicyBase, symlog
 N_MISC = 19  # hero, powers, Deity, choice source, Quests with rewards, Secrets (obs.rs)
 N_TRINKETS = 8
 PAIR_DIM = 32
+INPUTS = ("raw", "digits")
+F_NEXT = 8  # "is the next opponent" among an opponent's public numbers (obs.rs)
+# What `digits` writes in base 4: (global feature, its scale in obs.rs, digits).
+DIGITS = ((0, 20, 3), (5, 40, 3), (6, 20, 3), (7, 10, 4))  # turn, health, armor, Gold
+N_DIGITS = sum(n for _, _, n in DIGITS) + 7 + 2
+
+
+def digits(features):
+    """[B, N_DIGITS]: turn, health, armor and Gold in base 4 (each digit's logarithm, 0 to 1), a
+    flag per Tavern Tier, and whether the last combat was won and lost."""
+    out = []
+    for i, scale, n in DIGITS:
+        v = (features[:, i] * scale).round().clamp(0, 4 ** n - 1)
+        out += [torch.log1p(torch.floor(v / 4 ** k) % 4) / math.log(4) for k in range(n)]
+    tier = (features[:, 10] * 6).round()
+    out += [(tier == k).float() for k in range(1, 8)]
+    return torch.stack(out + [(features[:, 27] > 0.5).float(), (features[:, 28] > 0.5).float()], 1)
 
 
 class _Block(nn.Module):
@@ -47,14 +71,17 @@ class _Block(nn.Module):
 
 class TokenActorCritic(PolicyBase):
     def __init__(self, obs_floats, obs_cards, n_cards, n_actions, attr_dim, hidden=128, layers=3,
-                 heads=4, pair=False):
+                 heads=4, pair=False, inputs="raw"):
         super().__init__()
+        if inputs not in INPUTS:
+            raise ValueError(f"--inputs {inputs}: one of {INPUTS}")
         self.amp = False
         import taverngym
 
         self.dims = {"arch": "tokens", "obs_floats": obs_floats, "obs_cards": obs_cards,
                      "n_cards": n_cards, "n_actions": n_actions, "attr_dim": attr_dim,
-                     "hidden": hidden, "layers": layers, "heads": heads, "pair": pair}
+                     "hidden": hidden, "layers": layers, "heads": heads, "pair": pair,
+                     "inputs": inputs}
         g = self.lay = dict(taverngym.layout())
         self.n_glob = (g["GLOBAL_F"] + g["N_QUESTS"] * g["QUEST_F"] + g["PENDING_KINDS"])
         n_opp = g["N_OPP"] * g["N_BOARD"]
@@ -92,6 +119,12 @@ class TokenActorCritic(PolicyBase):
             self.pair_shop, self.pair_board, self.pair_hand = (
                 nn.Linear(d, PAIR_DIM, bias=False) for _ in range(3))
             nn.init.normal_(self.pair_shop.weight, std=0.02)
+        self.inputs = inputs
+        if inputs == "digits":
+            self.digits = nn.Linear(N_DIGITS, d, bias=False)
+            self.card_digits = nn.Embedding(n_cards, N_DIGITS)
+            nn.init.zeros_(self.digits.weight)
+            nn.init.zeros_(self.card_digits.weight)
         self.v = nn.Linear(d, 1)
         for m in (self.pi_glob, self.pi_board, self.pi_buy, self.pi_choose, self.pi_play,
                   self.mag_q, self.move_q):
@@ -164,6 +197,13 @@ class TokenActorCritic(PolicyBase):
         have = self.pair_board(board).sum(1) + self.pair_hand(hand).sum(1)
         return (self.pair_shop(shop) @ have.unsqueeze(-1))[..., 0] / PAIR_DIM ** 0.5
 
+    def _by_digits(self, features, cards):
+        """What the digits add for each card of the warband, the hand and the Tavern."""
+        g = self.lay
+        n = [g["N_BOARD"], g["N_HAND"], g["N_SHOP"]]
+        own = self.card_digits(cards[:, N_MISC:N_MISC + sum(n)])
+        return (own @ digits(features).unsqueeze(-1))[..., 0].split(n, 1)
+
     def encode(self, features, cards):
         """The tokens after attention: rest of the observation, warband, hand, Tavern, choices."""
         g, x, n = self.lay, symlog(features), len(features)
@@ -192,17 +232,27 @@ class TokenActorCritic(PolicyBase):
         toks.append(e[:, misc] + self.zone.weight[5])
         seen.append(cards[:, misc] > 0)
         at_c += N_TRINKETS
-        # An opponent: its public numbers, its hero and the warband it was last seen with.
+        # An opponent (with "digits", the next one alone): its public numbers, its hero and the
+        # warband it was last seen with.
         no, nb = g["N_OPP"], g["N_BOARD"]
         pub = x[:, at_f:at_f + no * g["OPP_F"]].reshape(n, no, -1)
         at_f += no * g["OPP_F"]
         mf = x[:, at_f:at_f + no * nb * g["MINION_F"]].reshape(n, no, nb, -1)
         there = (mf[..., 0] > 0).unsqueeze(-1)
-        band = self.minion(mf) + e[:, at_c + no:at_c + no + no * nb].reshape(n, no, nb, -1)
+        hero = e[:, at_c:at_c + no]
+        band = e[:, at_c + no:at_c + no + no * nb].reshape(n, no, nb, -1)
+        if self.inputs == "digits":
+            is_next = (pub[..., F_NEXT] > 0).to(x.dtype)[:, None]  # [B, 1, N_OPP], one at most
+            pub, hero = is_next @ pub, is_next @ hero
+            mf, band = ((is_next @ z.flatten(2)).reshape(n, 1, nb, -1) for z in (mf, band))
+            there, no = (mf[..., 0] > 0).unsqueeze(-1), 1
+        band = self.minion(mf) + band
         band = (band * there).sum(2) / there.sum(2).clamp(min=1)
-        toks.append(self.opp(pub) + e[:, at_c:at_c + no] + band + self.zone.weight[6])
+        toks.append(self.opp(pub) + hero + band + self.zone.weight[6])
         seen.append(pub[..., 0] > 0)
         t, seen = torch.cat(toks, 1), torch.cat(seen, 1)
+        if self.inputs == "digits":
+            t = t + self.digits(digits(features)).unsqueeze(1)
         # Most slots are empty, and no token looks at an empty one: leave out as many as the
         # fullest observation of the batch allows. What comes out for an empty slot scores only
         # illegal actions.
@@ -232,9 +282,13 @@ class TokenActorCritic(PolicyBase):
         buy = self.pi_buy(shop)[..., 0]
         if self.pair:
             buy = buy + self._pairs(cards)
+        sell, play = on_board[..., 0], self.pi_play(hand)
+        if self.inputs == "digits":
+            on_sell, on_play, on_buy = self._by_digits(features, cards)
+            sell, play, buy = sell + on_sell, play + on_play.unsqueeze(-1), buy + on_buy
         logits = torch.cat([  # in the order of the actions (taverngym.layout)
-            self.pi_glob(glob[:, 0]), buy, on_board[..., 0],
-            on_board[..., 1], self.pi_choose(choice)[..., 0], self.pi_play(hand).flatten(1),
+            self.pi_glob(glob[:, 0]), buy, sell,
+            on_board[..., 1], self.pi_choose(choice)[..., 0], play.flatten(1),
             magnetize.flatten(1), move.flatten(1)], 1)
         logits = logits.masked_fill(~mask, torch.finfo(torch.float32).min)
         return logits, self.v(glob[:, 0]).squeeze(-1)

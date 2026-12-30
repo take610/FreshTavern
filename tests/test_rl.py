@@ -1112,3 +1112,42 @@ def test_sell_values_follow_the_observation_and_old_networks_load(tmp_path):
     lost = x[0].clone()
     lost[:, -n] = 1.0  # the first minion of the warband sells for 5
     assert not torch.allclose(got(lost, *x[1:])[1], got(*x)[1])
+
+
+def test_digits_and_the_next_opponent_only():
+    from taverngym.rl.tokens import N_DIGITS, TokenActorCritic, digits
+
+    f = torch.zeros(1, taverngym.OBS_FLOATS)
+    f[0, 0], f[0, 5], f[0, 6], f[0, 7], f[0, 10], f[0, 28] = 11 / 20, 40 / 40, 5 / 20, 3.7, 4 / 6, 1
+    d = digits(f)[0]
+    assert d.shape == (N_DIGITS,)
+    # 11 = 23, 40 = 220, 5 = 11 and 37 = 211 in base 4, the lowest digit first
+    want = [3, 2, 0, 0, 2, 2, 1, 1, 0, 1, 1, 2, 0]
+    assert (torch.expm1(d[:13] * np.log(4)).round().int().tolist()) == want
+    assert d[13:].tolist() == [0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+    env, g = BatchEnv(8, seed=3), dict(taverngym.layout())
+    for _ in range(400):
+        env.step(env.bot_actions())
+    o = env.observe()
+    x = [torch.as_tensor(o["features"]), torch.as_tensor(o["cards"]).long(),
+         torch.as_tensor(o["action_mask"])]
+    torch.manual_seed(0)
+    model = TokenActorCritic.for_env(hidden=32, layers=1, pair=True, inputs="digits")
+    base = model(*x)
+    opp = g["N_OPP"] * (g["OPP_F"] + g["N_BOARD"] * g["MINION_F"])
+    at = taverngym.OBS_FLOATS - g["SELL_F"] - opp
+    pub = x[0][:, at:at + g["N_OPP"] * g["OPP_F"]].reshape(len(x[0]), g["N_OPP"], -1)
+    assert (pub[..., 8].sum(1) <= 1).all() and pub[..., 8].any()
+
+    def tiers(which):  # another Tavern Tier for these opponents
+        p = pub.clone()
+        p[..., 4] += which.float()
+        y = x[0].clone()
+        y[:, at:at + g["N_OPP"] * g["OPP_F"]] = p.flatten(1)
+        return model(y, *x[1:])
+
+    assert all(torch.equal(a, b) for a, b in zip(tiers(pub[..., 8] == 0), base))
+    assert not torch.allclose(tiers(pub[..., 8] > 0)[1], base[1])
+    (base[0].exp().sum() + base[1].sum()).backward()
+    assert model.digits.weight.grad.any() and model.card_digits.weight.grad.any()
