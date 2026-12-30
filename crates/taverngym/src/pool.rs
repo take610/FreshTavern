@@ -1,8 +1,8 @@
 //! Many independent copies of positions, played on in parallel: the rollouts that compare the
 //! candidate actions of a decision (`python/taverngym/rl/improve.py`).
 
-use crate::actions::N_ACTIONS;
-use crate::batch::par_chunks;
+use crate::actions::{A_END, N_ACTIONS};
+use crate::batch::{advance, par_chunks};
 use crate::engine::Game;
 use crate::guard;
 use crate::obs::{OBS_CARDS, OBS_FLOATS, observe};
@@ -126,6 +126,58 @@ impl Pool {
             }
         });
         Ok(())
+    }
+
+    /// End the turn of the games `idx` and play on to the seat's next one. From here on the other
+    /// seats play the recordings `picks`, one per seat and game (the entry of the seat itself is
+    /// not used). Returns, per game, 0 or the seat's final placement if that came first; a game
+    /// that can't be played on is last.
+    pub fn next_turn(
+        &mut self,
+        idx: &[usize],
+        recs: &[Recording],
+        picks: &[usize],
+    ) -> Result<Vec<u8>, String> {
+        if let Some(r) = picks.iter().find(|r| **r >= recs.len()) {
+            return Err(format!("no recording {r}"));
+        }
+        let (seat, threads) = (self.seat, self.threads);
+        let mut games = self.picked(idx)?;
+        if games.is_empty() {
+            return Ok(vec![]);
+        }
+        let seats = picks.len() / games.len();
+        if seats * games.len() != picks.len()
+            || games
+                .iter()
+                .flat_map(|g| g.iter())
+                .any(|g| g.players.len() != seats)
+        {
+            return Err("one recording per seat of each game".into());
+        }
+        let mut jobs: Vec<_> = games.iter_mut().zip(picks.chunks(seats)).collect();
+        let mut out = vec![0; jobs.len()];
+        par_chunks(threads, &mut jobs, &mut out, 1, |_, jobs, out| {
+            for ((game, picks), place) in jobs.iter_mut().zip(out) {
+                apply(game, seat, A_END);
+                // The seat itself is played from outside.
+                let foes = picks.iter().enumerate();
+                let foes: Vec<_> = foes.map(|(p, r)| (p != seat).then_some(*r)).collect();
+                let went_on = game.as_mut().and_then(|g| {
+                    guard::catch(|| advance(g, &[seat], &foes, recs))?;
+                    Some(g.players[seat].placement)
+                });
+                *place = went_on.unwrap_or(seats as u8);
+                let waits = game.as_ref().is_some_and(|g| g.needs_action(seat));
+                if *place == 0 && !waits {
+                    *place = seats as u8;
+                }
+                if *place != 0 {
+                    ***game = None;
+                }
+            }
+        });
+        Ok(out)
     }
 
     /// What happens if the games `idx`, each before its End Turn, end the turn and fight the
@@ -286,5 +338,55 @@ mod tests {
         assert_eq!(serde_json::to_string(&pool.games[1]).unwrap(), before);
         assert!(pool.duels(&[0], &recs, &[2], &[1]).is_err());
         assert!(pool.duels(&[0, 1], &recs, &[0], &[1]).is_err());
+    }
+    #[test]
+    fn next_turn_plays_on_against_the_recordings() {
+        let mut g = Game::new(5, RulesConfig::default());
+        while !g.legal_mask(0)[A_END] {
+            for p in 1..8 {
+                if g.needs_action(p) {
+                    bot::play_turn(&mut g, p);
+                }
+            }
+            if !g.players[0].pending.is_empty() {
+                g.apply(0, Action::Choose(0)).unwrap();
+            }
+        }
+        let rec = |n: i32| {
+            let board = vec![serde_json::json!({"id": "BG36_098", "atk": n, "hp": n}); 7];
+            let turn = serde_json::json!({"turn": 1, "tier": 6, "health": 30, "gold": 0,
+                "board": board});
+            let r = serde_json::json!({"placement": 1, "turns": [turn]});
+            serde_json::from_value::<Recording>(r)
+                .unwrap()
+                .prepare()
+                .unwrap()
+        };
+        let recs = [rec(1), rec(900)];
+        let as_is = Fork {
+            from: 0,
+            seed: 1,
+            action: N_ACTIONS,
+        };
+        let mut pool = Pool::new(&[&g], &[as_is, as_is], 0, 2).unwrap();
+        assert!(pool.next_turn(&[0, 1], &recs, &[1; 15]).is_err());
+        assert_eq!(pool.next_turn(&[0, 1], &recs, &[1; 16]).unwrap(), [0, 0]);
+        let now = pool.games[0].as_ref().unwrap();
+        assert_eq!(now.turn, 2);
+        assert!(now.needs_action(0));
+        // Without a warband the seat is out before long, and its game is done.
+        let mut place = vec![0];
+        for _ in 0..40 {
+            if place[0] != 0 {
+                break;
+            }
+            let g = pool.games[1].as_mut().unwrap();
+            while !g.players[0].pending.is_empty() {
+                g.apply(0, Action::Choose(0)).unwrap();
+            }
+            place = pool.next_turn(&[1], &recs, &[1; 8]).unwrap();
+        }
+        assert!(place[0] > 1);
+        assert!(pool.games[1].is_none());
     }
 }

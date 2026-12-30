@@ -1104,6 +1104,24 @@ def test_improve_scores_late_warbands_by_duels(tmp_path):
     rec = json.loads((tmp_path / "run" / "log.jsonl").read_text())
     assert rec["labels"] >= 16 and np.isfinite(rec["gain"])
 
+    # Two more turns before the score; upgrading the Tavern is always tried.
+    cfg.run, cfg.horizon = str(tmp_path / "far"), 2
+    model = load_checkpoint(init)[0].eval()
+    env = BatchEnv(4, seed=1, controlled=(0,))
+    o = env.observe()
+    while not o["action_mask"][:, improve.A_UPGRADE].any():
+        env.step(env.bot_actions())
+        o = env.observe()
+    at = np.flatnonzero(o["action_mask"][:, improve.A_UPGRADE])
+    obs = tuple(o[k][at] for k in ("features", "cards", "action_mask"))
+    games = [env.game(int(i)) for i in at]
+    foe = improve.Duels(recs, 8)
+    for got in improve.compare(model, model, games, obs, cfg, rng, duels, foe):
+        assert improve.A_UPGRADE in got[0] and np.isfinite(got[1]).all()
+    improve.train(cfg)
+    rec = json.loads((tmp_path / "far" / "log.jsonl").read_text())
+    assert rec["labels"] >= 16 and np.isfinite(rec["gain"])
+
 
 def test_a_low_temperature_nears_the_likeliest_action():
     torch.manual_seed(0)

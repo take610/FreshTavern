@@ -320,6 +320,21 @@ impl PyPool {
             .map_err(PyValueError::new_err)?;
         Ok((f32_bytes(py, &f), i32_bytes(py, &c), PyBytes::new(py, &m)))
     }
+    /// End the turn of the games `idx` (ascending) and play on to the seat's next one, the other
+    /// seats playing `recs[picks]` (`Pool::next_turn`): per game 0, or the final placement (u8).
+    fn next_turn<'py>(
+        &mut self,
+        py: Python<'py>,
+        idx: Vec<usize>,
+        recs: PyRef<'_, PyRecordings>,
+        picks: Vec<usize>,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let list = &recs.list;
+        let out = py
+            .detach(|| self.pool.next_turn(&idx, list, &picks))
+            .map_err(PyValueError::new_err)?;
+        Ok(PyBytes::new(py, &out))
+    }
     /// The games `idx` (ascending), each before its End Turn, against `recs[picks]`, as many per
     /// game (`Pool::duels`): (result, damage) f32 pairs as bytes.
     fn duels<'py>(

@@ -142,7 +142,7 @@ fn over(g: &Game) -> bool {
 
 /// Let the bot and recorded seats act until a controlled seat must act, or the game is over. A
 /// controlled seat that plays a recording counts as recorded.
-fn advance(
+pub(crate) fn advance(
     g: &mut Game,
     controlled: &[PlayerId],
     recorded: &[Option<usize>],
