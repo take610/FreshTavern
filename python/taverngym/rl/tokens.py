@@ -59,8 +59,12 @@ class TokenActorCritic(PolicyBase):
         self.n_glob = (g["GLOBAL_F"] + g["N_QUESTS"] * g["QUEST_F"] + g["PENDING_KINDS"])
         n_opp = g["N_OPP"] * g["N_BOARD"]
         items = g["N_HAND"] + g["N_SHOP"] + g["N_CHOICE"]
-        assert obs_floats == (self.n_glob + (g["N_BOARD"] + n_opp) * g["MINION_F"]
-                              + items * g["ITEM_F"] + g["N_OPP"] * g["OPP_F"])
+        self.at_sell = (self.n_glob + (g["N_BOARD"] + n_opp) * g["MINION_F"]
+                        + items * g["ITEM_F"] + g["N_OPP"] * g["OPP_F"])
+        # What each minion of the warband, the hand and the Tavern would sell for (obs.rs), at the
+        # end of the observation; older networks do not have it (`upgrade`).
+        self.n_sell = obs_floats - self.at_sell
+        assert self.n_sell in (0, g["SELL_F"])
         assert obs_cards == (N_MISC + g["N_BOARD"] + items + N_TRINKETS + g["N_OPP"] + n_opp)
         d = hidden
         # Filled by `for_env`, or from a checkpoint.
@@ -70,6 +74,10 @@ class TokenActorCritic(PolicyBase):
         with torch.no_grad():
             self.own.weight.normal_(std=0.02)[0] = 0
         self.minion, self.item = nn.Linear(g["MINION_F"], d), nn.Linear(g["ITEM_F"], d)
+        if self.n_sell:
+            # Starts at zero, so that a network that gets the input later plays as before.
+            self.sell = nn.Linear(1, d, bias=False)
+            nn.init.zeros_(self.sell.weight)
         self.glob, self.opp = nn.Linear(self.n_glob, d), nn.Linear(g["OPP_F"], d)
         self.zone, self.slot = nn.Embedding(7, d), nn.Embedding(g["N_CHOICE"], d)
         self.blocks = nn.ModuleList(_Block(d, heads) for _ in range(layers))
@@ -104,6 +112,20 @@ class TokenActorCritic(PolicyBase):
                 taverngym.N_ACTIONS, attr_dim=attrs.shape[1], **kw)
         m.attrs.copy_(attrs)
         return m
+
+    @staticmethod
+    def upgrade(ckpt, obs_floats):
+        """Let a checkpoint from before the sell values load into this build, where it plays as it
+        did. The optimizer's state no longer fits and is dropped."""
+        import taverngym
+
+        dims = ckpt["dims"]
+        if dims["obs_floats"] == obs_floats - dict(taverngym.layout())["SELL_F"]:
+            ckpt["dims"] = {**dims, "obs_floats": obs_floats}
+            ckpt["env"] = {**ckpt["env"], "obs_floats": obs_floats}
+            ckpt["model"] = {**ckpt["model"], "sell.weight": torch.zeros(dims["hidden"], 1)}
+            ckpt["optimizer"] = None
+        return ckpt
 
     @torch.no_grad()
     def load_card_encoder(self, enc):
@@ -150,12 +172,20 @@ class TokenActorCritic(PolicyBase):
         glob = x[:, :self.n_glob]
         toks = [self.glob(glob).unsqueeze(1) + self.zone.weight[0]]
         seen = [torch.ones(n, 1, dtype=torch.bool, device=x.device)]
+        if self.n_sell:
+            # 0 for the usual 1 Gold and up to 10: at the size of the other inputs the network
+            # hardly learns from it (docs/FINDINGS.md, F28).
+            more = (features[:, self.at_sell:] * 5 - 1).clamp(0, 4) * 2.5
+            sell = self.sell(more.unsqueeze(-1)).split(
+                [g["N_BOARD"], g["N_HAND"], g["N_SHOP"]], 1)
         for z, (count, width, lin) in enumerate((
                 (g["N_BOARD"], g["MINION_F"], self.minion), (g["N_HAND"], g["ITEM_F"], self.item),
                 (g["N_SHOP"], g["ITEM_F"], self.item), (g["N_CHOICE"], g["ITEM_F"], self.item)), 1):
             f = x[:, at_f:at_f + count * width].reshape(n, count, width)
             toks.append(lin(f) + e[:, at_c:at_c + count] + self.zone.weight[z]
                         + self.slot.weight[:count])
+            if self.n_sell and z <= len(sell):
+                toks[-1] = toks[-1] + sell[z - 1]
             seen.append(f[..., 0] > 0)  # every slot begins with "present"
             at_f, at_c = at_f + count * width, at_c + count
         misc = torch.cat([torch.arange(N_MISC), torch.arange(at_c, at_c + N_TRINKETS)]).to(x.device)

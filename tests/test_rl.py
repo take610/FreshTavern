@@ -971,7 +971,8 @@ def test_gail_pays_a_turn_its_score(tmp_path, monkeypatch, steps):
 
     def play(weight):
         drained.clear()
-        torch.manual_seed(1)
+        # With this seed no hero dies during its own turn, which `due` below does not count.
+        torch.manual_seed(2)
         col = RolloutCollector(BatchEnv(2, seed=3), ActorCritic.for_env(**SMALL), gail=gail,
                                gail_weight=weight)
         for n in steps:
@@ -1074,3 +1075,40 @@ def test_a_low_temperature_nears_the_likeliest_action():
     cold = model.act(f, c, m, temperature=1e-6)[0]
     assert (cold == model.act(f, c, m, greedy=True)[0]).all()
     assert len(model.act(f, c, m)[0].unique()) > 10
+
+
+def test_sell_values_follow_the_observation_and_old_networks_load(tmp_path):
+    from taverngym.rl.sell import sell_values, with_sell_values
+    from taverngym.rl.tokens import TokenActorCritic
+
+    env, n = BatchEnv(8, seed=3), dict(taverngym.layout())["SELL_F"]
+    for _ in range(300):
+        o = env.observe()
+        f, c, m = o["features"], o["cards"], o["action_mask"]
+        assert np.allclose(sell_values(f, c), f[:, -n:])
+        env.step(env.bot_actions())
+    assert f[:, -n:].any() and np.array_equal(with_sell_values(f[:, :-n], c), f)
+    f[:, 28], c[:, 19] = 1, 1 + next(i for i, x in enumerate(json.loads(taverngym.catalog_json()))
+                                     if x["id"] == "BG24_018")
+    assert (sell_values(f, c)[:, 0] == 1).all()  # 5 Gold after a loss
+
+    torch.manual_seed(0)
+    new = TokenActorCritic.for_env(hidden=32, layers=1, pair=True)
+    old = TokenActorCritic(**{**{k: v for k, v in new.dims.items() if k != "arch"},
+                              "obs_floats": taverngym.OBS_FLOATS - n})
+    old.load_state_dict({k: v for k, v in new.state_dict().items() if k != "sell.weight"})
+    path = tmp_path / "old.pt"
+    save_checkpoint(path, old)
+    ckpt = torch.load(path, weights_only=False)
+    ckpt["env"]["obs_floats"] -= n
+    torch.save(ckpt, path)
+    got, _ = load_checkpoint(path)
+    assert got.dims["obs_floats"] == taverngym.OBS_FLOATS
+    x = torch.as_tensor(f), torch.as_tensor(c).long(), torch.as_tensor(m)
+    want = old(x[0][:, :-n], *x[1:])
+    assert all(torch.allclose(a, b) for a, b in zip(got(*x), want))
+    with torch.no_grad():
+        got.sell.weight.normal_()  # and from here on it can use them
+    lost = x[0].clone()
+    lost[:, -n] = 1.0  # the first minion of the warband sells for 5
+    assert not torch.allclose(got(lost, *x[1:])[1], got(*x)[1])

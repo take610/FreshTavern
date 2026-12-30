@@ -39,6 +39,7 @@ from taverngym.rl.model import (
     save_checkpoint,
     setup_torch,
 )
+from taverngym.rl.sell import with_sell_values
 
 
 @dataclass
@@ -72,7 +73,9 @@ class ReplayBCConfig:
 def load_data(path, max_placement=8):
     d = np.load(path)
     keep = d["placement"] <= max_placement
-    return {k: d[k][keep] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    d = {k: d[k][keep] for k in ("features", "cards", "mask", "action", "placement", "game")}
+    d["features"] = with_sell_values(d["features"], d["cards"])
+    return d
 
 
 def split_by_game(game, val_frac, seed):

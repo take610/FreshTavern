@@ -2653,6 +2653,20 @@ const GIFT_SELL_OR_HAND: [&str; 31] = [
     "TB_BaconShop_HERO_94_Buddy", // Ticket Collector
 ];
 
+/// Tortollan Blue Shell after a lost combat: 5 Gold (Golden 10) instead of the base value.
+pub(crate) fn shell_value(golden: bool) -> i32 {
+    if golden { 10 } else { 5 }
+}
+
+/// The Gold player `p` would get at once for selling `m` as it is now.
+pub fn sell_value(g: &Game, p: crate::types::PlayerId, m: &Minion) -> i32 {
+    if g.players[p].stats.lost_last && m.normal_card() == crate::cardid!("BG24_018") {
+        shell_value(m.golden)
+    } else {
+        g.cfg.sell_value
+    }
+}
+
 /// Merge a Magnetic minion into `host`: stats, keywords and scripts transfer.
 pub fn magnetize_onto(ctx: &mut Ctx, side: Side, host: EntityId, m: Minion) {
     ctx.guard(crate::guard::Site::Magnetize, m.card.0);

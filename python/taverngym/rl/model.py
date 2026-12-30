@@ -188,6 +188,10 @@ def load_checkpoint(path, strict_env=True):
     action sizes differ from this build's."""
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
     here = env_signature()
+    if ckpt["dims"].get("arch") == "tokens":
+        from taverngym.rl.tokens import TokenActorCritic
+
+        ckpt = TokenActorCritic.upgrade(ckpt, here["obs_floats"])
     keys = ("obs_floats", "obs_cards", "n_cards", "n_actions")
     diff = {k: (ckpt["env"].get(k), here[k]) for k in keys if ckpt["env"].get(k) != here[k]}
     if diff and strict_env:

@@ -5758,8 +5758,8 @@ fn observation_hides_this_turns_opponent_boards() {
     assert_eq!(g.players[1].last_board.len(), 2);
     let o = taverngym::obs::observe(&g, 0);
     let mf = taverngym::obs::MINION_F;
-    // Opponent boards block: the last OBS_OPP_BOARD_F floats; p1 is the first opponent of p0.
-    let start = o.floats.len() - taverngym::obs::OPP_BOARD_F;
+    // Opponent boards block: before the sell values at the end; p1 is the first opponent of p0.
+    let start = o.floats.len() - taverngym::obs::SELL_F - taverngym::obs::OPP_BOARD_F;
     assert!(
         o.floats[start..start + 7 * mf].iter().all(|x| *x == 0.0),
         "unseen board leaked"
@@ -5768,12 +5768,12 @@ fn observation_hides_this_turns_opponent_boards() {
 
 #[test]
 fn observation_shows_only_the_warbands_the_player_fought() {
-    use taverngym::obs::{MINION_F, OPP_BOARD_F, observe};
+    use taverngym::obs::{MINION_F, OPP_BOARD_F, SELL_F, observe};
     let mut g = game(9203);
     // Per opponent slot of p0's observation: how many minions it holds.
     let seen = |g: &Game| -> Vec<usize> {
         let o = observe(g, 0);
-        let start = o.floats.len() - OPP_BOARD_F;
+        let start = o.floats.len() - SELL_F - OPP_BOARD_F;
         (0..7)
             .map(|i| {
                 (0..7)
@@ -14099,4 +14099,35 @@ fn a_host_played_from_hand_fires_its_last_volumizer_once() {
         (0, 6),
         "no Volumizer, no bonus"
     );
+}
+
+/// `recruit::sell_value`, which the observation shows, is the Gold a sale pays at once: for every
+/// minion of the pool, plain and Golden, after a won and after a lost combat.
+#[test]
+fn the_sell_value_shown_is_what_a_sale_pays() {
+    use taverngym::obs::{OBS_FLOATS, SELL_F, observe};
+    let g = game(4321);
+    let mut above = vec![];
+    for d in db().iter().filter(|d| d.pools.minion) {
+        for (golden, lost) in [(false, false), (false, true), (true, false), (true, true)] {
+            let id = match db().golden_of(d.cid) {
+                c if golden && c != d.cid => db().get(c).id.clone(),
+                _ if golden => continue,
+                _ => d.id.clone(),
+            };
+            let mut t = g.clone();
+            set_board(&mut t, 0, &[&id]);
+            t.players[0].stats.lost_last = lost;
+            t.players[0].stats.won_last = !lost;
+            t.players[0].gold = 0;
+            let shown = observe(&t, 0).floats[OBS_FLOATS - SELL_F] * 5.0;
+            t.with_recruit(0, |c| c.sell_minion(0, 0));
+            assert_eq!(shown, t.players[0].gold as f32, "{id}, lost: {lost}");
+            if shown > 1.0 {
+                above.push((id, shown as i32));
+            }
+        }
+    }
+    let shell = |id: &str, v| (id.to_string(), v);
+    assert_eq!(above, [shell("BG24_018", 5), shell("BG24_018_G", 10)]);
 }

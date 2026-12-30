@@ -12,6 +12,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from taverngym.rl.sell import with_sell_values
+
 OFFERS = 6
 FIRST_TURN, MIN_BOARD = 6, 4  # warbands that say something about what fits
 
@@ -103,7 +105,8 @@ class FitTask:
             ys.append(int(np.flatnonzero(offers == card)[0]))
         if not ys:
             raise ValueError("no late warbands to ask about")
-        return (torch.as_tensor(np.stack(fs)), torch.as_tensor(np.stack(cs)).long(),
+        fs, cs = np.stack(fs), np.stack(cs)
+        return (torch.as_tensor(with_sell_values(fs, cs)), torch.as_tensor(cs).long(),
                 torch.as_tensor(ys))
 
 

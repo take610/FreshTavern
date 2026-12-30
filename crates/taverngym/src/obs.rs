@@ -28,6 +28,9 @@ pub const N_OPP: usize = 7;
 /// Opponent warband memory (last seen boards, 7 minions each).
 pub const OPP_BOARD_F: usize = N_OPP * N_BOARD * MINION_F;
 pub const PENDING_KINDS: usize = 9;
+/// What each minion of the warband, the hand and the Tavern would sell for now (Gold / 5), at the
+/// end of the observation.
+pub const SELL_F: usize = N_BOARD + N_HAND + N_SHOP;
 
 pub const OBS_FLOATS: usize = GLOBAL_F
     + N_QUESTS * QUEST_F
@@ -37,7 +40,8 @@ pub const OBS_FLOATS: usize = GLOBAL_F
     + N_SHOP * ITEM_F
     + N_CHOICE * ITEM_F
     + N_OPP * OPP_F
-    + OPP_BOARD_F;
+    + OPP_BOARD_F
+    + SELL_F;
 /// hero, hero powers, Deity, source of the pending choice, board, hand, shop, choices, owned
 /// trinkets (8), Quests with their Rewards, owned Rewards, Secrets, opponent heroes, opponent
 /// last boards.
@@ -424,6 +428,12 @@ pub fn observe_view(g: &Game, p: PlayerId, all: bool) -> Observation {
             c.push(m.map(|m| card_index(m.card)).unwrap_or(0));
         }
     }
+    // ---- sell values
+    let sells =
+        |m: Option<&Minion>| m.map_or(0.0, |m| crate::recruit::sell_value(g, p, m) as f32 / 5.0);
+    f.extend((0..N_BOARD).map(|i| sells(pl.board.get(i))));
+    f.extend((0..N_HAND).map(|i| sells(pl.hand.get(i).and_then(|h| h.item.as_minion()))));
+    f.extend((0..N_SHOP).map(|i| sells(pl.shop.get(i).and_then(|s| s.item.as_minion()))));
     debug_assert_eq!(f.len(), OBS_FLOATS);
     debug_assert_eq!(c.len(), OBS_CARDS);
     Observation {
