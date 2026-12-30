@@ -1021,7 +1021,7 @@ def test_turn_tracker_counts_buys_of_the_warbands_type():
     assert got["buys"] == pytest.approx(0.3)
 
 
-def test_improve_compares_actions_and_learns_from_them(tmp_path):
+def test_improve_compares_actions_and_learns_from_them(tmp_path, capsys):
     from taverngym.rl import improve
 
     # Scores of three actions; the policy likes the first one, the second is the best.
@@ -1064,6 +1064,16 @@ def test_improve_compares_actions_and_learns_from_them(tmp_path):
     assert "eval_mean_placement" in recs[0]
     _, ckpt = load_checkpoint(tmp_path / "run" / "final.pt")
     assert ckpt["round"] == 2 and ckpt["rules"]["timewarp_enabled"]
+
+    # A network from `improve` is no critic; the one that run had goes on judging.
+    assert "WARNING" not in capsys.readouterr().out
+    cfg.run, cfg.init, cfg.resume, cfg.rounds = str(tmp_path / "on"), str(
+        tmp_path / "run" / "final.pt"), None, 0
+    improve.train(cfg)
+    assert "WARNING: the critic" in capsys.readouterr().out
+    cfg.critic = str(init)
+    improve.train(cfg)
+    assert "WARNING" not in capsys.readouterr().out
 
 
 def test_a_low_temperature_nears_the_likeliest_action():

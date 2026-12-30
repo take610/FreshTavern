@@ -10,10 +10,14 @@ of an action is what the warband came to at the end of the turn:
 
     log(total stats + 20) / stats_scale + the critic's value / value_scale
 
-averaged over the rollouts. The critic is the network the run began from and never changes, and it
-sees the position without its unspent Gold (`turn_end_value`). With the critic of the network in
-training and the Gold left in, the policy learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and another luck in
-the next one, so an action does not look good because of a Tavern that only this position had.
+averaged over the rollouts. The critic (`--critic`, or else `--init`) never changes. It has to come
+from PPO: a run does not learn how games end, and a run judged by the network of an earlier run got
+worse (FINDINGS F33). To go on from a run in a new directory, pass its network as `--init` and the
+critic it had as `--critic`. The critic sees the position without its unspent Gold
+(`turn_end_value`). With the critic of the network in training and the Gold left in, the policy
+learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and
+another luck in the next one, so an action does not look good because of a Tavern that only this
+position had.
 
 A round collects `labels` such decisions, half of the games beginning from human positions
 (`BatchEnv.set_practice`), and then trains on those of the last `keep_rounds` rounds:
@@ -56,6 +60,7 @@ F_GOLD = 7  # the player's Gold among the observation's global features (`obs.rs
 class ImproveConfig:
     run: str = "runs/improve"
     init: str | None = None
+    critic: str | None = None
     resume: str | None = None
     boards: str | None = None
     seed: int = 0
@@ -354,7 +359,12 @@ def train(cfg: ImproveConfig):
     exam = load_boards(cfg.boards, "eval") if cfg.boards else None
     ref, _ = load_checkpoint(path)
     ref.to(dev).eval()
-    critic, _ = load_checkpoint(cfg.init or path)
+    judge = cfg.critic or cfg.init or path
+    critic, judge_ckpt = load_checkpoint(judge)
+    if "candidates" in (judge_ckpt.get("config") or {}):
+        print(f"WARNING: the critic {judge} comes from `improve`, which does not learn how games "
+              "end. Pass the PPO checkpoint that run was judged by as --critic (FINDINGS F33)",
+              flush=True)
     critic.to(dev).eval()
     col = Collector(cfg, rules, train_boards, cfg.seed + 7919 * start)
     kept, t0 = [], time.time()
