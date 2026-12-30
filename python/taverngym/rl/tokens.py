@@ -36,6 +36,7 @@ INPUTS = ("raw", "digits")
 F_NEXT = 8  # "is the next opponent" among an opponent's public numbers (obs.rs)
 # What `digits` writes in base 4: (global feature, its scale in obs.rs, digits).
 DIGITS = ((0, 20, 3), (5, 40, 3), (6, 20, 3), (7, 10, 4))  # turn, health, armor, Gold
+DIGIT_GAIN = 10  # makes Adam learn the weights on the digits this much faster (F30)
 N_DIGITS = sum(n for _, _, n in DIGITS) + 7 + 2
 
 
@@ -202,7 +203,7 @@ class TokenActorCritic(PolicyBase):
         g = self.lay
         n = [g["N_BOARD"], g["N_HAND"], g["N_SHOP"]]
         own = self.card_digits(cards[:, N_MISC:N_MISC + sum(n)])
-        return (own @ digits(features).unsqueeze(-1))[..., 0].split(n, 1)
+        return (DIGIT_GAIN * own @ digits(features).unsqueeze(-1))[..., 0].split(n, 1)
 
     def encode(self, features, cards):
         """The tokens after attention: rest of the observation, warband, hand, Tavern, choices."""
@@ -252,7 +253,7 @@ class TokenActorCritic(PolicyBase):
         seen.append(pub[..., 0] > 0)
         t, seen = torch.cat(toks, 1), torch.cat(seen, 1)
         if self.inputs == "digits":
-            t = t + self.digits(digits(features)).unsqueeze(1)
+            t = t + DIGIT_GAIN * self.digits(digits(features)).unsqueeze(1)
         # Most slots are empty, and no token looks at an empty one: leave out as many as the
         # fullest observation of the batch allows. What comes out for an empty slot scores only
         # illegal actions.
