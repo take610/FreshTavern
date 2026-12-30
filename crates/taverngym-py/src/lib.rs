@@ -11,6 +11,7 @@ use taverngym::batch::{BatchEnv, SlotResult};
 use taverngym::bot;
 use taverngym::cards::db;
 use taverngym::obs::{OBS_CARDS, OBS_FLOATS};
+use taverngym::pool::{Fork, Pool};
 use taverngym::{Game, RulesConfig, SoloEnv};
 
 fn parse_config(config_json: Option<&str>) -> PyResult<RulesConfig> {
@@ -258,6 +259,73 @@ type BatchObs<'py> = (
     Bound<'py, PyBytes>,
     Bound<'py, PyBytes>,
 );
+
+/// Copies of positions played on in parallel (`taverngym::pool`): copy `j` is
+/// `games[from_[j]]` with the random stream `seeds[j]`, after `actions[j]`.
+#[pyclass(name = "Pool")]
+struct PyPool {
+    pool: Pool,
+}
+
+#[pymethods]
+impl PyPool {
+    #[new]
+    #[pyo3(signature = (games, from_, seeds, actions, seat=0, threads=1))]
+    fn new(
+        py: Python<'_>,
+        games: Vec<PyRef<'_, PyGame>>,
+        from_: Vec<usize>,
+        seeds: Vec<u64>,
+        actions: Vec<usize>,
+        seat: usize,
+        threads: usize,
+    ) -> PyResult<Self> {
+        if from_.len() != seeds.len() || from_.len() != actions.len() {
+            return Err(PyValueError::new_err("one seed and one action per copy"));
+        }
+        let starts: Vec<&Game> = games.iter().map(|g| &g.g).collect();
+        let forks: Vec<Fork> = from_
+            .iter()
+            .zip(&seeds)
+            .zip(&actions)
+            .map(|((from, seed), action)| Fork {
+                from: *from,
+                seed: *seed,
+                action: *action,
+            })
+            .collect();
+        let pool = py
+            .detach(|| Pool::new(&starts, &forks, seat, threads))
+            .map_err(PyValueError::new_err)?;
+        Ok(PyPool { pool })
+    }
+    fn __len__(&self) -> usize {
+        self.pool.len()
+    }
+    /// (features f32, cards i32, masks u8) as bytes, one row per game of `idx` (ascending). No
+    /// action is legal in a game that can't be played on.
+    fn observe<'py>(
+        &mut self,
+        py: Python<'py>,
+        idx: Vec<usize>,
+    ) -> PyResult<(
+        Bound<'py, PyBytes>,
+        Bound<'py, PyBytes>,
+        Bound<'py, PyBytes>,
+    )> {
+        let n = idx.len();
+        let (mut f, mut c) = (vec![0f32; n * OBS_FLOATS], vec![0i32; n * OBS_CARDS]);
+        let mut m = vec![0u8; n * N_ACTIONS];
+        py.detach(|| self.pool.observe(&idx, &mut f, &mut c, &mut m))
+            .map_err(PyValueError::new_err)?;
+        Ok((f32_bytes(py, &f), i32_bytes(py, &c), PyBytes::new(py, &m)))
+    }
+    /// One action for each game of `idx` (ascending); an illegal one ends its game.
+    fn step(&mut self, py: Python<'_>, idx: Vec<usize>, actions: Vec<usize>) -> PyResult<()> {
+        py.detach(|| self.pool.step(&idx, &actions))
+            .map_err(PyValueError::new_err)
+    }
+}
 
 /// Many games stepped together (`taverngym::batch`); see `taverngym.BatchEnv`.
 #[pyclass(name = "BatchEnv")]
@@ -609,6 +677,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyGame>()?;
     m.add_class::<PySoloEnv>()?;
     m.add_class::<PyBatchEnv>()?;
+    m.add_class::<PyPool>()?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(game_version, m)?)?;
     m.add_function(wrap_pyfunction!(server_rules_version, m)?)?;

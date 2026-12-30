@@ -18,6 +18,11 @@ last turn, so a mean placement here compares policies: it is not a rank among hu
 `--practice FIRST LAST` begins every game in the middle, on one of those turns, in the place of
 the human of a held-out game: how well the policy plays on from a warband it would not build.
 
+The policy draws its actions, as in training. `--temperature 0.25` (or `--greedy`) shows it nearer
+its best: training keeps it exploring, and the unlikely actions it still tries cost places. Compare
+checkpoints at the same setting. A greedy policy can repeat itself (play a card, cancel, play it
+again) until the turn's action cap.
+
 A checkpoint is played under the rules it was trained with (`turn_action_caps` and the like)
 unless `--rules` is given; `--rules '{}'` forces the default rules. Rules that differ from the
 training ones are played as given, with a warning.
@@ -32,7 +37,7 @@ from taverngym.rl.rollout import EpisodeStats
 
 def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=False,
              env_threads=4, torch_threads=None, device="auto", recordings=None,
-             recorded_share=1.0, practice=None):
+             recorded_share=1.0, practice=None, temperature=1.0):
     """`policy` is a checkpoint path, an `ActorCritic`, "bot" or "random". Returns the
     episode summary (mean placement, top-4 and first-place rates). A checkpoint is loaded on
     `device`; a model passed in stays on its own device and its train/eval mode is restored
@@ -58,14 +63,14 @@ def evaluate(policy, episodes=500, games=64, seed=12345, rules=None, greedy=Fals
         dev = next(model.parameters()).device
     try:
         return _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
-                    recordings, recorded_share, practice)
+                    recordings, recorded_share, practice, temperature)
     finally:
         if was_training:
             model.train()
 
 
 def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
-         recordings=None, recorded_share=1.0, practice=None):
+         recordings=None, recorded_share=1.0, practice=None, temperature=1.0):
     from taverngym import BatchEnv
 
     rng = np.random.default_rng(seed)
@@ -95,7 +100,8 @@ def _run(policy, model, episodes, games, seed, rules, greedy, env_threads, dev,
                 a, _, _ = model.act(
                     torch.as_tensor(obs["features"][ready], device=dev),
                     torch.as_tensor(obs["cards"][ready], dtype=torch.long, device=dev),
-                    torch.as_tensor(obs["action_mask"][ready], device=dev), greedy=greedy)
+                    torch.as_tensor(obs["action_mask"][ready], device=dev), greedy=greedy,
+                    temperature=temperature)
                 actions[ready] = a.cpu().numpy()
             acts.add(actions[ready])
         _, dones, info = env.step(actions)
