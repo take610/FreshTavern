@@ -1,4 +1,4 @@
-"""python -m taverngym.rl {bc,bc-replay,ppo,improve,eval,trace,bench,device,plot,actions,opening,growth,targets,turns,buys} ..."""
+"""python -m taverngym.rl {bc,bc-replay,ppo,improve,critic,eval,trace,bench,device,plot,actions,opening,growth,targets,turns,buys} ..."""
 
 import argparse
 import dataclasses
@@ -69,6 +69,7 @@ def _device_report():
 def main(argv=None):
     from taverngym.rl.bc import BCConfig
     from taverngym.rl.bc_replay import ReplayBCConfig
+    from taverngym.rl.critic import CriticConfig
     from taverngym.rl.improve import ImproveConfig
     from taverngym.rl.ppo import PPOConfig
 
@@ -81,6 +82,8 @@ def main(argv=None):
     _add_config_args(sub.add_parser("ppo", help="PPO training"), PPOConfig)
     _add_config_args(sub.add_parser("improve", help="learn from comparing the candidate actions of "
                                     "late decisions"), ImproveConfig)
+    _add_config_args(sub.add_parser("critic", help="teach the critic of `improve` how the games "
+                                    "of a policy end"), CriticConfig)
     ev = sub.add_parser("eval", help="mean placement against the scripted bots")
     ev.add_argument("policy", help="checkpoint path, 'bot' or 'random'")
     ev.add_argument("--episodes", type=int, default=500)
@@ -249,6 +252,10 @@ def main(argv=None):
         from taverngym.rl.improve import train
 
         train(ImproveConfig(**kw))
+    elif a.cmd == "critic":
+        from taverngym.rl.critic import train
+
+        train(CriticConfig(**kw))
     else:
         from taverngym.rl.ppo import train
 
