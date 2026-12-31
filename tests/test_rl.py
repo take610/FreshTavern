@@ -1116,8 +1116,9 @@ def test_improve_scores_late_warbands_by_duels(tmp_path):
     obs = tuple(o[k][at] for k in ("features", "cards", "action_mask"))
     games = [env.game(int(i)) for i in at]
     foe = improve.Duels(recs, 8)
-    for got in improve.compare(model, model, games, obs, cfg, rng, duels, foe):
-        assert improve.A_UPGRADE in got[0] and np.isfinite(got[1]).all()
+    cfg.far_rollouts = 3
+    for got in improve.compare_all(model, model, games, obs, cfg, rng, duels, foe):
+        assert improve.A_UPGRADE in got[0] and np.isfinite(got[1]).all() and got[1].shape[1] == 3
     improve.train(cfg)
     rec = json.loads((tmp_path / "far" / "log.jsonl").read_text())
     assert rec["labels"] >= 16 and np.isfinite(rec["gain"])

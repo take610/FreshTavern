@@ -17,8 +17,10 @@ human warbands of turn 9 and later that says more about the final placement than
 (FINDINGS F34).
 
 `--horizon H` plays H more turns before it scores, against the warbands of human games of the
-`train` boards. A score at the end of the same turn never sees what a Tavern upgrade is good for,
-and the policy stops upgrading (FINDINGS F35).
+`train` boards, where a Tavern upgrade is legal: a score at the end of the same turn never sees
+what the upgrade is good for, and the policy stops upgrading (FINDINGS F35). Luck in the later
+turns hides most differences (F37), so these positions get `far_rollouts` rollouts, and their
+scores are divided by `far_scale`.
 
 The critic (`--critic`, or else `--init`) never changes. Take it from PPO: a run does not learn how
 games end, and the one run judged by the network of an earlier run got worse (FINDINGS F33). To go
@@ -44,7 +46,7 @@ on the other half than the policy's likeliest action: what is left to learn from
 
 import json
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -90,6 +92,8 @@ class ImproveConfig:
     stats_scale: float = 0.06
     value_scale: float = 0.02
     horizon: int = 0
+    far_rollouts: int = 16
+    far_scale: float = 3.0
     duels: int = 0
     duel_turn: int = 9
     duel_scale: float = 0.06
@@ -289,6 +293,23 @@ def headroom(scores, probs):
     return float((b[a.argmax()] - b[top] + a[b.argmax()] - a[top]) / 2)
 
 
+def compare_all(model, critic, games, obs, cfg, rng, duels=None, foe=None):
+    """`compare`, looking `cfg.horizon` turns ahead only where a Tavern upgrade is legal."""
+    far = obs[2][:, A_UPGRADE].astype(bool) & (cfg.horizon > 0)
+    ahead = replace(cfg, rollouts=cfg.far_rollouts, stats_scale=cfg.stats_scale * cfg.far_scale,
+                    value_scale=cfg.value_scale * cfg.far_scale,
+                    duel_scale=cfg.duel_scale * cfg.far_scale)
+    out = [None] * len(games)
+    for idx, how in ((np.flatnonzero(~far), replace(cfg, horizon=0)), (np.flatnonzero(far), ahead)):
+        for at in range(0, len(idx), cfg.label_batch):
+            j = idx[at:at + cfg.label_batch]
+            got = compare(model, critic, [games[i] for i in j], tuple(x[j] for x in obs), how, rng,
+                          duels, foe)
+            for i, x in zip(j, got):
+                out[i] = x
+    return out
+
+
 class Collector:
     """Plays games with the policy and labels some of the late decisions on the way."""
 
@@ -339,8 +360,8 @@ class Collector:
                     early.append(keep(f[j], c[j], m[j], None))
             if len(games) >= cfg.label_batch:
                 obs = tuple(np.stack(x) for x in zip(*wait))
-                for w, got in zip(wait, compare(model, critic, games, obs, cfg, rng, self.duels,
-                                                self.foe)):
+                for w, got in zip(wait, compare_all(model, critic, games, obs, cfg, rng,
+                                                    self.duels, self.foe)):
                     if got is not None:
                         rows.append(keep(*w, advantages(*got, N_ACTIONS)))
                         if cfg.rollouts > 1:
