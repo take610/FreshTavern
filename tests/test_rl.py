@@ -1097,6 +1097,11 @@ def test_critic_learns_how_games_end(tmp_path, capsys):
     assert (f[:, improve.F_GOLD] == 0).all() and np.allclose(f[:, 0] * 20, turn)
     assert m[:, improve.A_END].all() and (turn >= 1).all() and (turn == 1).sum() == 8 and (abs(y) <= 1).all()
 
+    # Games that begin in the middle, from a human position.
+    cfg.practice_share, cfg.practice_turns = 1.0, [8, 8]
+    turn = critic.play(model, load_boards(practice_file(tmp_path), "train"), None, 8, cfg, 3)[4]
+    assert turn.min() == 8
+
 
 def test_improve_scores_late_warbands_by_duels(tmp_path):
     from taverngym import N_ACTIONS

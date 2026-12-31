@@ -4,13 +4,15 @@
 the PPO run saw almost nothing in an early Tavern upgrade (FINDINGS F39). This plays games of
 `--policy` against the boards of human games, keeps the position at the end of each turn (with
 unspent Gold at zero, as `improve.turn_end_value` asks for it), and fits the values of a copy of
-`--critic` to the placement reward of the game. Pass the result to `improve --critic`; its policy
+`--critic` to the placement reward of the game. `--practice-share` begins that share of the games
+in the middle, from human positions, as `improve` does: the policy seldom builds such warbands
+itself, and a critic that never saw them cannot tell as well what they are worth (F41). Pass the result to `improve --critic`; its policy
 head is worth nothing.
 """
 
 import json
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +40,8 @@ class CriticConfig:
     eval_episodes: int = 3000
     games: int = 128
     temperature: float = 0.25
+    practice_share: float = 0.0
+    practice_turns: list = field(default_factory=lambda: [6, 12])
     seed: int = 0
     epochs: int = 3
     minibatch: int = 256
@@ -70,6 +74,8 @@ def play(model, boards, rules, episodes, cfg, seed):
     if boards:
         env.set_recordings(boards)
         env.set_recorded_mix(1.0)
+        if cfg.practice_share:
+            env.set_practice(cfg.practice_share, *cfg.practice_turns)
         env.restart()
     # Every index plays the same number of games, so that long games count as often as short ones.
     left = np.full(cfg.games, -(-episodes // cfg.games))
