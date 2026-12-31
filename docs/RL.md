@@ -143,7 +143,12 @@ hours covering it; a stop costs at most `--save-every` iterations.
 end of the game: each of the likeliest actions is tried, the policy plays the turn out a few times
 from there, and the network moves towards the actions that left the better warband (total stats
 and the critic's value; `python/taverngym/rl/improve.py` has the details, FINDINGS F25 and
-F27 the results). The critic is the one of the starting checkpoint and does not count unspent Gold.
+F27 the results). `--duels 8` scores turns 9 and later by fights against the warbands human games
+had on that turn, instead of by the stats (F34). `--horizon 2` plays two more turns before it
+scores where a Tavern upgrade is legal: without it the policy gives up Tavern upgrades, which make this turn's warband weaker (F35,
+F36, F37). A round takes several times as long. The critic is the one of the starting checkpoint
+(or `--critic`) and does not count unspent Gold. To go on from an earlier run in a new directory,
+give the critic that run had: `--init runs/a/final.pt --critic runs/ppo/final.pt` (F33).
 Watch the placements, not `gain`: a flaw in the score shows as a rising gain with falling places.
 
 ```bash

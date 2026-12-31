@@ -10,10 +10,25 @@ of an action is what the warband came to at the end of the turn:
 
     log(total stats + 20) / stats_scale + the critic's value / value_scale
 
-averaged over the rollouts. The critic is the network the run began from and never changes, and it
-sees the position without its unspent Gold (`turn_end_value`). With the critic of the network in
-training and the Gold left in, the policy learns to end its turns early (FINDINGS F27). All candidates meet the same luck in rollout `r` and another luck in
-the next one, so an action does not look good because of a Tavern that only this position had.
+averaged over the rollouts. From turn `duel_turn` on, `--duels N` takes the place of the stats: the
+warband ends the turn and fights the warbands that N human games of the `train` boards had on that
+turn, and the score has the mean result (1 for a win, 0 for a tie, -1 for a loss) / duel_scale. For
+human warbands of turn 9 and later that says more about the final placement than the stats do
+(FINDINGS F34).
+
+`--horizon H` plays H more turns before it scores, against the warbands of human games of the
+`train` boards, where a Tavern upgrade is legal: a score at the end of the same turn never sees
+what the upgrade is good for, and the policy stops upgrading (FINDINGS F35). Luck in the later
+turns hides most differences (F37), so these positions get `far_rollouts` rollouts, and their
+scores are divided by `far_scale`.
+
+The critic (`--critic`, or else `--init`) never changes. Take it from PPO: a run does not learn how
+games end, and the one run judged by the network of an earlier run got worse (FINDINGS F33). To go
+on from a run in a new directory, pass its network as `--init` and the critic it had as `--critic`.
+The critic sees the position without its unspent Gold (`turn_end_value`). With the critic of the
+network in training and the Gold left in, the policy learns to end its turns early (FINDINGS F27).
+All candidates meet the same luck in rollout `r` and another luck in the next one, so an action does
+not look good because of a Tavern that only this position had.
 
 A round collects `labels` such decisions, half of the games beginning from human positions
 (`BatchEnv.set_practice`), and then trains on those of the last `keep_rounds` rounds:
@@ -31,7 +46,7 @@ on the other half than the policy's likeliest action: what is left to learn from
 
 import json
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +63,7 @@ from taverngym.rl.model import (
     setup_torch,
 )
 
-A_END = 0
+A_END, A_UPGRADE = 0, 3
 F_GOLD = 7  # the player's Gold among the observation's global features (`obs.rs`)
 
 
@@ -56,6 +71,7 @@ F_GOLD = 7  # the player's Gold among the observation's global features (`obs.rs
 class ImproveConfig:
     run: str = "runs/improve"
     init: str | None = None
+    critic: str | None = None
     resume: str | None = None
     boards: str | None = None
     seed: int = 0
@@ -75,6 +91,12 @@ class ImproveConfig:
     boards_share: float = 0.5
     stats_scale: float = 0.06
     value_scale: float = 0.02
+    horizon: int = 0
+    far_rollouts: int = 16
+    far_scale: float = 3.0
+    duels: int = 0
+    duel_turn: int = 9
+    duel_scale: float = 0.06
     beta: float = 1.0
     epochs: int = 4
     minibatch: int = 512
@@ -113,72 +135,139 @@ def turn_end_value(critic, f, c, m):
     return _forward(critic, f, c, m)[1].float().cpu().numpy()
 
 
-def play_out(model, critic, pool, temperature, max_actions=100):
-    """Play every game of a `Pool` to the end of its turn: (total stats, `turn_end_value`) of the
-    position before End Turn, NaN where the first action already ended the game."""
+def play_out(model, critic, pool, temperature, max_actions=100, idx=None):
+    """Play the games `idx` (all of them) of a `Pool` to the end of their turn: (total stats,
+    `turn_end_value`) of the position before End Turn, NaN where the first action already ended
+    the game."""
     n = len(pool)
     stats, values = np.full(n, np.nan), np.full(n, np.nan)
     seen = np.zeros(n, bool)
-    last_f = last_c = last_m = None
-    live = np.arange(n)
+    live = np.arange(n) if idx is None else np.asarray(idx)
+    last = None
     for _ in range(max_actions):
         if not len(live):
             break
         f, c, m = _obs(pool.observe(live.tolist()))
-        if last_f is None:
-            last_f, last_c, last_m = f.copy(), c.copy(), m.copy()
+        if last is None:
+            last = [np.zeros((n, x.shape[1]), x.dtype) for x in (f, c, m)]
         ok = m.any(1)
         live, f, c, m = live[ok], f[ok], c[ok], m[ok]
         if not len(live):
             break
         logits, _ = _forward(model, f, c, m)
         a = torch.distributions.Categorical(logits=logits / temperature).sample().cpu().numpy()
-        last_f[live], last_c[live], last_m[live], seen[live] = f, c, m, True
+        for x, now in zip(last, (f, c, m)):
+            x[live] = now
+        seen[live] = True
         on = a != A_END
         live = live[on]
         pool.step(live.tolist(), a[on].tolist())
     end = np.flatnonzero(seen)
     if len(end):
-        values[end] = turn_end_value(critic, last_f[end], last_c[end], last_m[end])
+        values[end] = turn_end_value(critic, *(x[end] for x in last))
     for i in end:
-        stats[i] = warband_stats(last_f[i], last_c[i])
+        stats[i] = warband_stats(last[0][i], last[1][i])
     return stats, values
 
 
-def compare(model, critic, games, obs, cfg, rng):
+class Duels:
+    """The human warbands of a list of recordings, to fight at the end of a turn."""
+
+    def __init__(self, recordings, n):
+        from taverngym._core import Recordings
+
+        self.recs, self.n = Recordings(json.dumps(recordings)), n
+        self.last = np.array(self.recs.last_turns())
+
+    def draw(self, turn, rng):
+        """`n` recordings that got to `turn` (any, when none did)."""
+        alive = np.flatnonzero(self.last >= min(turn, self.last.max()))
+        return rng.choice(alive, self.n, replace=len(alive) < self.n)
+
+    def fight(self, pool, idx, picks, seeds):
+        """The mean result of each game `idx` of `pool` against its row of `picks`."""
+        out = pool.duels(list(map(int, idx)), self.recs, picks.ravel().tolist(),
+                         seeds.ravel().tolist())
+        return np.frombuffer(out, dtype="<f4").reshape(len(idx), self.n, 2)[..., 0].mean(1)
+
+
+def compare(model, critic, games, obs, cfg, rng, duels=None, foe=None):
     """The scores of the candidate actions of each position in `games` (seat 0 to act), whose
     observations are `obs`: a list of (actions, scores [actions, rollouts], probabilities), None
     where the policy sees fewer than two candidates."""
+    from taverngym import N_ACTIONS
     from taverngym._core import Pool
 
     f, c, m = obs
     logits, _ = _forward(model, f, c, m)
     probs, value = torch.softmax(logits, -1).float().cpu().numpy(), turn_end_value(critic, f, c, m)
     cands = []
-    for p in probs:
+    for p, legal in zip(probs, m):
         top = np.argsort(-p)[:cfg.candidates]
-        cands.append(top[p[top] > cfg.min_prob])
-    seeds = rng.integers(1, 2**63, (len(games), cfg.rollouts))
+        top = top[p[top] > cfg.min_prob]
+        if cfg.horizon and legal[A_UPGRADE] and A_UPGRADE not in top:
+            top = np.append(top, A_UPGRADE)  # a policy that gave it up must be able to learn it
+        cands.append(top)
+    # End Turn is a rollout like the others when the turns after it count.
+    ends = cfg.horizon > 0
+    turn = np.round(f[:, 0] * 20)
+    duelled = np.array([duels is not None and t + cfg.horizon >= cfg.duel_turn for t in turn])
     jobs = [(i, k, r) for i, top in enumerate(cands) if len(top) > 1
-            for k, a in enumerate(top) if a != A_END for r in range(cfg.rollouts)]
+            for k, a in enumerate(top) if a != A_END or ends or duelled[i]
+            for r in range(cfg.rollouts)]
     if not jobs:
         return [None] * len(games)
-    pool = Pool(games, [i for i, _, _ in jobs], [int(seeds[i, r]) for i, _, r in jobs],
-                [int(cands[i][k]) for i, k, _ in jobs], 0, cfg.env_threads)
-    stats, values = play_out(model, critic, pool, cfg.temperature)
+    pos, _, roll = np.array(jobs).T
+    seeds = rng.integers(1, 2**63, (len(games), cfg.rollouts))
+    acts = np.array([cands[i][k] for i, k, _ in jobs])
+    stay = acts == A_END
+    pool = Pool(games, pos.tolist(), seeds[pos, roll].tolist(),
+                np.where(stay, N_ACTIONS, acts).tolist(), 0, cfg.env_threads)
+    stats, values = np.full(len(jobs), np.nan), np.full(len(jobs), np.nan)
+    won, place = np.full(len(jobs), np.nan), np.zeros(len(jobs), int)
+    s, v = play_out(model, critic, pool, cfg.temperature, idx=np.flatnonzero(~stay))
+    stats[~stay], values[~stay] = s[~stay], v[~stay]
+    stats[stay] = [warband_stats(f[i], c[i]) for i in pos[stay]]
+    values[stay] = value[pos[stay]]
+    # An action that ended the game (it killed the hero) has no stats.
+    live = np.flatnonzero(~np.isnan(stats))
+    # The later turns: against the same warbands for all candidates of a position in rollout `r`.
+    for h in range(1, cfg.horizon + 1):
+        if not len(live):
+            break
+        foes = np.stack([[foe.draw(t + h, rng) for _ in range(cfg.rollouts)] for t in turn])
+        picks = foes[pos[live], roll[live]]
+        end = pool.next_turn(live.tolist(), foe.recs, picks.ravel().tolist())
+        place[live] = np.frombuffer(end, np.uint8)
+        live = live[place[live] == 0]
+        s, v = play_out(model, critic, pool, cfg.temperature, idx=live)
+        stats[live], values[live] = s[live], v[live]
+    if duelled.any():
+        picks = np.stack([[duels.draw(t + cfg.horizon, rng) for _ in range(cfg.rollouts)]
+                          for t in turn])
+        luck = rng.integers(1, 2**63, picks.shape)
+        at = live[duelled[pos[live]] & ~np.isnan(stats[live])]
+        if len(at):
+            won[at] = duels.fight(pool, at, picks[pos[at], roll[at]], luck[pos[at], roll[at]])
+    # A game that is over counts as its placement; without a warband, unless it was won.
+    over = place > 0
+    values[over] = (4.5 - place[over]) / 3.5
+    first = place == 1
+    won[over] = np.where(first[over], 1.0, -1.0)
+    stats[over & ~first] = 0.0
 
-    def score(s, v):
-        return np.log(s + 20) / cfg.stats_scale + v / cfg.value_scale
-
+    army = np.where(duelled[pos], won / cfg.duel_scale, np.log(stats + 20) / cfg.stats_scale)
+    scores = army + values / cfg.value_scale
     out = [None if len(top) < 2 else np.full((len(top), cfg.rollouts), np.nan) for top in cands]
-    for (i, k, r), s, v in zip(jobs, stats, values):
-        out[i][k, r] = score(s, v)
+    for (i, k, r), q in zip(jobs, scores):
+        out[i][k, r] = q
     for i, top in enumerate(cands):
         if out[i] is None:
             continue
-        for k in np.flatnonzero(top == A_END):
-            out[i][k] = score(warband_stats(f[i], c[i]), value[i])
-        # An action that ended the game (it killed the hero) is the worst there is.
+        if not ends and not duelled[i]:
+            now = np.log(warband_stats(f[i], c[i]) + 20) / cfg.stats_scale
+            out[i][top == A_END] = now + value[i] / cfg.value_scale
+        # An action that ended the game is the worst there is.
         bad = np.isnan(out[i])
         if bad.all():
             out[i] = None
@@ -204,6 +293,23 @@ def headroom(scores, probs):
     return float((b[a.argmax()] - b[top] + a[b.argmax()] - a[top]) / 2)
 
 
+def compare_all(model, critic, games, obs, cfg, rng, duels=None, foe=None):
+    """`compare`, looking `cfg.horizon` turns ahead only where a Tavern upgrade is legal."""
+    far = obs[2][:, A_UPGRADE].astype(bool) & (cfg.horizon > 0)
+    ahead = replace(cfg, rollouts=cfg.far_rollouts, stats_scale=cfg.stats_scale * cfg.far_scale,
+                    value_scale=cfg.value_scale * cfg.far_scale,
+                    duel_scale=cfg.duel_scale * cfg.far_scale)
+    out = [None] * len(games)
+    for idx, how in ((np.flatnonzero(~far), replace(cfg, horizon=0)), (np.flatnonzero(far), ahead)):
+        for at in range(0, len(idx), cfg.label_batch):
+            j = idx[at:at + cfg.label_batch]
+            got = compare(model, critic, [games[i] for i in j], tuple(x[j] for x in obs), how, rng,
+                          duels, foe)
+            for i, x in zip(j, got):
+                out[i] = x
+    return out
+
+
 class Collector:
     """Plays games with the policy and labels some of the late decisions on the way."""
 
@@ -211,6 +317,12 @@ class Collector:
         from taverngym import BatchEnv
 
         self.cfg, self.rng = cfg, np.random.default_rng(seed)
+        if cfg.duels and not recordings:
+            raise ValueError("--duels needs --boards")
+        self.duels = Duels(recordings, cfg.duels) if cfg.duels else None
+        if cfg.horizon and not recordings:
+            raise ValueError("--horizon needs --boards")
+        self.foe = Duels(recordings, 8) if cfg.horizon else None  # one per seat
         self.env = BatchEnv(cfg.games, seed=seed, controlled=(0,), config=rules,
                             threads=cfg.env_threads)
         if recordings:
@@ -248,7 +360,8 @@ class Collector:
                     early.append(keep(f[j], c[j], m[j], None))
             if len(games) >= cfg.label_batch:
                 obs = tuple(np.stack(x) for x in zip(*wait))
-                for w, got in zip(wait, compare(model, critic, games, obs, cfg, rng)):
+                for w, got in zip(wait, compare_all(model, critic, games, obs, cfg, rng,
+                                                    self.duels, self.foe)):
                     if got is not None:
                         rows.append(keep(*w, advantages(*got, N_ACTIONS)))
                         if cfg.rollouts > 1:
@@ -354,7 +467,12 @@ def train(cfg: ImproveConfig):
     exam = load_boards(cfg.boards, "eval") if cfg.boards else None
     ref, _ = load_checkpoint(path)
     ref.to(dev).eval()
-    critic, _ = load_checkpoint(cfg.init or path)
+    judge = cfg.critic or cfg.init or path
+    critic, judge_ckpt = load_checkpoint(judge)
+    if "candidates" in (judge_ckpt.get("config") or {}):
+        print(f"WARNING: the critic {judge} comes from `improve`, which does not learn how games "
+              "end. Pass the PPO checkpoint that run was judged by as --critic (FINDINGS F33)",
+              flush=True)
     critic.to(dev).eval()
     col = Collector(cfg, rules, train_boards, cfg.seed + 7919 * start)
     kept, t0 = [], time.time()

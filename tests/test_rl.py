@@ -1021,7 +1021,7 @@ def test_turn_tracker_counts_buys_of_the_warbands_type():
     assert got["buys"] == pytest.approx(0.3)
 
 
-def test_improve_compares_actions_and_learns_from_them(tmp_path):
+def test_improve_compares_actions_and_learns_from_them(tmp_path, capsys):
     from taverngym.rl import improve
 
     # Scores of three actions; the policy likes the first one, the second is the best.
@@ -1064,6 +1064,64 @@ def test_improve_compares_actions_and_learns_from_them(tmp_path):
     assert "eval_mean_placement" in recs[0]
     _, ckpt = load_checkpoint(tmp_path / "run" / "final.pt")
     assert ckpt["round"] == 2 and ckpt["rules"]["timewarp_enabled"]
+
+    # A network from `improve` is no critic; the one that run had goes on judging.
+    assert "WARNING" not in capsys.readouterr().out
+    cfg.run, cfg.init, cfg.resume, cfg.rounds = str(tmp_path / "on"), str(
+        tmp_path / "run" / "final.pt"), None, 0
+    improve.train(cfg)
+    assert "WARNING: the critic" in capsys.readouterr().out
+    cfg.critic = str(init)
+    improve.train(cfg)
+    assert "WARNING" not in capsys.readouterr().out
+
+
+def test_improve_scores_late_warbands_by_duels(tmp_path):
+    from taverngym import N_ACTIONS
+    from taverngym._core import Pool
+    from taverngym.rl import improve
+
+    recs = load_boards(boards_file(tmp_path), "train")
+    env = BatchEnv(2, seed=0)
+    for _ in range(60):
+        env.step(env.bot_actions())
+    duels = improve.Duels(recs, 3)
+    rng = np.random.default_rng(0)
+    assert len(duels.draw(99, rng)) == 3
+    pool = Pool([env.game(0), env.game(1)], [0, 1], [1, 2], [N_ACTIONS] * 2)
+    picks = np.zeros((2, 3), int)
+    won = duels.fight(pool, [0, 1], picks, np.arange(1, 7).reshape(2, 3))
+    assert won.shape == (2,) and (abs(won) <= 1).all()
+
+    init = tmp_path / "init.pt"
+    save_checkpoint(init, ActorCritic.for_env(**SMALL))
+    cfg = improve.ImproveConfig(
+        run=str(tmp_path / "run"), init=str(init), boards=str(boards_file(tmp_path)), rounds=1,
+        labels=16, label_batch=8, games=8, from_turn=2, practice_share=0.0, candidates=3,
+        min_prob=0.0, rollouts=2, epochs=1, minibatch=8, eval_every=0, env_threads=2,
+        torch_threads=1, duels=2, duel_turn=2, device="cpu")
+    improve.train(cfg)
+    rec = json.loads((tmp_path / "run" / "log.jsonl").read_text())
+    assert rec["labels"] >= 16 and np.isfinite(rec["gain"])
+
+    # Two more turns before the score; upgrading the Tavern is always tried.
+    cfg.run, cfg.horizon = str(tmp_path / "far"), 2
+    model = load_checkpoint(init)[0].eval()
+    env = BatchEnv(4, seed=1, controlled=(0,))
+    o = env.observe()
+    while not o["action_mask"][:, improve.A_UPGRADE].any():
+        env.step(env.bot_actions())
+        o = env.observe()
+    at = np.flatnonzero(o["action_mask"][:, improve.A_UPGRADE])
+    obs = tuple(o[k][at] for k in ("features", "cards", "action_mask"))
+    games = [env.game(int(i)) for i in at]
+    foe = improve.Duels(recs, 8)
+    cfg.far_rollouts = 3
+    for got in improve.compare_all(model, model, games, obs, cfg, rng, duels, foe):
+        assert improve.A_UPGRADE in got[0] and np.isfinite(got[1]).all() and got[1].shape[1] == 3
+    improve.train(cfg)
+    rec = json.loads((tmp_path / "far" / "log.jsonl").read_text())
+    assert rec["labels"] >= 16 and np.isfinite(rec["gain"])
 
 
 def test_a_low_temperature_nears_the_likeliest_action():
