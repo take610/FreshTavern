@@ -1076,6 +1076,33 @@ def test_improve_compares_actions_and_learns_from_them(tmp_path, capsys):
     assert "WARNING" not in capsys.readouterr().out
 
 
+def test_critic_learns_how_games_end(tmp_path, capsys):
+    from taverngym.rl import critic, improve
+
+    init, out = tmp_path / "init.pt", tmp_path / "new" / "critic.pt"
+    save_checkpoint(init, ActorCritic.for_env(**SMALL), rules={"timewarp_enabled": True},
+                    config={"gail": 0.2})
+    cfg = critic.CriticConfig(
+        policy=str(init), critic=str(init), boards=str(boards_file(tmp_path)), out=str(out),
+        episodes=12, eval_episodes=4, games=4, epochs=3, minibatch=16, lr=3e-3, env_threads=2,
+        torch_threads=1, device="cpu")
+    log = critic.train(cfg)
+    assert [x["epoch"] for x in log] == [0, 1, 2, 3] and log[-1]["mse"] < log[0]["mse"]
+    ckpt = torch.load(out, weights_only=False)
+    assert ckpt["config"] == {"gail": 0.2} and ckpt["rules"] == {"timewarp_enabled": True}
+
+    model = load_checkpoint(init)[0].eval()
+    f, c, m, y, turn = critic.play(model, None, None, 8, cfg, 3)
+    f = f[np.arange(len(y))]
+    assert (f[:, improve.F_GOLD] == 0).all() and np.allclose(f[:, 0] * 20, turn)
+    assert m[:, improve.A_END].all() and (turn >= 1).all() and (turn == 1).sum() == 8 and (abs(y) <= 1).all()
+
+    # Games that begin in the middle, from a human position.
+    cfg.practice_share, cfg.practice_turns = 1.0, [8, 8]
+    turn = critic.play(model, load_boards(practice_file(tmp_path), "train"), None, 8, cfg, 3)[4]
+    assert turn.min() == 8
+
+
 def test_improve_scores_late_warbands_by_duels(tmp_path):
     from taverngym import N_ACTIONS
     from taverngym._core import Pool

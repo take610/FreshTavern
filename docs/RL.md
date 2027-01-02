@@ -159,6 +159,14 @@ A round collects `--labels` decisions, trains on the last `--keep-rounds` rounds
 `latest.pt` and `roundNNNN.pt`. `--resume auto` goes on from `latest.pt`; the collected decisions
 are not saved, so the first round after it trains on its own ones only.
 
+The critic only knows the games it was trained on, and `improve` stops gaining when its policy has
+moved away from them (F39, F40). `critic` plays games of the current policy and teaches a copy of the
+critic how they end; go on with `improve --init runs/cmp/final.pt --critic critic.pt`:
+
+```bash
+python -m taverngym.rl critic --policy runs/cmp/final.pt --critic runs/ppo/final.pt --boards boards.json --out critic.pt
+```
+
 Give `eval` `--temperature 0.25` to measure a policy near its best. Training keeps a policy
 exploring, and the unlikely actions it draws cost it places (F25); use one setting for all the
 checkpoints of a comparison.
